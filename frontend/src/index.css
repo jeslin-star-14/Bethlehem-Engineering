@@ -45,7 +45,14 @@ a {
 .inst-logo {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
+  gap: 11px;
+}
+
+.inst-logo-img {
+  width: 48px;
+  height: 48px;
+  object-fit: contain;
+  flex-shrink: 0;
 }
 
 .inst-logo-words {

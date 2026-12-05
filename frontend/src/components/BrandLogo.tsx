@@ -36,26 +36,11 @@ export function InstitutionLogo() {
       className="inst-logo"
       title={`${BRAND_CONFIG.institutionName} ${BRAND_CONFIG.institutionSubtitle}`}
     >
-      <svg
-        width="40"
-        height="40"
-        viewBox="0 0 40 40"
-        fill="none"
-        xmlns="http://www.w3.org/2000/svg"
-        aria-hidden="true"
-      >
-        <circle cx="20" cy="20" r="18" fill="#1D3557" />
-        <path
-          d="M20 8L28 13V21C28 26.2 24.5 30.4 20 32C15.5 30.4 12 26.2 12 21V13L20 8Z"
-          fill="#F4A261"
-        />
-        <path
-          d="M20 11.5L25 14.8V20.5C25 24 22.8 26.8 20 28C17.2 26.8 15 24 15 20.5V14.8L20 11.5Z"
-          fill="#FFFFFF"
-        />
-        <path d="M18.5 16H21.5V24H18.5V16Z" fill="#1D3557" />
-        <path d="M16.5 18.5H23.5V21H16.5V18.5Z" fill="#1D3557" />
-      </svg>
+      <img
+        src="/college-logo.png"
+        alt={`${BRAND_CONFIG.institutionName} ${BRAND_CONFIG.institutionSubtitle} Logo`}
+        className="inst-logo-img"
+      />
       <div className="inst-logo-words">
         <span className="inst-logo-title">{BRAND_CONFIG.institutionName}</span>
         <span className="inst-logo-sub">{BRAND_CONFIG.institutionSubtitle}</span>
