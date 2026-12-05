@@ -20,9 +20,11 @@ from app.schemas import (
     FacultyLoginRequest,
     ParentLoginRequest,
     ParentPortalPreviewResponse,
+    StaffParentLoginRequest,
     StudentGoogleLoginRequest,
     StudentSimpleLoginRequest,
     UserSummary,
+    normalize_dob_value,
 )
 from app.security import (
     ADMIN_ROLES,
@@ -228,10 +230,7 @@ def student_google_login(payload: StudentGoogleLoginRequest, db: Session = Depen
     )
 
 
-@router.post("/faculty/login", response_model=AuthResponse)
-def faculty_login(payload: FacultyLoginRequest, db: Session = Depends(get_db)) -> AuthResponse:
-    """Faculty / Staff login using administration-issued username and password."""
-    ident = payload.username.strip().lower()
+def _find_faculty_user(db: Session, ident_lower: str) -> User | None:
     stmt = (
         select(User)
         .outerjoin(FacultyProfile, FacultyProfile.user_id == User.id)
@@ -239,30 +238,16 @@ def faculty_login(payload: FacultyLoginRequest, db: Session = Depends(get_db)) -
         .where(
             User.role.in_(FACULTY_ROLES),
             or_(
-                func.lower(User.username) == ident,
-                func.lower(User.email) == ident,
-                func.lower(FacultyProfile.staff_code) == ident,
+                func.lower(User.username) == ident_lower,
+                func.lower(User.email) == ident_lower,
+                func.lower(FacultyProfile.staff_code) == ident_lower,
             ),
         )
     )
-    user = db.scalar(stmt)
+    return db.scalar(stmt)
 
-    if not user or not verify_password(payload.password, user.password_hash):
-        record_audit_log(
-            db,
-            actor_user_id=user.id if user else None,
-            actor_role="FACULTY",
-            action="FACULTY_LOGIN_FAILED",
-            target_type="USER",
-            target_id=payload.username.strip(),
-            detail="Invalid faculty credentials.",
-        )
-        db.commit()
-        raise HTTPException(
-            status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid staff username or password.",
-        )
 
+def _complete_faculty_login(db: Session, user: User) -> AuthResponse:
     if not user.is_active:
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Staff account is inactive.")
 
@@ -281,6 +266,103 @@ def faculty_login(payload: FacultyLoginRequest, db: Session = Depends(get_db)) -
         detail=f"Faculty {user.username} ({user.role}) signed in.",
         notice=biometric_notice,
     )
+
+
+def _complete_parent_login(db: Session, profile: StudentProfile) -> AuthResponse:
+    if not profile.parent_access_enabled or not profile.user.is_active:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Parent portal access is currently disabled for this student. Contact Administration.",
+        )
+
+    return _issue_auth_response(
+        db,
+        user=profile.user,
+        role="PARENT",
+        portal="PARENT_PORTAL",
+        action="PARENT_LOGIN_SUCCESS",
+        detail=f"Parent/Guardian logged in for student {profile.reg_no}.",
+        extra_claims={"student_reg_no": profile.reg_no},
+    )
+
+
+@router.post("/staff-parent/login", response_model=AuthResponse)
+def unified_staff_parent_login(
+    payload: StaffParentLoginRequest, db: Session = Depends(get_db)
+) -> AuthResponse:
+    """Unified Staff & Parents login: routes Faculty ID+Password or Student RegNo+DOB automatically."""
+    raw_user = payload.username.strip()
+    ident_lower = raw_user.lower()
+
+    faculty_user = _find_faculty_user(db, ident_lower)
+    if faculty_user:
+        if not verify_password(payload.password, faculty_user.password_hash):
+            record_audit_log(
+                db,
+                actor_user_id=faculty_user.id,
+                actor_role="FACULTY",
+                action="FACULTY_LOGIN_FAILED",
+                target_type="USER",
+                target_id=raw_user,
+                detail="Invalid faculty credentials via unified Staff & Parents login.",
+            )
+            db.commit()
+            raise HTTPException(
+                status_code=status.HTTP_401_UNAUTHORIZED,
+                detail="Invalid username or password.",
+            )
+        return _complete_faculty_login(db, faculty_user)
+
+    reg_no_clean = raw_user.upper()
+    student_profile = db.scalar(
+        select(StudentProfile)
+        .options(selectinload(StudentProfile.user))
+        .where(func.upper(StudentProfile.reg_no) == reg_no_clean)
+    )
+    normalized_dob = normalize_dob_value(payload.password)
+
+    if student_profile and normalized_dob and student_profile.date_of_birth == normalized_dob:
+        return _complete_parent_login(db, student_profile)
+
+    record_audit_log(
+        db,
+        actor_user_id=student_profile.user_id if student_profile else None,
+        actor_role="STAFF_OR_PARENT",
+        action="STAFF_PARENT_LOGIN_FAILED",
+        target_type="USER",
+        target_id=raw_user,
+        detail="Invalid credentials in unified Staff & Parents login.",
+    )
+    db.commit()
+    raise HTTPException(
+        status_code=status.HTTP_401_UNAUTHORIZED,
+        detail="Invalid username or password.",
+    )
+
+
+@router.post("/faculty/login", response_model=AuthResponse)
+def faculty_login(payload: FacultyLoginRequest, db: Session = Depends(get_db)) -> AuthResponse:
+    """Faculty / Staff login using administration-issued username and password."""
+    ident = payload.username.strip().lower()
+    user = _find_faculty_user(db, ident)
+
+    if not user or not verify_password(payload.password, user.password_hash):
+        record_audit_log(
+            db,
+            actor_user_id=user.id if user else None,
+            actor_role="FACULTY",
+            action="FACULTY_LOGIN_FAILED",
+            target_type="USER",
+            target_id=payload.username.strip(),
+            detail="Invalid faculty credentials.",
+        )
+        db.commit()
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid staff username or password.",
+        )
+
+    return _complete_faculty_login(db, user)
 
 
 @router.post("/parent/login", response_model=AuthResponse)
@@ -311,21 +393,7 @@ def parent_login(payload: ParentLoginRequest, db: Session = Depends(get_db)) -> 
             detail="Invalid Student Registration Number or Date of Birth.",
         )
 
-    if not profile.parent_access_enabled or not profile.user.is_active:
-        raise HTTPException(
-            status_code=status.HTTP_403_FORBIDDEN,
-            detail="Parent portal access is currently disabled for this student. Contact Administration.",
-        )
-
-    return _issue_auth_response(
-        db,
-        user=profile.user,
-        role="PARENT",
-        portal="PARENT_PORTAL",
-        action="PARENT_LOGIN_SUCCESS",
-        detail=f"Parent/Guardian logged in for student {profile.reg_no}.",
-        extra_claims={"student_reg_no": profile.reg_no},
-    )
+    return _complete_parent_login(db, profile)
 
 
 @router.post("/admin/login", response_model=AuthResponse)

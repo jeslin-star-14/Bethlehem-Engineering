@@ -111,6 +111,21 @@ def test_parent_login_with_reg_no_and_dob_and_preview(client: TestClient):
     assert "marks_preview" in pdata
     assert "fees_preview" in pdata
 
+    # Unified Staff & Parents login works automatically for Parent (Reg No + DOB) and Faculty (Staff ID + Password)
+    unified_parent = client.post(
+        "/api/v1/auth/staff-parent/login",
+        json={"username": "BET24CS001", "password": "2005-08-15"},
+    )
+    assert unified_parent.status_code == 200, unified_parent.text
+    assert unified_parent.json()["portal"] == "PARENT_PORTAL"
+
+    unified_faculty = client.post(
+        "/api/v1/auth/staff-parent/login",
+        json={"username": "FAC101", "password": "faculty123"},
+    )
+    assert unified_faculty.status_code == 200, unified_faculty.text
+    assert unified_faculty.json()["portal"] == "FACULTY_PORTAL"
+
     # Wrong DOB fails
     bad = client.post(
         "/api/v1/auth/parent/login",

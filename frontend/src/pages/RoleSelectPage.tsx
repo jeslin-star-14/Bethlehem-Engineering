@@ -23,10 +23,7 @@ export function RoleSelectPage({ onNavigate }: RoleSelectPageProps) {
               <span className="role-icon-badge">
                 <GraduationCap size={21} strokeWidth={1.75} />
               </span>
-              <div className="role-card-copy">
-                <span className="role-card-label">Students</span>
-                <span className="role-card-hint">Google account sign-in</span>
-              </div>
+              <span className="role-card-label">Students</span>
             </div>
             <ChevronRight size={19} className="role-card-arrow" />
           </button>
@@ -40,10 +37,7 @@ export function RoleSelectPage({ onNavigate }: RoleSelectPageProps) {
               <span className="role-icon-badge">
                 <Users size={21} strokeWidth={1.75} />
               </span>
-              <div className="role-card-copy">
-                <span className="role-card-label">Staffs &amp; Parents</span>
-                <span className="role-card-hint">Faculty ID or Student Reg No &amp; DOB</span>
-              </div>
+              <span className="role-card-label">Staffs &amp; Parents</span>
             </div>
             <ChevronRight size={19} className="role-card-arrow" />
           </button>

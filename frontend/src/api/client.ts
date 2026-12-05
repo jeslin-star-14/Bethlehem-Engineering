@@ -69,6 +69,13 @@ export const authApi = {
     });
   },
 
+  staffParentLogin(username: string, password: string): Promise<AuthResponse> {
+    return request<AuthResponse>('/auth/staff-parent/login', {
+      method: 'POST',
+      body: JSON.stringify({ username, password }),
+    });
+  },
+
   facultyLogin(username: string, password: string): Promise<AuthResponse> {
     return request<AuthResponse>('/auth/faculty/login', {
       method: 'POST',

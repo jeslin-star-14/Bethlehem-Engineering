@@ -49,6 +49,25 @@ class ParentLoginRequest(BaseModel):
         raise ValueError("Date of birth must be in YYYY-MM-DD or DD-MM-YYYY format.")
 
 
+def normalize_dob_value(value: str) -> str | None:
+    """Normalize YYYY-MM-DD, DD-MM-YYYY, or DD/MM/YYYY into YYYY-MM-DD, or return None."""
+    cleaned = value.strip()
+    if DOB_REGEX.match(cleaned):
+        return cleaned
+    dd_mm_yyyy = re.match(r"^(\d{2})[-/](\d{2})[-/](\d{4})$", cleaned)
+    if dd_mm_yyyy:
+        day, month, year = dd_mm_yyyy.groups()
+        return f"{year}-{month}-{day}"
+    return None
+
+
+class StaffParentLoginRequest(BaseModel):
+    """Unified login payload for Faculty (Staff ID + Password) or Parent (Reg No + DOB)."""
+
+    username: str = Field(..., min_length=2, max_length=120)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
 class AdminLoginRequest(BaseModel):
     """Hidden Student Affairs Administration login."""
 
