@@ -14,12 +14,10 @@ export function StaffParentLoginPage({ onNavigate }: StaffParentLoginPageProps) 
   const { setAuthSession } = useAuth();
   const [tab, setTab] = useState<LoginTab>('faculty');
 
-  // Faculty fields
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showFacultyPass, setShowFacultyPass] = useState(false);
 
-  // Parent fields
   const [regNo, setRegNo] = useState('');
   const [dob, setDob] = useState('');
   const [showDob, setShowDob] = useState(false);
@@ -56,12 +54,12 @@ export function StaffParentLoginPage({ onNavigate }: StaffParentLoginPageProps) 
       <div className="staff-login-box">
         <h1 className="staff-login-title">Staff &amp; Parents Login</h1>
 
-        <div className="login-mode-tabs" role="tablist" aria-label="Staff or Parent mode">
+        <div className="underline-tabs" role="tablist" aria-label="Staff or Parent mode">
           <button
             type="button"
             role="tab"
             aria-selected={tab === 'faculty'}
-            className={`mode-tab ${tab === 'faculty' ? 'active' : ''}`}
+            className={`underline-tab ${tab === 'faculty' ? 'active' : ''}`}
             onClick={() => {
               setTab('faculty');
               setError(null);
@@ -74,7 +72,7 @@ export function StaffParentLoginPage({ onNavigate }: StaffParentLoginPageProps) 
             type="button"
             role="tab"
             aria-selected={tab === 'parent'}
-            className={`mode-tab ${tab === 'parent' ? 'active' : ''}`}
+            className={`underline-tab ${tab === 'parent' ? 'active' : ''}`}
             onClick={() => {
               setTab('parent');
               setError(null);
@@ -95,7 +93,7 @@ export function StaffParentLoginPage({ onNavigate }: StaffParentLoginPageProps) 
                   type="text"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="UserName"
+                  placeholder="Staff ID or Username (e.g. FAC101)"
                   required
                 />
               </div>
@@ -117,7 +115,7 @@ export function StaffParentLoginPage({ onNavigate }: StaffParentLoginPageProps) 
                     onClick={() => setShowFacultyPass((v) => !v)}
                     aria-label="Toggle password visibility"
                   >
-                    {showFacultyPass ? <EyeOff size={16} /> : <Eye size={16} />}
+                    {showFacultyPass ? <EyeOff size={17} /> : <Eye size={17} />}
                   </button>
                 </div>
               </div>
@@ -134,8 +132,8 @@ export function StaffParentLoginPage({ onNavigate }: StaffParentLoginPageProps) 
 
               {forgotNotice && (
                 <div className="info-banner">
-                  Faculty passwords are issued and reset by Administration (Student Affairs).
-                  Contact <strong>ctcsupport@bethlehem.edu</strong> for a password reset.
+                  Faculty passwords are issued and reset by Student Affairs Administration.
+                  Contact <strong>ctcsupport@bethlehem.edu</strong> for assistance.
                 </div>
               )}
             </>
@@ -170,7 +168,7 @@ export function StaffParentLoginPage({ onNavigate }: StaffParentLoginPageProps) 
                     onClick={() => setShowDob((v) => !v)}
                     aria-label="Toggle date of birth visibility"
                   >
-                    {showDob ? <EyeOff size={16} /> : <Eye size={16} />}
+                    {showDob ? <EyeOff size={17} /> : <Eye size={17} />}
                   </button>
                 </div>
               </div>
@@ -185,7 +183,7 @@ export function StaffParentLoginPage({ onNavigate }: StaffParentLoginPageProps) 
           {error && <div className="form-error">{error}</div>}
 
           <div className="staff-actions-row">
-            <button type="submit" className="btn-login-blue" disabled={loading}>
+            <button type="submit" className="btn-login-primary" disabled={loading}>
               {loading ? 'Logging in...' : 'Login'}
             </button>
 
@@ -194,7 +192,7 @@ export function StaffParentLoginPage({ onNavigate }: StaffParentLoginPageProps) 
               className="back-inline-btn"
               onClick={() => onNavigate('/')}
             >
-              <ArrowLeft size={14} />
+              <ArrowLeft size={15} />
               <span>Change Role</span>
             </button>
           </div>

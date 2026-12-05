@@ -21,7 +21,7 @@ export function StudentLoginPage({ onNavigate }: StudentLoginPageProps) {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const handleGoogleContinue = async () => {
+  const handleGoogleContinue = () => {
     setError(null);
     setShowGoogleModal(true);
   };
@@ -71,7 +71,7 @@ export function StudentLoginPage({ onNavigate }: StudentLoginPageProps) {
           onClick={handleGoogleContinue}
           disabled={loading}
         >
-          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+          <svg width="20" height="20" viewBox="0 0 24 24" aria-hidden="true">
             <path
               fill="#EA4335"
               d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.7-5.4 3.7-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.2 14.6 2.3 12 2.3 6.7 2.3 2.4 6.6 2.4 11.8S6.7 21.3 12 21.3c6.9 0 9.6-4.8 9.6-7.3 0-.5 0-.9-.1-1.3H12Z"
@@ -96,8 +96,8 @@ export function StudentLoginPage({ onNavigate }: StudentLoginPageProps) {
           <form className="dev-google-box" onSubmit={handleGoogleDevSubmit}>
             <div className="dev-badge">Google OAuth Dev Simulation</div>
             <p className="dev-hint">
-              Production will use Google OIDC ID tokens. Enter a provisioned institutional Google
-              email to test:
+              Production will verify Google OIDC ID tokens. Enter a provisioned student email to
+              test:
             </p>
             <input
               type="email"
@@ -137,7 +137,7 @@ export function StudentLoginPage({ onNavigate }: StudentLoginPageProps) {
             <div className="field-group">
               <label htmlFor="student-ident">Reg No or Email (Dev Login)</label>
               <div className="input-with-icon">
-                <User size={16} className="input-icon-left" />
+                <User size={17} className="input-icon-left" />
                 <input
                   id="student-ident"
                   type="text"
@@ -152,7 +152,7 @@ export function StudentLoginPage({ onNavigate }: StudentLoginPageProps) {
             <div className="field-group">
               <label htmlFor="student-password">Password</label>
               <div className="input-with-icon">
-                <Lock size={16} className="input-icon-left" />
+                <Lock size={17} className="input-icon-left" />
                 <input
                   id="student-password"
                   type={showPassword ? 'text' : 'password'}
@@ -163,11 +163,11 @@ export function StudentLoginPage({ onNavigate }: StudentLoginPageProps) {
                 />
                 <button
                   type="button"
-                  className="eye-btn"
+                  className="eye-toggle"
                   onClick={() => setShowPassword((v) => !v)}
                   aria-label="Toggle password visibility"
                 >
-                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
                 </button>
               </div>
             </div>
@@ -187,11 +187,7 @@ export function StudentLoginPage({ onNavigate }: StudentLoginPageProps) {
         {!showDevSimple && error && <div className="form-error">{error}</div>}
       </div>
 
-      <button
-        type="button"
-        className="back-link-btn"
-        onClick={() => onNavigate('/')}
-      >
+      <button type="button" className="back-link-btn" onClick={() => onNavigate('/')}>
         <ArrowLeft size={15} />
         <span>Back to role selection</span>
       </button>

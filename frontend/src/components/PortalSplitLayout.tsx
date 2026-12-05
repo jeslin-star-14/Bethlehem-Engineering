@@ -1,10 +1,7 @@
 import React from 'react';
+import { Bell } from 'lucide-react';
 import { BRAND_CONFIG } from '../config/brand';
-import {
-  AnnouncementCharacterSvg,
-  InstitutionLogo,
-  PortalBrandLogo,
-} from './BrandLogo';
+import { InstitutionLogo, PortalBrandLogo } from './BrandLogo';
 
 interface PortalSplitLayoutProps {
   children: React.ReactNode;
@@ -14,35 +11,15 @@ interface PortalSplitLayoutProps {
 export function PortalSplitLayout({ children, onNavigate }: PortalSplitLayoutProps) {
   return (
     <div className="split-page">
-      {/* Left decorative branded sidebar matching sample images */}
+      {/* Slim Left Branded Sidebar — exact alignment, solid institutional color */}
       <aside className="split-sidebar" aria-hidden="true">
-        <div className="sidebar-circle circle-1" />
-        <div className="sidebar-circle circle-2" />
-        <div className="sidebar-circle circle-3" />
-
         <div className="sidebar-brand-card">
           <PortalBrandLogo size="md" />
+          <span className="sidebar-motto">Arise &amp; Shine</span>
         </div>
-
-        <svg
-          className="sidebar-clouds"
-          viewBox="0 0 400 110"
-          preserveAspectRatio="none"
-          xmlns="http://www.w3.org/2000/svg"
-        >
-          <path
-            d="M0,110 L0,62 Q28,36 62,56 Q96,24 136,50 Q176,18 218,48 Q260,22 298,52 Q336,30 370,54 Q388,40 400,56 L400,110 Z"
-            fill="#FFFFFF"
-            opacity="0.9"
-          />
-          <path
-            d="M0,110 L0,78 Q38,56 76,74 Q118,46 162,72 Q204,50 248,74 Q292,52 336,74 Q372,58 400,72 L400,110 Z"
-            fill="#FFFFFF"
-          />
-        </svg>
       </aside>
 
-      {/* Right main portal column */}
+      {/* Right Main Column — Header, Centered Auth, Split Footer */}
       <main className="split-main">
         <header className="split-header">
           <button
@@ -60,7 +37,9 @@ export function PortalSplitLayout({ children, onNavigate }: PortalSplitLayoutPro
 
         <footer className="split-footer">
           <div className="footer-announcement">
-            <AnnouncementCharacterSvg />
+            <div className="announcement-icon-box" aria-hidden="true">
+              <Bell size={22} strokeWidth={1.8} />
+            </div>
             <div className="announcement-card">
               <h4>Announcement for Students</h4>
               <p>New Student Portal Login URL</p>

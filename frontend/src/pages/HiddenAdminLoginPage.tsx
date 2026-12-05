@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
-import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
+import { Eye, EyeOff } from 'lucide-react';
 import { ApiError, authApi } from '../api/client';
-import { InstitutionLogo, PortalBrandLogo } from '../components/BrandLogo';
+import { PortalBrandLogo } from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 
 interface HiddenAdminLoginPageProps {
@@ -32,70 +32,68 @@ export function HiddenAdminLoginPage({ onNavigate }: HiddenAdminLoginPageProps) 
   };
 
   return (
-    <div className="admin-login-bg">
-      <div className="admin-login-card">
-        <div className="admin-login-top">
-          <PortalBrandLogo size="sm" />
-          <InstitutionLogo />
-        </div>
-
-        <div className="admin-badge-row">
-          <ShieldCheck size={18} />
-          <span>Restricted Internal Portal — Student Affairs</span>
-        </div>
-
-        <h1 className="admin-login-title">Student Affairs Administration</h1>
-        <p className="admin-login-sub">
-          Hidden administration gateway. Manage student profiles, parent DOB access, Google account
-          bindings, faculty credentials, and punching machine readiness.
-        </p>
-
-        <form className="admin-form" onSubmit={handleSubmit}>
-          <div className="field-group">
-            <label htmlFor="admin-username">Administrator Username</label>
-            <input
-              id="admin-username"
-              className="plain-input"
-              type="text"
-              value={username}
-              onChange={(e) => setUsername(e.target.value)}
-              placeholder="student.affairs"
-              required
-            />
+    <div className="admin-centered-page">
+      <div className="centered-box">
+        <div className="surface-card">
+          <div className="admin-card-head">
+            <PortalBrandLogo size="sm" />
+            <span className="admin-scope-label">Internal Access</span>
           </div>
 
-          <div className="field-group">
-            <label htmlFor="admin-password">Password</label>
-            <div className="password-wrap">
+          <h1 className="surface-title">Student Affairs Administration</h1>
+          <p className="surface-subtitle">
+            Authorized administrative access for student provisioning, parent DOB access, faculty
+            accounts, and punching machine configuration.
+          </p>
+
+          <form className="clean-form" onSubmit={handleSubmit}>
+            <div className="form-field">
+              <label htmlFor="admin-username">Administrator Username</label>
               <input
-                id="admin-password"
-                type={showPassword ? 'text' : 'password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                placeholder="Enter administrator password"
+                id="admin-username"
+                className="text-input"
+                type="text"
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
+                placeholder="student.affairs"
                 required
               />
-              <button
-                type="button"
-                className="eye-btn"
-                onClick={() => setShowPassword((v) => !v)}
-                aria-label="Toggle password visibility"
-              >
-                {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
             </div>
-          </div>
 
-          {error && <div className="form-error">{error}</div>}
+            <div className="form-field">
+              <label htmlFor="admin-password">Password</label>
+              <div className="input-password-box">
+                <input
+                  id="admin-password"
+                  className="text-input"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter password"
+                  required
+                />
+                <button
+                  type="button"
+                  className="eye-toggle"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label="Toggle password visibility"
+                >
+                  {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                </button>
+              </div>
+            </div>
 
-          <button type="submit" className="btn-admin-dark" disabled={loading}>
-            {loading ? 'Verifying...' : 'Sign In to Student Affairs'}
-          </button>
+            {error && <div className="error-box">{error}</div>}
 
-          <p className="dev-demo-creds">
-            Demo Admin: <code>student.affairs</code> / <code>Affairs@2026</code>
-          </p>
-        </form>
+            <button type="submit" className="btn-solid-primary" disabled={loading}>
+              {loading ? 'Verifying...' : 'Sign in to Student Affairs'}
+            </button>
+
+            <p className="demo-caption">
+              Development test account: <code>student.affairs</code> / <code>Affairs@2026</code>
+            </p>
+          </form>
+        </div>
       </div>
     </div>
   );

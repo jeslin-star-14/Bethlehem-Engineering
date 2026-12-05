@@ -1,9 +1,5 @@
-import { ChevronRight } from 'lucide-react';
+import { ChevronRight, GraduationCap, Users } from 'lucide-react';
 import { PortalSplitLayout } from '../components/PortalSplitLayout';
-import {
-  StaffParentRoleAvatar,
-  StudentRoleAvatar,
-} from '../components/BrandLogo';
 
 interface RoleSelectPageProps {
   onNavigate: (path: string) => void;
@@ -24,7 +20,9 @@ export function RoleSelectPage({ onNavigate }: RoleSelectPageProps) {
             onClick={() => onNavigate('/student-login')}
           >
             <div className="role-card-left">
-              <StudentRoleAvatar />
+              <span className="role-icon-badge">
+                <GraduationCap size={22} strokeWidth={1.8} />
+              </span>
               <span className="role-card-label">BET Students</span>
             </div>
             <ChevronRight size={20} className="role-card-arrow" />
@@ -36,7 +34,9 @@ export function RoleSelectPage({ onNavigate }: RoleSelectPageProps) {
             onClick={() => onNavigate('/staff-parent-login')}
           >
             <div className="role-card-left">
-              <StaffParentRoleAvatar />
+              <span className="role-icon-badge">
+                <Users size={22} strokeWidth={1.8} />
+              </span>
               <span className="role-card-label">Staffs &amp; Parents</span>
             </div>
             <ChevronRight size={20} className="role-card-arrow" />
