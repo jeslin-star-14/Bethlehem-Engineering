@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { BRAND_CONFIG } from './config/brand';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { HiddenAdminLoginPage } from './pages/HiddenAdminLoginPage';
 import { PortalLandingRouter } from './pages/PortalLandings';
@@ -29,7 +30,7 @@ function AppRoutes() {
     return (
       <div className="loading-screen">
         <div className="loading-spinner" />
-        <p>Loading Edu Serve...</p>
+        <p>Loading {BRAND_CONFIG.portalName}...</p>
       </div>
     );
   }

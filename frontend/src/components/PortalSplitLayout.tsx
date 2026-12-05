@@ -1,8 +1,9 @@
 import React from 'react';
+import { BRAND_CONFIG } from '../config/brand';
 import {
   AnnouncementCharacterSvg,
-  EduServeLogo,
   InstitutionLogo,
+  PortalBrandLogo,
 } from './BrandLogo';
 
 interface PortalSplitLayoutProps {
@@ -20,22 +21,22 @@ export function PortalSplitLayout({ children, onNavigate }: PortalSplitLayoutPro
         <div className="sidebar-circle circle-3" />
 
         <div className="sidebar-brand-card">
-          <EduServeLogo size="md" />
+          <PortalBrandLogo size="md" />
         </div>
 
         <svg
           className="sidebar-clouds"
-          viewBox="0 0 400 90"
+          viewBox="0 0 400 110"
           preserveAspectRatio="none"
           xmlns="http://www.w3.org/2000/svg"
         >
           <path
-            d="M0,90 L0,58 Q25,38 55,54 Q85,28 122,48 Q160,22 202,46 Q244,24 282,48 Q322,30 356,50 Q382,36 400,52 L400,90 Z"
+            d="M0,110 L0,62 Q28,36 62,56 Q96,24 136,50 Q176,18 218,48 Q260,22 298,52 Q336,30 370,54 Q388,40 400,56 L400,110 Z"
             fill="#FFFFFF"
-            opacity="0.92"
+            opacity="0.9"
           />
           <path
-            d="M0,90 L0,68 Q36,52 70,66 Q112,44 154,65 Q196,46 238,67 Q284,48 328,66 Q366,52 400,66 L400,90 Z"
+            d="M0,110 L0,78 Q38,56 76,74 Q118,46 162,72 Q204,50 248,74 Q292,52 336,74 Q372,58 400,72 L400,110 Z"
             fill="#FFFFFF"
           />
         </svg>
@@ -48,9 +49,9 @@ export function PortalSplitLayout({ children, onNavigate }: PortalSplitLayoutPro
             type="button"
             className="logo-home-btn"
             onClick={() => onNavigate?.('/')}
-            aria-label="Go to Edu Serve login role selection"
+            aria-label={`Go to ${BRAND_CONFIG.portalName} login role selection`}
           >
-            <EduServeLogo size="sm" />
+            <PortalBrandLogo size="sm" />
           </button>
           <InstitutionLogo />
         </header>
@@ -62,7 +63,7 @@ export function PortalSplitLayout({ children, onNavigate }: PortalSplitLayoutPro
             <AnnouncementCharacterSvg />
             <div className="announcement-card">
               <h4>Announcement for Students</h4>
-              <p>New Student&apos;s Eduserve Login URL</p>
+              <p>New Student Portal Login URL</p>
               <a
                 href="/student-login"
                 onClick={(e) => {
@@ -72,7 +73,7 @@ export function PortalSplitLayout({ children, onNavigate }: PortalSplitLayoutPro
                   }
                 }}
               >
-                https://studentportal.bethlehem.edu
+                {BRAND_CONFIG.studentPortalUrl}
               </a>
             </div>
           </div>
@@ -82,8 +83,8 @@ export function PortalSplitLayout({ children, onNavigate }: PortalSplitLayoutPro
               <h4>Note for Parents :</h4>
               <p>
                 Login using Student Reg No &amp; Date of Birth. For Queries, Contact{' '}
-                <a href="mailto:parents.support@bethlehem.edu">
-                  parents.support@bethlehem.edu
+                <a href={`mailto:${BRAND_CONFIG.parentSupportEmail}`}>
+                  {BRAND_CONFIG.parentSupportEmail}
                 </a>
               </p>
             </div>
@@ -91,8 +92,8 @@ export function PortalSplitLayout({ children, onNavigate }: PortalSplitLayoutPro
               <h4>Note for Students :</h4>
               <p>
                 For Password Reset and Queries, Contact{' '}
-                <a href="mailto:ctcsupport@bethlehem.edu">
-                  ctcsupport@bethlehem.edu
+                <a href={`mailto:${BRAND_CONFIG.studentSupportEmail}`}>
+                  {BRAND_CONFIG.studentSupportEmail}
                 </a>
               </p>
             </div>

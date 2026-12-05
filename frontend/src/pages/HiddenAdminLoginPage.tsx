@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { Eye, EyeOff, ShieldCheck } from 'lucide-react';
 import { ApiError, authApi } from '../api/client';
-import { EduServeLogo, InstitutionLogo } from '../components/BrandLogo';
+import { InstitutionLogo, PortalBrandLogo } from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 
 interface HiddenAdminLoginPageProps {
@@ -35,7 +35,7 @@ export function HiddenAdminLoginPage({ onNavigate }: HiddenAdminLoginPageProps) 
     <div className="admin-login-bg">
       <div className="admin-login-card">
         <div className="admin-login-top">
-          <EduServeLogo size="sm" />
+          <PortalBrandLogo size="sm" />
           <InstitutionLogo />
         </div>
 

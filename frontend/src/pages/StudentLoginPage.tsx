@@ -1,7 +1,7 @@
 import React, { useState } from 'react';
 import { ArrowLeft, Eye, EyeOff, Lock, User } from 'lucide-react';
 import { ApiError, authApi } from '../api/client';
-import { EduServeLogo } from '../components/BrandLogo';
+import { PortalBrandLogo } from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 
 interface StudentLoginPageProps {
@@ -62,7 +62,7 @@ export function StudentLoginPage({ onNavigate }: StudentLoginPageProps) {
         <h1 className="student-card-title">Sign In to Student Portal</h1>
 
         <div className="student-logo-wrap">
-          <EduServeLogo size="lg" />
+          <PortalBrandLogo size="lg" />
         </div>
 
         <button

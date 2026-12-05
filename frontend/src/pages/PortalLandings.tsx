@@ -11,7 +11,7 @@ import {
   Users,
 } from 'lucide-react';
 import { adminApi, ApiError, authApi } from '../api/client';
-import { EduServeLogo, InstitutionLogo } from '../components/BrandLogo';
+import { InstitutionLogo, PortalBrandLogo } from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 import type { AdminOverview, ParentPortalPreview } from '../types/auth';
 
@@ -49,7 +49,7 @@ export function PortalLandingRouter({ onNavigate }: PortalShellProps) {
     <div className="portal-shell">
       <header className="portal-topbar">
         <div className="portal-topbar-left">
-          <EduServeLogo size="sm" />
+          <PortalBrandLogo size="sm" />
           <span className="portal-pill">{session.portal.replace(/_/g, ' ')}</span>
         </div>
         <div className="portal-topbar-right">

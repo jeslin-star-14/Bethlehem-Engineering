@@ -1,3 +1,4 @@
+import { ChevronRight } from 'lucide-react';
 import { PortalSplitLayout } from '../components/PortalSplitLayout';
 import {
   StaffParentRoleAvatar,
@@ -22,8 +23,11 @@ export function RoleSelectPage({ onNavigate }: RoleSelectPageProps) {
             className="role-card"
             onClick={() => onNavigate('/student-login')}
           >
-            <StudentRoleAvatar />
-            <span className="role-card-label">BET Students</span>
+            <div className="role-card-left">
+              <StudentRoleAvatar />
+              <span className="role-card-label">BET Students</span>
+            </div>
+            <ChevronRight size={20} className="role-card-arrow" />
           </button>
 
           <button
@@ -31,8 +35,11 @@ export function RoleSelectPage({ onNavigate }: RoleSelectPageProps) {
             className="role-card"
             onClick={() => onNavigate('/staff-parent-login')}
           >
-            <StaffParentRoleAvatar />
-            <span className="role-card-label">Staffs &amp; Parents</span>
+            <div className="role-card-left">
+              <StaffParentRoleAvatar />
+              <span className="role-card-label">Staffs &amp; Parents</span>
+            </div>
+            <ChevronRight size={20} className="role-card-arrow" />
           </button>
         </div>
       </div>
