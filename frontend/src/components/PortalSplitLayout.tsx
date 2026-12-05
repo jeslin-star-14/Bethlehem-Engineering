@@ -1,5 +1,4 @@
 import React from 'react';
-import { Bell } from 'lucide-react';
 import { BRAND_CONFIG } from '../config/brand';
 import { InstitutionLogo, PortalBrandLogo } from './BrandLogo';
 
@@ -11,22 +10,39 @@ interface PortalSplitLayoutProps {
 export function PortalSplitLayout({ children, onNavigate }: PortalSplitLayoutProps) {
   return (
     <div className="split-page">
-      {/* Slim Left Branded Sidebar — exact alignment, solid institutional color */}
+      {/* Slim Left Sidebar — Tailored Institutional Frame */}
       <aside className="split-sidebar" aria-hidden="true">
-        <div className="sidebar-brand-card">
-          <PortalBrandLogo size="md" />
-          <span className="sidebar-motto">Arise &amp; Shine</span>
+        <div className="sidebar-frame">
+          <div className="sidebar-top-label">Established Campus ERP</div>
+
+          <div className="sidebar-crest-card">
+            <img
+              src="/college-logo.png"
+              alt="Bethlehem College of Engineering Crest"
+              className="sidebar-crest-img"
+            />
+            <div className="sidebar-college-block">
+              <span className="sidebar-college-name">Bethlehem College of Engineering</span>
+              <span className="sidebar-gold-rule" />
+              <span className="sidebar-motto">Arise &amp; Shine</span>
+            </div>
+          </div>
+
+          <div className="sidebar-bottom-meta">
+            <span>Academic Session 2026–27</span>
+            <span>{BRAND_CONFIG.portalName}</span>
+          </div>
         </div>
       </aside>
 
-      {/* Right Main Column — Header, Centered Auth, Split Footer */}
+      {/* Right Main Workspace */}
       <main className="split-main">
         <header className="split-header">
           <button
             type="button"
             className="logo-home-btn"
             onClick={() => onNavigate?.('/')}
-            aria-label={`Go to ${BRAND_CONFIG.portalName} login role selection`}
+            aria-label={`Go to ${BRAND_CONFIG.portalName} home`}
           >
             <PortalBrandLogo size="sm" />
           </button>
@@ -36,13 +52,10 @@ export function PortalSplitLayout({ children, onNavigate }: PortalSplitLayoutPro
         <section className="split-center">{children}</section>
 
         <footer className="split-footer">
-          <div className="footer-announcement">
-            <div className="announcement-icon-box" aria-hidden="true">
-              <Bell size={22} strokeWidth={1.8} />
-            </div>
-            <div className="announcement-card">
-              <h4>Announcement for Students</h4>
-              <p>New Student Portal Login URL</p>
+          <div className="footer-col">
+            <h4 className="footer-heading">Student Portal</h4>
+            <p className="footer-text">
+              College Google login:{' '}
               <a
                 href="/student-login"
                 onClick={(e) => {
@@ -54,28 +67,22 @@ export function PortalSplitLayout({ children, onNavigate }: PortalSplitLayoutPro
               >
                 {BRAND_CONFIG.studentPortalUrl}
               </a>
-            </div>
+            </p>
           </div>
 
-          <div className="footer-notes">
-            <div className="note-block">
-              <h4>Note for Parents :</h4>
-              <p>
-                Login using Student Reg No &amp; Date of Birth. For Queries, Contact{' '}
-                <a href={`mailto:${BRAND_CONFIG.parentSupportEmail}`}>
-                  {BRAND_CONFIG.parentSupportEmail}
-                </a>
-              </p>
-            </div>
-            <div className="note-block">
-              <h4>Note for Students :</h4>
-              <p>
-                For Password Reset and Queries, Contact{' '}
-                <a href={`mailto:${BRAND_CONFIG.studentSupportEmail}`}>
-                  {BRAND_CONFIG.studentSupportEmail}
-                </a>
-              </p>
-            </div>
+          <div className="footer-col footer-support-col">
+            <p className="footer-text">
+              <strong>Parents Support:</strong>{' '}
+              <a href={`mailto:${BRAND_CONFIG.parentSupportEmail}`}>
+                {BRAND_CONFIG.parentSupportEmail}
+              </a>
+            </p>
+            <p className="footer-text">
+              <strong>IT Support:</strong>{' '}
+              <a href={`mailto:${BRAND_CONFIG.studentSupportEmail}`}>
+                {BRAND_CONFIG.studentSupportEmail}
+              </a>
+            </p>
           </div>
         </footer>
       </main>

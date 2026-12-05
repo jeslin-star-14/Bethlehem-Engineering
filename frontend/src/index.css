@@ -5,8 +5,10 @@
   --accent-navy: #1b365d;
   --accent-navy-hover: #132744;
   --accent-burgundy: #7a1c24;
+  --accent-gold: #c6922c;
   --surface-page: #ffffff;
-  --surface-soft: #f7f8fa;
+  --surface-soft: #f6f7f9;
+  --surface-sidebar: #f2f4f7;
   --border-hairline: #e2e6ef;
   --border-input: #cbd5e1;
   --font-sans: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
@@ -91,7 +93,7 @@ code {
   color: var(--accent-burgundy);
 }
 
-/* Split Layout — Exact Alignment, Professional Colors */
+/* Split Layout — Exact Alignment, Refined Architectural Left Sidebar */
 .split-page {
   min-height: 100vh;
   display: grid;
@@ -99,37 +101,97 @@ code {
 }
 
 .split-sidebar {
-  background: var(--accent-navy);
-  border-right: 1px solid #132744;
+  position: relative;
+  background: var(--surface-sidebar);
+  border-left: 5px solid var(--accent-burgundy);
+  border-right: 1px solid var(--border-hairline);
+  padding: 28px 26px;
   display: flex;
-  align-items: center;
-  justify-content: center;
-  padding: 32px;
 }
 
-.sidebar-brand-card {
-  width: 215px;
-  height: 195px;
-  background: #ffffff;
-  border-radius: 14px;
-  border: 1px solid rgba(255, 255, 255, 0.25);
-  box-shadow: 0 18px 38px rgba(8, 17, 34, 0.28);
+.sidebar-frame {
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
+  justify-content: space-between;
+  border: 1px solid #e3e7ef;
+  border-radius: 10px;
+  padding: 26px 20px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.45) 0%, rgba(255, 255, 255, 0.2) 100%);
+}
+
+.sidebar-top-label {
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+.sidebar-crest-card {
+  width: 100%;
+  max-width: 248px;
+  background: #ffffff;
+  border: 1px solid #dfe4ee;
+  border-radius: 12px;
+  padding: 28px 20px;
+  box-shadow: 0 8px 24px rgba(17, 24, 39, 0.05);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 16px;
+}
+
+.sidebar-crest-img {
+  width: 88px;
+  height: 88px;
+  object-fit: contain;
+}
+
+.sidebar-college-block {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.sidebar-college-name {
+  font-family: var(--font-serif);
+  font-size: 17px;
+  font-weight: 700;
+  line-height: 1.25;
+  color: var(--ink-primary);
+}
+
+.sidebar-gold-rule {
+  width: 42px;
+  height: 2px;
+  background: var(--accent-gold);
+  border-radius: 2px;
 }
 
 .sidebar-motto {
-  font-family: var(--font-serif);
-  font-size: 12px;
-  font-weight: 600;
-  letter-spacing: 0.12em;
+  font-size: 11.5px;
+  font-weight: 700;
+  letter-spacing: 0.15em;
   text-transform: uppercase;
   color: var(--accent-burgundy);
 }
 
+.sidebar-bottom-meta {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 3px;
+  font-size: 12px;
+  color: var(--ink-muted);
+  text-align: center;
+}
+
+/* Right Main Column */
 .split-main {
   display: flex;
   flex-direction: column;
@@ -226,10 +288,21 @@ code {
   flex-shrink: 0;
 }
 
+.role-card-copy {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
 .role-card-label {
-  font-size: 17px;
+  font-size: 16.5px;
   font-weight: 600;
   color: var(--ink-primary);
+}
+
+.role-card-hint {
+  font-size: 13px;
+  color: var(--ink-muted);
 }
 
 .role-card-arrow {
@@ -438,80 +511,63 @@ code {
   line-height: 1.5;
 }
 
-/* Split Footer — Exact 2-Column Alignment */
-.split-footer {
-  border-top: 1px solid var(--border-hairline);
-  padding-top: 24px;
-  display: grid;
-  grid-template-columns: 1.15fr 1fr;
-  gap: 32px;
-  align-items: center;
-}
-
-.footer-announcement {
-  display: flex;
-  align-items: center;
-  gap: 16px;
-  padding-right: 28px;
-  border-right: 1px solid var(--border-hairline);
-}
-
-.announcement-icon-box {
-  width: 52px;
-  height: 52px;
-  border-radius: 10px;
-  background: var(--surface-soft);
-  border: 1px solid var(--border-hairline);
-  color: var(--accent-navy);
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  flex-shrink: 0;
-}
-
-.announcement-card {
-  background: var(--surface-soft);
-  border: 1px solid var(--border-hairline);
-  border-left: 3px solid var(--accent-navy);
-  border-radius: 8px;
-  padding: 15px 18px;
-  flex: 1;
-}
-
-.announcement-card h4 {
-  margin: 0 0 5px;
-  font-size: 14.5px;
-  font-weight: 700;
-  color: var(--ink-primary);
-}
-
-.announcement-card p {
-  margin: 0 0 4px;
-  font-size: 13.5px;
-  color: var(--ink-secondary);
-}
-
-.announcement-card a {
-  font-size: 13.5px;
-  font-weight: 500;
-}
-
-.footer-notes {
+.dev-hint-row {
   display: flex;
   flex-direction: column;
-  gap: 14px;
+  gap: 4px;
+  margin-top: 4px;
 }
 
-.note-block h4 {
-  margin: 0 0 4px;
-  font-size: 14.5px;
-  font-weight: 700;
+.dev-hint-row.center {
+  align-items: center;
+}
+
+.dev-hint-toggle {
+  align-self: flex-start;
+  background: transparent;
+  border: none;
+  padding: 0;
+  font-family: var(--font-sans);
+  font-size: 12px;
+  color: var(--ink-muted);
+  cursor: pointer;
+  text-decoration: underline;
+}
+
+.dev-hint-row.center .dev-hint-toggle {
+  align-self: center;
+}
+
+/* Split Footer — Clean & Simple */
+.split-footer {
+  border-top: 1px solid var(--border-hairline);
+  padding-top: 20px;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 28px;
+}
+
+.footer-col {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.footer-support-col {
+  text-align: right;
+}
+
+.footer-heading {
+  margin: 0;
+  font-size: 13.5px;
+  font-weight: 600;
   color: var(--ink-primary);
 }
 
-.note-block p {
+.footer-text {
   margin: 0;
-  font-size: 13.5px;
+  font-size: 13px;
   color: var(--ink-secondary);
   line-height: 1.5;
 }
@@ -1137,7 +1193,10 @@ code {
   }
 
   .split-sidebar {
-    min-height: 190px;
+    border-left: none;
+    border-top: 4px solid var(--accent-burgundy);
+    border-right: none;
+    border-bottom: 1px solid var(--border-hairline);
   }
 
   .split-main {
@@ -1145,12 +1204,12 @@ code {
   }
 
   .split-footer {
-    grid-template-columns: 1fr;
+    flex-direction: column;
+    gap: 14px;
   }
 
-  .footer-announcement {
-    border-right: none;
-    padding-right: 0;
+  .footer-support-col {
+    text-align: left;
   }
 
   .portal-grid,

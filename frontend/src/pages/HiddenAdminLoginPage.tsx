@@ -13,6 +13,7 @@ export function HiddenAdminLoginPage({ onNavigate }: HiddenAdminLoginPageProps) 
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showTestHint, setShowTestHint] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -42,8 +43,8 @@ export function HiddenAdminLoginPage({ onNavigate }: HiddenAdminLoginPageProps) 
 
           <h1 className="surface-title">Student Affairs Administration</h1>
           <p className="surface-subtitle">
-            Authorized administrative access for student provisioning, parent DOB access, faculty
-            accounts, and punching machine configuration.
+            Sign in to manage student records, parent DOB access, faculty accounts, and biometric
+            device status.
           </p>
 
           <form className="clean-form" onSubmit={handleSubmit}>
@@ -55,7 +56,7 @@ export function HiddenAdminLoginPage({ onNavigate }: HiddenAdminLoginPageProps) 
                 type="text"
                 value={username}
                 onChange={(e) => setUsername(e.target.value)}
-                placeholder="student.affairs"
+                placeholder="Enter username"
                 required
               />
             </div>
@@ -86,12 +87,23 @@ export function HiddenAdminLoginPage({ onNavigate }: HiddenAdminLoginPageProps) 
             {error && <div className="error-box">{error}</div>}
 
             <button type="submit" className="btn-solid-primary" disabled={loading}>
-              {loading ? 'Verifying...' : 'Sign in to Student Affairs'}
+              {loading ? 'Verifying...' : 'Sign in'}
             </button>
 
-            <p className="demo-caption">
-              Development test account: <code>student.affairs</code> / <code>Affairs@2026</code>
-            </p>
+            <div className="dev-hint-row center">
+              <button
+                type="button"
+                className="dev-hint-toggle"
+                onClick={() => setShowTestHint((v) => !v)}
+              >
+                {showTestHint ? 'Hide local test credentials' : 'Local test credentials'}
+              </button>
+              {showTestHint && (
+                <p className="dev-demo-creds">
+                  Admin: <code>student.affairs</code> / <code>Affairs@2026</code>
+                </p>
+              )}
+            </div>
           </form>
         </div>
       </div>

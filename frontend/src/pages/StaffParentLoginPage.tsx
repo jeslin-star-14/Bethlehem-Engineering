@@ -23,6 +23,7 @@ export function StaffParentLoginPage({ onNavigate }: StaffParentLoginPageProps) 
   const [showDob, setShowDob] = useState(false);
 
   const [forgotNotice, setForgotNotice] = useState(false);
+  const [showTestHint, setShowTestHint] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -87,13 +88,13 @@ export function StaffParentLoginPage({ onNavigate }: StaffParentLoginPageProps) 
           {tab === 'faculty' ? (
             <>
               <div className="staff-field">
-                <label htmlFor="faculty-username">User Name</label>
+                <label htmlFor="faculty-username">Staff ID / Username</label>
                 <input
                   id="faculty-username"
                   type="text"
                   value={username}
                   onChange={(e) => setUsername(e.target.value)}
-                  placeholder="Staff ID or Username (e.g. FAC101)"
+                  placeholder="Enter your Staff ID"
                   required
                 />
               </div>
@@ -106,7 +107,7 @@ export function StaffParentLoginPage({ onNavigate }: StaffParentLoginPageProps) 
                     type={showFacultyPass ? 'text' : 'password'}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    placeholder="Password"
+                    placeholder="Enter your password"
                     required
                   />
                   <button
@@ -132,15 +133,15 @@ export function StaffParentLoginPage({ onNavigate }: StaffParentLoginPageProps) 
 
               {forgotNotice && (
                 <div className="info-banner">
-                  Faculty passwords are issued and reset by Student Affairs Administration.
-                  Contact <strong>ctcsupport@bethlehem.edu</strong> for assistance.
+                  Staff passwords are managed by the Administration Office. Email{' '}
+                  <strong>ctcsupport@bethlehem.edu</strong> to request a reset.
                 </div>
               )}
             </>
           ) : (
             <>
               <div className="staff-field">
-                <label htmlFor="parent-regno">Student Reg No</label>
+                <label htmlFor="parent-regno">Student Registration Number</label>
                 <input
                   id="parent-regno"
                   type="text"
@@ -152,14 +153,14 @@ export function StaffParentLoginPage({ onNavigate }: StaffParentLoginPageProps) 
               </div>
 
               <div className="staff-field">
-                <label htmlFor="parent-dob">Student Date of Birth (Password)</label>
+                <label htmlFor="parent-dob">Student Date of Birth</label>
                 <div className="password-wrap">
                   <input
                     id="parent-dob"
                     type={showDob ? 'text' : 'password'}
                     value={dob}
                     onChange={(e) => setDob(e.target.value)}
-                    placeholder="YYYY-MM-DD or DD-MM-YYYY"
+                    placeholder="DD-MM-YYYY or YYYY-MM-DD"
                     required
                   />
                   <button
@@ -174,8 +175,8 @@ export function StaffParentLoginPage({ onNavigate }: StaffParentLoginPageProps) 
               </div>
 
               <p className="parent-help-text">
-                Configured by Administration using the student&apos;s Registration Number and Date of
-                Birth.
+                Use your ward&apos;s Registration Number and Date of Birth registered with the
+                college.
               </p>
             </>
           )}
@@ -184,30 +185,37 @@ export function StaffParentLoginPage({ onNavigate }: StaffParentLoginPageProps) 
 
           <div className="staff-actions-row">
             <button type="submit" className="btn-login-primary" disabled={loading}>
-              {loading ? 'Logging in...' : 'Login'}
+              {loading ? 'Signing in...' : 'Login'}
             </button>
 
-            <button
-              type="button"
-              className="back-inline-btn"
-              onClick={() => onNavigate('/')}
-            >
+            <button type="button" className="back-inline-btn" onClick={() => onNavigate('/')}>
               <ArrowLeft size={15} />
-              <span>Change Role</span>
+              <span>Back</span>
             </button>
           </div>
 
-          <p className="dev-demo-creds left-align">
-            {tab === 'faculty' ? (
-              <>
-                Demo Faculty: <code>FAC101</code> / <code>faculty123</code>
-              </>
-            ) : (
-              <>
-                Demo Parent: Reg No <code>BET24CS001</code> / DOB <code>2005-08-15</code>
-              </>
+          <div className="dev-hint-row">
+            <button
+              type="button"
+              className="dev-hint-toggle"
+              onClick={() => setShowTestHint((v) => !v)}
+            >
+              {showTestHint ? 'Hide local test credentials' : 'Local test credentials'}
+            </button>
+            {showTestHint && (
+              <p className="dev-demo-creds left-align">
+                {tab === 'faculty' ? (
+                  <>
+                    Faculty: <code>FAC101</code> / <code>faculty123</code>
+                  </>
+                ) : (
+                  <>
+                    Parent: Reg No <code>BET24CS001</code> / DOB <code>2005-08-15</code>
+                  </>
+                )}
+              </p>
             )}
-          </p>
+          </div>
         </form>
       </div>
     </PortalSplitLayout>

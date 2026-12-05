@@ -18,6 +18,7 @@ export function StudentLoginPage({ onNavigate }: StudentLoginPageProps) {
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
   const [showPassword, setShowPassword] = useState(false);
+  const [showTestHint, setShowTestHint] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -94,11 +95,8 @@ export function StudentLoginPage({ onNavigate }: StudentLoginPageProps) {
 
         {showGoogleModal && (
           <form className="dev-google-box" onSubmit={handleGoogleDevSubmit}>
-            <div className="dev-badge">Google OAuth Dev Simulation</div>
-            <p className="dev-hint">
-              Production will verify Google OIDC ID tokens. Enter a provisioned student email to
-              test:
-            </p>
+            <div className="dev-badge">Local Google Sign-In</div>
+            <p className="dev-hint">Enter a registered student college email:</p>
             <input
               type="email"
               className="plain-input"
@@ -109,7 +107,7 @@ export function StudentLoginPage({ onNavigate }: StudentLoginPageProps) {
             />
             <div className="dev-actions-row">
               <button type="submit" className="btn-primary-sm" disabled={loading}>
-                {loading ? 'Signing in...' : 'Simulate Google Sign-In'}
+                {loading ? 'Signing in...' : 'Continue'}
               </button>
               <button
                 type="button"
@@ -128,14 +126,14 @@ export function StudentLoginPage({ onNavigate }: StudentLoginPageProps) {
             className="dev-toggle-link"
             onClick={() => setShowDevSimple((v) => !v)}
           >
-            {showDevSimple ? 'Hide Developer Simple Login' : 'Use Developer Simple Login'}
+            {showDevSimple ? 'Hide simple login' : 'Use simple login (Development)'}
           </button>
         </div>
 
         {showDevSimple && (
           <form className="dev-simple-form" onSubmit={handleSimpleLogin}>
             <div className="field-group">
-              <label htmlFor="student-ident">Reg No or Email (Dev Login)</label>
+              <label htmlFor="student-ident">Reg No or Email</label>
               <div className="input-with-icon">
                 <User size={17} className="input-icon-left" />
                 <input
@@ -143,7 +141,7 @@ export function StudentLoginPage({ onNavigate }: StudentLoginPageProps) {
                   type="text"
                   value={identifier}
                   onChange={(e) => setIdentifier(e.target.value)}
-                  placeholder="BET24CS001 or aarav.thomas@bethlehem.edu"
+                  placeholder="Enter Reg No or college email"
                   required
                 />
               </div>
@@ -158,7 +156,7 @@ export function StudentLoginPage({ onNavigate }: StudentLoginPageProps) {
                   type={showPassword ? 'text' : 'password'}
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="Enter password (dev: student123)"
+                  placeholder="Enter password"
                   required
                 />
                 <button
@@ -172,19 +170,30 @@ export function StudentLoginPage({ onNavigate }: StudentLoginPageProps) {
               </div>
             </div>
 
-            {error && <div className="form-error">{error}</div>}
+            {error && <div className="error-box">{error}</div>}
 
             <button type="submit" className="btn-blue-full" disabled={loading}>
-              {loading ? 'Signing in...' : 'Sign In (Dev Mode)'}
+              {loading ? 'Signing in...' : 'Sign In'}
             </button>
 
-            <p className="dev-demo-creds">
-              Demo Student: <code>BET24CS001</code> / <code>student123</code>
-            </p>
+            <div className="dev-hint-row center">
+              <button
+                type="button"
+                className="dev-hint-toggle"
+                onClick={() => setShowTestHint((v) => !v)}
+              >
+                {showTestHint ? 'Hide local test credentials' : 'Local test credentials'}
+              </button>
+              {showTestHint && (
+                <p className="dev-demo-creds">
+                  Student: <code>BET24CS001</code> / <code>student123</code>
+                </p>
+              )}
+            </div>
           </form>
         )}
 
-        {!showDevSimple && error && <div className="form-error">{error}</div>}
+        {!showDevSimple && error && <div className="error-box">{error}</div>}
       </div>
 
       <button type="button" className="back-link-btn" onClick={() => onNavigate('/')}>

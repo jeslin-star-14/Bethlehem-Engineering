@@ -1,11 +1,11 @@
 import { BRAND_CONFIG } from '../config/brand';
 
 export function PortalBrandLogo({ size = 'md' }: { size?: 'sm' | 'md' | 'lg' }) {
-  const crestSize = size === 'lg' ? 56 : size === 'sm' ? 34 : 48;
+  const crestSize = size === 'lg' ? 68 : size === 'sm' ? 32 : 84;
   const textSize = size === 'lg' ? '20px' : size === 'sm' ? '15.5px' : '18px';
 
   return (
-    <div className={`brand-logo ${size === 'md' ? 'brand-logo-stacked' : ''}`}>
+    <div className={`brand-logo ${size !== 'sm' ? 'brand-logo-stacked' : ''}`}>
       <img
         src="/college-logo.png"
         alt={`${BRAND_CONFIG.institutionName} Crest`}
