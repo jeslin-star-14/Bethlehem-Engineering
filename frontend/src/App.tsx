@@ -1,0 +1,72 @@
+import { useCallback, useEffect, useState } from 'react';
+import { AuthProvider, useAuth } from './context/AuthContext';
+import { HiddenAdminLoginPage } from './pages/HiddenAdminLoginPage';
+import { PortalLandingRouter } from './pages/PortalLandings';
+import { RoleSelectPage } from './pages/RoleSelectPage';
+import { StaffParentLoginPage } from './pages/StaffParentLoginPage';
+import { StudentLoginPage } from './pages/StudentLoginPage';
+
+function AppRoutes() {
+  const { session, loading } = useAuth();
+  const [path, setPath] = useState<string>(() => window.location.pathname || '/');
+
+  const navigate = useCallback((nextPath: string) => {
+    if (window.location.pathname !== nextPath) {
+      window.history.pushState({}, '', nextPath);
+    }
+    setPath(nextPath);
+  }, []);
+
+  useEffect(() => {
+    const onPopState = () => {
+      setPath(window.location.pathname || '/');
+    };
+    window.addEventListener('popstate', onPopState);
+    return () => window.removeEventListener('popstate', onPopState);
+  }, []);
+
+  if (loading) {
+    return (
+      <div className="loading-screen">
+        <div className="loading-spinner" />
+        <p>Loading Edu Serve...</p>
+      </div>
+    );
+  }
+
+  if (path === '/portal') {
+    if (session) {
+      return <PortalLandingRouter onNavigate={navigate} />;
+    }
+    return <RoleSelectPage onNavigate={navigate} />;
+  }
+
+  if (path === '/student-login') {
+    return <StudentLoginPage onNavigate={navigate} />;
+  }
+
+  if (path === '/staff-parent-login') {
+    return <StaffParentLoginPage onNavigate={navigate} />;
+  }
+
+  // Hidden Student Affairs Administration login route (not shown in public role selector)
+  if (path === '/student-affairs' || path === '/student-affairs/login') {
+    return <HiddenAdminLoginPage onNavigate={navigate} />;
+  }
+
+  if (session && path === '/') {
+    return <PortalLandingRouter onNavigate={navigate} />;
+  }
+
+  return <RoleSelectPage onNavigate={navigate} />;
+}
+
+export function App() {
+  return (
+    <AuthProvider>
+      <AppRoutes />
+    </AuthProvider>
+  );
+}
+
+export default App;

@@ -1,0 +1,200 @@
+import React, { useState } from 'react';
+import { ArrowLeft, Eye, EyeOff, Lock, User } from 'lucide-react';
+import { ApiError, authApi } from '../api/client';
+import { EduServeLogo } from '../components/BrandLogo';
+import { useAuth } from '../context/AuthContext';
+
+interface StudentLoginPageProps {
+  onNavigate: (path: string) => void;
+}
+
+export function StudentLoginPage({ onNavigate }: StudentLoginPageProps) {
+  const { setAuthSession } = useAuth();
+
+  const [showDevSimple, setShowDevSimple] = useState(true);
+  const [googleEmail, setGoogleEmail] = useState('aarav.thomas@bethlehem.edu');
+  const [showGoogleModal, setShowGoogleModal] = useState(false);
+
+  const [identifier, setIdentifier] = useState('');
+  const [password, setPassword] = useState('');
+  const [showPassword, setShowPassword] = useState(false);
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+
+  const handleGoogleContinue = async () => {
+    setError(null);
+    setShowGoogleModal(true);
+  };
+
+  const handleGoogleDevSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      const auth = await authApi.studentGoogleDevLogin(googleEmail);
+      setAuthSession(auth);
+      onNavigate('/portal');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Google sign-in failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleSimpleLogin = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setError(null);
+    setLoading(true);
+    try {
+      const auth = await authApi.studentSimpleLogin(identifier, password);
+      setAuthSession(auth);
+      onNavigate('/portal');
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Login failed.');
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  return (
+    <div className="student-page-bg">
+      <div className="student-card">
+        <h1 className="student-card-title">Sign In to Student Portal</h1>
+
+        <div className="student-logo-wrap">
+          <EduServeLogo size="lg" />
+        </div>
+
+        <button
+          type="button"
+          className="google-btn"
+          onClick={handleGoogleContinue}
+          disabled={loading}
+        >
+          <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true">
+            <path
+              fill="#EA4335"
+              d="M12 10.2v3.9h5.4c-.2 1.3-1.5 3.7-5.4 3.7-3.2 0-5.9-2.7-5.9-6s2.7-6 5.9-6c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.2 14.6 2.3 12 2.3 6.7 2.3 2.4 6.6 2.4 11.8S6.7 21.3 12 21.3c6.9 0 9.6-4.8 9.6-7.3 0-.5 0-.9-.1-1.3H12Z"
+            />
+            <path
+              fill="#34A853"
+              d="M3.5 7.4l3.2 2.3C7.6 7.6 9.6 6.1 12 6.1c1.8 0 3.1.8 3.8 1.5l2.6-2.5C16.7 3.2 14.6 2.3 12 2.3c-3.7 0-6.9 2.1-8.5 5.1Z"
+            />
+            <path
+              fill="#FBBC05"
+              d="M12 21.3c2.5 0 4.7-.8 6.3-2.3l-3-2.4c-.8.6-1.9 1-3.3 1-3.8 0-5.1-2.4-5.4-3.7l-3.2 2.4c1.6 3 4.8 5 8.6 5Z"
+            />
+            <path
+              fill="#4285F4"
+              d="M21.6 12.7c0-.5-.1-.9-.1-1.3H12v3.9h5.4c-.3 1.4-1.1 2.4-2.1 3.1l3 2.4c1.8-1.6 3.3-4.1 3.3-8.1Z"
+            />
+          </svg>
+          <span>Continue with Google</span>
+        </button>
+
+        {showGoogleModal && (
+          <form className="dev-google-box" onSubmit={handleGoogleDevSubmit}>
+            <div className="dev-badge">Google OAuth Dev Simulation</div>
+            <p className="dev-hint">
+              Production will use Google OIDC ID tokens. Enter a provisioned institutional Google
+              email to test:
+            </p>
+            <input
+              type="email"
+              className="plain-input"
+              value={googleEmail}
+              onChange={(e) => setGoogleEmail(e.target.value)}
+              placeholder="student@bethlehem.edu"
+              required
+            />
+            <div className="dev-actions-row">
+              <button type="submit" className="btn-primary-sm" disabled={loading}>
+                {loading ? 'Signing in...' : 'Simulate Google Sign-In'}
+              </button>
+              <button
+                type="button"
+                className="btn-ghost-sm"
+                onClick={() => setShowGoogleModal(false)}
+              >
+                Cancel
+              </button>
+            </div>
+          </form>
+        )}
+
+        <div className="dev-divider">
+          <button
+            type="button"
+            className="dev-toggle-link"
+            onClick={() => setShowDevSimple((v) => !v)}
+          >
+            {showDevSimple ? 'Hide Developer Simple Login' : 'Use Developer Simple Login'}
+          </button>
+        </div>
+
+        {showDevSimple && (
+          <form className="dev-simple-form" onSubmit={handleSimpleLogin}>
+            <div className="field-group">
+              <label htmlFor="student-ident">Reg No or Email (Dev Login)</label>
+              <div className="input-with-icon">
+                <User size={16} className="input-icon-left" />
+                <input
+                  id="student-ident"
+                  type="text"
+                  value={identifier}
+                  onChange={(e) => setIdentifier(e.target.value)}
+                  placeholder="BET24CS001 or aarav.thomas@bethlehem.edu"
+                  required
+                />
+              </div>
+            </div>
+
+            <div className="field-group">
+              <label htmlFor="student-password">Password</label>
+              <div className="input-with-icon">
+                <Lock size={16} className="input-icon-left" />
+                <input
+                  id="student-password"
+                  type={showPassword ? 'text' : 'password'}
+                  value={password}
+                  onChange={(e) => setPassword(e.target.value)}
+                  placeholder="Enter password (dev: student123)"
+                  required
+                />
+                <button
+                  type="button"
+                  className="eye-btn"
+                  onClick={() => setShowPassword((v) => !v)}
+                  aria-label="Toggle password visibility"
+                >
+                  {showPassword ? <EyeOff size={16} /> : <Eye size={16} />}
+                </button>
+              </div>
+            </div>
+
+            {error && <div className="form-error">{error}</div>}
+
+            <button type="submit" className="btn-blue-full" disabled={loading}>
+              {loading ? 'Signing in...' : 'Sign In (Dev Mode)'}
+            </button>
+
+            <p className="dev-demo-creds">
+              Demo Student: <code>BET24CS001</code> / <code>student123</code>
+            </p>
+          </form>
+        )}
+
+        {!showDevSimple && error && <div className="form-error">{error}</div>}
+      </div>
+
+      <button
+        type="button"
+        className="back-link-btn"
+        onClick={() => onNavigate('/')}
+      >
+        <ArrowLeft size={15} />
+        <span>Back to role selection</span>
+      </button>
+    </div>
+  );
+}

@@ -1,0 +1,232 @@
+"""Pydantic schemas for authentication and Student Affairs administration APIs."""
+
+from datetime import datetime
+import re
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+
+DOB_REGEX = re.compile(r"^\d{4}-\d{2}-\d{2}$")
+
+
+class StudentSimpleLoginRequest(BaseModel):
+    """Temporary simple login for local development before live Google OAuth keys are added."""
+
+    identifier: str = Field(..., min_length=2, max_length=255, description="Student Reg No, username, or email")
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class StudentGoogleLoginRequest(BaseModel):
+    """Google OAuth sign-in request (accepts verified ID token in prod or dev email when dev mode is on)."""
+
+    id_token: str | None = Field(default=None, description="Google OIDC ID token")
+    dev_email: str | None = Field(default=None, description="Development-only Google email simulation")
+
+
+class FacultyLoginRequest(BaseModel):
+    """Faculty / Staff login using administration-issued credentials."""
+
+    username: str = Field(..., min_length=2, max_length=120, description="Staff ID, username, or email")
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class ParentLoginRequest(BaseModel):
+    """Parent / Guardian login using Student Reg No and Student Date of Birth (YYYY-MM-DD)."""
+
+    reg_no: str = Field(..., min_length=2, max_length=64, description="Student Registration Number")
+    date_of_birth: str = Field(..., min_length=8, max_length=10, description="Student DOB in YYYY-MM-DD or DD-MM-YYYY")
+
+    @field_validator("date_of_birth")
+    @classmethod
+    def normalize_dob(cls, value: str) -> str:
+        """Accept YYYY-MM-DD or DD-MM-YYYY and normalize to YYYY-MM-DD."""
+        cleaned = value.strip()
+        if DOB_REGEX.match(cleaned):
+            return cleaned
+        dd_mm_yyyy = re.match(r"^(\d{2})[-/](\d{2})[-/](\d{4})$", cleaned)
+        if dd_mm_yyyy:
+            day, month, year = dd_mm_yyyy.groups()
+            return f"{year}-{month}-{day}"
+        raise ValueError("Date of birth must be in YYYY-MM-DD or DD-MM-YYYY format.")
+
+
+class AdminLoginRequest(BaseModel):
+    """Hidden Student Affairs Administration login."""
+
+    username: str = Field(..., min_length=2, max_length=120)
+    password: str = Field(..., min_length=1, max_length=128)
+
+
+class StudentProfileOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    reg_no: str
+    date_of_birth: str
+    department: str
+    programme: str
+    semester: int
+    section: str
+    guardian_name: str | None
+    guardian_phone: str | None
+    guardian_email: str | None
+    parent_access_enabled: bool
+    student_status: str
+
+
+class FacultyProfileOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    staff_code: str
+    department: str
+    designation: str
+    is_mentor: bool
+    punching_machine_id: str | None
+    biometric_access_enabled: bool
+    biometric_sync_status: str
+    last_punch_at: datetime | None
+
+
+class UserSummary(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    username: str
+    email: str | None
+    full_name: str
+    role: str
+    google_email: str | None
+    is_active: bool
+    must_change_password: bool
+    last_login_at: datetime | None
+    student_profile: StudentProfileOut | None = None
+    faculty_profile: FacultyProfileOut | None = None
+
+
+class AuthResponse(BaseModel):
+    access_token: str
+    token_type: str = "bearer"
+    portal: str
+    user: UserSummary
+    notice: str | None = None
+
+
+class AdminCreateStudentRequest(BaseModel):
+    """Professional Admin endpoint payload to register a student + parent login DOB + Google email."""
+
+    reg_no: str = Field(..., min_length=3, max_length=64)
+    full_name: str = Field(..., min_length=2, max_length=200)
+    email: str = Field(..., min_length=5, max_length=255)
+    google_email: str | None = None
+    date_of_birth: str = Field(..., description="YYYY-MM-DD (also acts as Parent Portal login password)")
+    department: str = Field(..., min_length=2, max_length=120)
+    programme: str = Field(default="B.E. / B.Tech", min_length=2, max_length=120)
+    semester: int = Field(default=1, ge=1, le=12)
+    section: str = Field(default="A", min_length=1, max_length=20)
+    guardian_name: str | None = None
+    guardian_phone: str | None = None
+    guardian_email: str | None = None
+    parent_access_enabled: bool = True
+    dev_password: str | None = Field(
+        default=None,
+        description="Optional temporary password for dev simple student login before Google OAuth is live",
+    )
+
+    @field_validator("date_of_birth")
+    @classmethod
+    def validate_dob(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not DOB_REGEX.match(cleaned):
+            raise ValueError("date_of_birth must be in YYYY-MM-DD format.")
+        return cleaned
+
+
+class AdminUpdateStudentRequest(BaseModel):
+    full_name: str | None = None
+    google_email: str | None = None
+    date_of_birth: str | None = None
+    department: str | None = None
+    programme: str | None = None
+    semester: int | None = Field(default=None, ge=1, le=12)
+    section: str | None = None
+    guardian_name: str | None = None
+    guardian_phone: str | None = None
+    guardian_email: str | None = None
+    parent_access_enabled: bool | None = None
+    student_status: str | None = None
+    is_active: bool | None = None
+
+    @field_validator("date_of_birth")
+    @classmethod
+    def validate_dob(cls, value: str | None) -> str | None:
+        if value is None:
+            return None
+        cleaned = value.strip()
+        if not DOB_REGEX.match(cleaned):
+            raise ValueError("date_of_birth must be in YYYY-MM-DD format.")
+        return cleaned
+
+
+class AdminCreateFacultyRequest(BaseModel):
+    """Professional Admin endpoint payload to onboard faculty with issued password & punching machine setup."""
+
+    staff_code: str = Field(..., min_length=2, max_length=64)
+    username: str = Field(..., min_length=2, max_length=120)
+    full_name: str = Field(..., min_length=2, max_length=200)
+    email: str = Field(..., min_length=5, max_length=255)
+    initial_password: str = Field(..., min_length=6, max_length=128)
+    department: str = Field(..., min_length=2, max_length=120)
+    designation: str = Field(default="Assistant Professor", min_length=2, max_length=120)
+    role: str = Field(default="FACULTY", description="FACULTY, HOD, or MENTOR")
+    is_mentor: bool = False
+    punching_machine_id: str | None = None
+    biometric_access_enabled: bool = False
+    biometric_sync_status: str = Field(default="PENDING_SETUP")
+
+
+class AdminUpdateFacultyBiometricRequest(BaseModel):
+    """Update faculty punching machine enrollment and biometric access status."""
+
+    punching_machine_id: str | None = None
+    biometric_access_enabled: bool
+    biometric_sync_status: str = Field(default="ACTIVE")
+
+
+class AuditLogOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    actor_user_id: int | None
+    actor_role: str
+    action: str
+    target_type: str | None
+    target_id: str | None
+    detail: str | None
+    created_at: datetime
+
+
+class AdminOverviewResponse(BaseModel):
+    total_users: int
+    total_students: int
+    total_faculty: int
+    parent_access_enabled_count: int
+    biometric_enabled_faculty_count: int
+    biometric_pending_faculty_count: int
+    students: list[UserSummary]
+    faculty: list[UserSummary]
+    recent_audit_logs: list[AuditLogOut]
+
+
+class ParentPortalPreviewResponse(BaseModel):
+    """Read-only Parent Portal landing preview (marks, attendance, fees structure ready for full module build)."""
+
+    student_name: str
+    reg_no: str
+    department: str
+    programme: str
+    semester: int
+    section: str
+    guardian_name: str | None
+    student_status: str
+    attendance_preview: dict
+    marks_preview: list[dict]
+    fees_preview: dict
+    notice: str

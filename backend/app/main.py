@@ -1,0 +1,59 @@
+"""FastAPI application entrypoint for Bethlehem Engineering EduServe Portal."""
+
+from contextlib import asynccontextmanager
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.config import get_settings
+from app.database import Base, SessionLocal, engine
+from app.routers import admin, auth
+from app.seed import seed_initial_data
+
+
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    """Initialize SQLite schema and seed baseline development records on startup."""
+    Base.metadata.create_all(bind=engine)
+    db = SessionLocal()
+    try:
+        seed_initial_data(db)
+    finally:
+        db.close()
+    yield
+
+
+def create_app() -> FastAPI:
+    """Construct and configure the FastAPI application."""
+    settings = get_settings()
+    app = FastAPI(
+        title=settings.app_name,
+        version="0.1.0",
+        description=(
+            "Authentication & Student Affairs Administration API backed by SQLite. "
+            "Supports Student login (Google OAuth + dev simple login), Faculty login "
+            "(with biometric punching machine access state), Parent login (Reg No + DOB), "
+            "and hidden Student Affairs administration."
+        ),
+        lifespan=lifespan,
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=settings.cors_origin_list,
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    app.include_router(auth.router, prefix=settings.api_v1_prefix)
+    app.include_router(admin.router, prefix=settings.api_v1_prefix)
+
+    @app.get("/health", tags=["Health"])
+    def health_check() -> dict[str, str]:
+        """Liveness check endpoint."""
+        return {"status": "ok", "database": "sqlite"}
+
+    return app
+
+
+app = create_app()

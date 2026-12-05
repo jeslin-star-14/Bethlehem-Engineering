@@ -216,6 +216,13 @@ A practical stack for this project is:
 This stack is a recommendation, not a restriction. The system can be
 implemented with another stack if required.
 
+> **Implemented Stack (Current Login & Administration Phase):**
+>
+> -   **Frontend:** React + TypeScript + Vite (`frontend/`)
+> -   **Backend:** Python + FastAPI + SQLAlchemy + JWT (`backend/`)
+> -   **Database:** SQLite (`bethlehem_portal.db`)
+> -   **API Documentation:** Built-in FastAPI OpenAPI / Swagger UI (`/docs`)
+
 ------------------------------------------------------------------------
 
 ## 3. Roles, Responsibilities and Access Hierarchy
@@ -560,6 +567,7 @@ silently changing the official syllabus.
 -   Submit leave requests.
 -   View approved and pending leave.
 -   Request correction for an attendance record.
+-   **Biometric Punching Machine Integration (Planned):** Faculty profiles store `punching_machine_id`, `biometric_access_enabled`, and `biometric_sync_status` (`PENDING_SETUP` / `ACTIVE` / `DISABLED`). Hardware punching machine logs will be connected and synchronized automatically in a subsequent setup phase.
 
 #### F. Salary Information
 
@@ -722,6 +730,23 @@ Students should have access only to their own records.
     -   Manage account recovery
     -   View permitted login/session information
     -   Sign out
+
+### 4.6 Parent / Guardian Portal
+
+Parents and guardians receive dedicated read/payment access to their ward's academic and financial progress without exposing administrative or unrelated student records.
+
+#### Authentication Rules
+
+-   **Login Identifier:** Student Registration Number (`reg_no`).
+-   **Password:** Student Date of Birth (`YYYY-MM-DD` or `DD-MM-YYYY`), configured and enabled by Administration (`Student Affairs`) via the Administration API.
+-   Administration can enable or disable `parent_access_enabled` per student record.
+
+#### Suggested Parent Pages & Capabilities
+
+1.  **Student Attendance** — Daily, monthly, and subject-wise attendance percentage and shortage alerts.
+2.  **Examination Marks & Results** — Internal assessment marks, semester grades, and downloadable result statements.
+3.  **Fees & Online Payments** — Outstanding fee dues, fee structure, due dates, online payment checkout, and verified payment receipts.
+4.  **Guardian Notices** — Institutional circulars, fee reminders, and parent-teacher announcements.
 
 ------------------------------------------------------------------------
 
@@ -1136,14 +1161,15 @@ every permission.
 
 ### 8.2 Authentication
 
-Recommended initial options:
+Implemented and recommended authentication flows:
 
--   Email and password with secure password hashing.
--   Spring Security for authentication and authorization.
--   Short-lived access tokens or secure server-side sessions.
--   Secure refresh-token/session handling if token-based authentication
-    is selected.
--   Password reset through verified email.
+-   **Role Selection Landing (`/`):** Displays public login paths for **Students** and **Staffs & Parents** only.
+-   **Hidden Student Affairs Administration (`/student-affairs`):** Kept hidden from the public role-selection screen. Student Affairs administrators sign in here to view institution-wide users, audit logs, student parent-access settings, and faculty punching machine status.
+-   **Student Login (`/student-login`):** Designed for **Google OAuth / OpenID Connect** (`Continue with Google`). A temporary **Developer Simple Login** (Reg No or email + password) is enabled for local development until Google Cloud OAuth credentials (`GOOGLE_CLIENT_ID`) are configured.
+-   **Faculty / Staff Login (`/staff-parent-login`):** Uses Staff ID / Username and an administration-issued initial password (`bcrypt` hashed, with `must_change_password` support).
+-   **Parent / Guardian Login (`/staff-parent-login`):** Uses the student's **Registration Number** and **Date of Birth** configured by Administration in SQLite.
+-   **Tokens:** Short-lived signed JWT bearer tokens with role and portal claims enforced server-side.
+-   Password reset through verified email or Student Affairs administration.
 -   Multi-factor authentication for privileged accounts where feasible.
 
 ### 8.3 Google sign-in integration
@@ -1642,3 +1668,46 @@ The most important design requirements are:
 The final database schema, API contracts, screens and approval rules
 should be refined with the institution's actual academic and
 administrative policies before implementation.
+
+------------------------------------------------------------------------
+
+## 18. Phase 1 Implementation Guide (Login, SQLite & Student Affairs API)
+
+The Phase 1 authentication system and Administration API are implemented under `backend/` (Python + FastAPI + SQLite) and `frontend/` (React + TypeScript + Vite).
+
+### 18.1 Running the Backend (Python + FastAPI + SQLite)
+
+```bash
+cd backend
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+uvicorn app.main:app --reload --port 8000
+```
+
+-   SQLite database file: `backend/bethlehem_portal.db` (auto-created and seeded on first startup).
+-   Interactive API docs (Swagger): `http://127.0.0.1:8000/docs`
+
+### 18.2 Running the Frontend (TypeScript + React + Vite)
+
+```bash
+cd frontend
+npm install
+npm run dev
+```
+
+-   Frontend URL: `http://localhost:5173`
+-   Public role selection: `/` (`Students`, `Staffs & Parents`)
+-   Hidden Student Affairs Admin login: `/student-affairs`
+
+### 18.3 Seeded Development Credentials
+
+-   **Hidden Student Affairs Admin (`/student-affairs`):** `student.affairs` / `Affairs@2026`
+-   **Student Simple Dev Login (`/student-login`):** `BET24CS001` / `student123` (Google Dev Email: `aarav.thomas@bethlehem.edu`)
+-   **Faculty Login (`/staff-parent-login` -> Faculty):** `FAC101` / `faculty123` (Biometric punching machine status: `PENDING_SETUP`)
+-   **Parent Login (`/staff-parent-login` -> Parents):** Reg No `BET24CS001` / DOB `2005-08-15` (or `15-08-2005`)
+
+### 18.4 Pending Hardware & External Integrations
+
+-   **Faculty Biometric Punching Machine:** Schema and Admin API (`PATCH /api/v1/admin/faculty/{staff_code}/biometric`) are implemented; hardware device connector will be configured later.
+-   **Live Google OAuth:** Configure `GOOGLE_CLIENT_ID` in `backend/.env` and set `DEV_SIMPLE_STUDENT_LOGIN=false` for production.
