@@ -6,14 +6,15 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.config import get_settings
 from app.database import Base, SessionLocal, engine
-from app.routers import admin, auth
-from app.seed import seed_initial_data
+from app.routers import admin, auth, student
+from app.seed import ensure_sqlite_columns, seed_initial_data
 
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):
     """Initialize SQLite schema and seed baseline development records on startup."""
     Base.metadata.create_all(bind=engine)
+    ensure_sqlite_columns(engine)
     db = SessionLocal()
     try:
         seed_initial_data(db)
@@ -47,6 +48,7 @@ def create_app() -> FastAPI:
 
     app.include_router(auth.router, prefix=settings.api_v1_prefix)
     app.include_router(admin.router, prefix=settings.api_v1_prefix)
+    app.include_router(student.router, prefix=settings.api_v1_prefix)
 
     @app.get("/health", tags=["Health"])
     def health_check() -> dict[str, str]:

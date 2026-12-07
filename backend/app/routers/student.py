@@ -1,0 +1,466 @@
+"""Student Portal routes: Dashboard (attendance), Personal Info, Class Attendance, Results, Leave, Other, Feedback."""
+
+from collections import defaultdict
+from typing import Any
+
+from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import select
+from sqlalchemy.orm import Session, selectinload
+
+from app.database import get_db
+from app.models import (
+    AttendanceRecord,
+    ExamResult,
+    LeaveApplication,
+    StudentFeedback,
+    StudentProfile,
+    User,
+)
+from app.schemas import (
+    AttendanceRecordOut,
+    ExamResultOut,
+    LeaveApplicationCreate,
+    LeaveApplicationOut,
+    StudentAttendanceResponse,
+    StudentDashboardResponse,
+    StudentExamResultsResponse,
+    StudentFeedbackCreate,
+    StudentFeedbackOut,
+    StudentOtherServicesResponse,
+    StudentPersonalInfoResponse,
+    SubjectAttendanceSummary,
+)
+from app.security import get_current_claims, get_current_user, record_audit_log
+
+router = APIRouter(prefix="/student", tags=["Student Portal"])
+
+GRADE_POINTS = {
+    "O": 10.0,
+    "A+": 9.0,
+    "A": 8.5,
+    "B+": 8.0,
+    "B": 7.0,
+    "C": 6.0,
+    "P": 5.0,
+    "F": 0.0,
+}
+
+MIN_REQUIRED_ATTENDANCE = 75.0
+
+
+def _require_student_session(
+    claims: dict[str, Any] = Depends(get_current_claims),
+    current_user: User = Depends(get_current_user),
+    db: Session = Depends(get_db),
+) -> tuple[User, StudentProfile]:
+    """Ensure the caller holds an active Student Portal session."""
+    session_role = claims.get("role", current_user.role)
+    if current_user.role != "STUDENT" or session_role != "STUDENT":
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Student portal session required.",
+        )
+
+    loaded = db.scalar(
+        select(User)
+        .options(selectinload(User.student_profile))
+        .where(User.id == current_user.id)
+    )
+    if not loaded or not loaded.student_profile:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Student profile record not found.",
+        )
+    return loaded, loaded.student_profile
+
+
+def _summarize_attendance(records: list[AttendanceRecord]) -> tuple[int, int, int, int, float, list[SubjectAttendanceSummary]]:
+    """Compute overall and subject-wise attendance figures from raw period rows."""
+    by_subject: dict[tuple[str, str], dict[str, int]] = defaultdict(
+        lambda: {"present": 0, "od": 0, "absent": 0, "total": 0}
+    )
+    present_total = 0
+    od_total = 0
+    absent_total = 0
+
+    for row in records:
+        bucket = by_subject[(row.subject_code, row.subject_name)]
+        bucket["total"] += 1
+        if row.status == "PRESENT":
+            bucket["present"] += 1
+            present_total += 1
+        elif row.status == "OD":
+            bucket["od"] += 1
+            od_total += 1
+        else:
+            bucket["absent"] += 1
+            absent_total += 1
+
+    total_classes = len(records)
+    attended_classes = present_total + od_total
+    overall_pct = round((attended_classes / total_classes) * 100, 1) if total_classes > 0 else 100.0
+
+    summaries: list[SubjectAttendanceSummary] = []
+    for (code, name), counts in sorted(by_subject.items(), key=lambda item: item[0][0]):
+        subj_attended = counts["present"] + counts["od"]
+        subj_total = counts["total"]
+        pct = round((subj_attended / subj_total) * 100, 1) if subj_total > 0 else 100.0
+        subj_status = "Eligible" if pct >= MIN_REQUIRED_ATTENDANCE else "Low Attendance"
+        summaries.append(
+            SubjectAttendanceSummary(
+                subject_code=code,
+                subject_name=name,
+                attended_classes=subj_attended,
+                od_classes=counts["od"],
+                absent_classes=counts["absent"],
+                total_classes=subj_total,
+                percentage=pct,
+                status=subj_status,
+            )
+        )
+
+    return attended_classes, od_total, absent_total, total_classes, overall_pct, summaries
+
+
+def _compute_gpa(rows: list[ExamResult]) -> float:
+    total_credits = sum(r.credits for r in rows if r.credits > 0)
+    if total_credits == 0:
+        return 0.0
+    weighted = sum(GRADE_POINTS.get(r.grade.upper(), 7.0) * r.credits for r in rows)
+    return round(weighted / total_credits, 2)
+
+
+@router.get("/dashboard", response_model=StudentDashboardResponse)
+def get_student_dashboard(
+    ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
+    db: Session = Depends(get_db),
+) -> StudentDashboardResponse:
+    """Dashboard endpoint focused on live attendance checking and academic overview."""
+    user, sp = ctx
+    records = list(
+        db.scalars(
+            select(AttendanceRecord)
+            .where(AttendanceRecord.student_id == sp.id)
+            .order_by(AttendanceRecord.attendance_date.desc(), AttendanceRecord.id.desc())
+        ).all()
+    )
+    attended, od_count, absent_count, total, pct, summaries = _summarize_attendance(records)
+
+    pending_leaves = len(
+        list(
+            db.scalars(
+                select(LeaveApplication.id).where(
+                    LeaveApplication.student_id == sp.id,
+                    LeaveApplication.status == "PENDING",
+                )
+            ).all()
+        )
+    )
+    all_results = list(
+        db.scalars(select(ExamResult).where(ExamResult.student_id == sp.id)).all()
+    )
+
+    eligibility = (
+        "Eligible for University Exams"
+        if pct >= MIN_REQUIRED_ATTENDANCE
+        else "Attendance Below 75% Threshold"
+    )
+
+    return StudentDashboardResponse(
+        student_name=user.full_name,
+        reg_no=sp.reg_no,
+        department=sp.department,
+        programme=sp.programme,
+        semester=sp.semester,
+        section=sp.section,
+        overall_percentage=pct,
+        attended_classes=attended,
+        od_classes=od_count,
+        absent_classes=absent_count,
+        total_classes=total,
+        eligibility_status=eligibility,
+        minimum_required_percentage=MIN_REQUIRED_ATTENDANCE,
+        subject_summary=summaries,
+        recent_classes=[AttendanceRecordOut.model_validate(r) for r in records[:6]],
+        pending_leaves_count=pending_leaves,
+        latest_cgpa=_compute_gpa(all_results),
+    )
+
+
+@router.get("/personal-info", response_model=StudentPersonalInfoResponse)
+def get_personal_info(
+    ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
+) -> StudentPersonalInfoResponse:
+    """Return student personal details, parent info, house address, and hosteler status."""
+    user, sp = ctx
+    return StudentPersonalInfoResponse(
+        full_name=user.full_name,
+        reg_no=sp.reg_no,
+        date_of_birth=sp.date_of_birth,
+        email=user.email,
+        google_email=user.google_email,
+        student_phone=sp.student_phone,
+        department=sp.department,
+        programme=sp.programme,
+        semester=sp.semester,
+        section=sp.section,
+        student_status=sp.student_status,
+        guardian_name=sp.guardian_name,
+        guardian_phone=sp.guardian_phone,
+        guardian_email=sp.guardian_email,
+        house_address=sp.house_address,
+        is_hosteler=sp.is_hosteler,
+        residence_type="Hosteler" if sp.is_hosteler else "Day Scholar",
+        hostel_name=sp.hostel_name if sp.is_hosteler else None,
+        hostel_room_no=sp.hostel_room_no if sp.is_hosteler else None,
+        warden_contact=sp.warden_contact if sp.is_hosteler else None,
+    )
+
+
+@router.get("/attendance", response_model=StudentAttendanceResponse)
+def get_class_attendance(
+    subject_code: str | None = Query(default=None),
+    attendance_status: str | None = Query(default=None, alias="status"),
+    ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
+    db: Session = Depends(get_db),
+) -> StudentAttendanceResponse:
+    """Return period-wise class attendance log and subject breakdown with optional filters."""
+    _user, sp = ctx
+    all_records = list(
+        db.scalars(
+            select(AttendanceRecord)
+            .where(AttendanceRecord.student_id == sp.id)
+            .order_by(AttendanceRecord.attendance_date.desc(), AttendanceRecord.id.desc())
+        ).all()
+    )
+    attended, od_count, absent_count, total, pct, summaries = _summarize_attendance(all_records)
+
+    subjects = [
+        {"subject_code": item.subject_code, "subject_name": item.subject_name}
+        for item in summaries
+    ]
+
+    filtered = all_records
+    if subject_code and subject_code.strip().upper() != "ALL":
+        code_clean = subject_code.strip().upper()
+        filtered = [r for r in filtered if r.subject_code.upper() == code_clean]
+    if attendance_status and attendance_status.strip().upper() != "ALL":
+        status_clean = attendance_status.strip().upper()
+        filtered = [r for r in filtered if r.status.upper() == status_clean]
+
+    return StudentAttendanceResponse(
+        overall_percentage=pct,
+        attended_classes=attended,
+        od_classes=od_count,
+        absent_classes=absent_count,
+        total_classes=total,
+        subjects=subjects,
+        subject_summary=summaries,
+        records=[AttendanceRecordOut.model_validate(r) for r in filtered],
+    )
+
+
+@router.get("/exam-results", response_model=StudentExamResultsResponse)
+def get_exam_results(
+    semester: int | None = Query(default=None),
+    ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
+    db: Session = Depends(get_db),
+) -> StudentExamResultsResponse:
+    """Return examination results and GPA calculation for the student."""
+    _user, sp = ctx
+    all_results = list(
+        db.scalars(
+            select(ExamResult)
+            .where(ExamResult.student_id == sp.id)
+            .order_by(ExamResult.semester.desc(), ExamResult.subject_code.asc())
+        ).all()
+    )
+    semesters = sorted({r.semester for r in all_results}, reverse=True)
+    selected_sem = semester if (semester is not None and semester in semesters) else None
+
+    display_rows = (
+        [r for r in all_results if r.semester == selected_sem]
+        if selected_sem is not None
+        else all_results
+    )
+
+    sgpa = _compute_gpa(display_rows)
+    cgpa = _compute_gpa(all_results)
+    total_credits = sum(r.credits for r in display_rows)
+    passed_count = sum(1 for r in display_rows if r.result_status.upper() == "PASS")
+    failed_count = sum(1 for r in display_rows if r.result_status.upper() != "PASS")
+
+    return StudentExamResultsResponse(
+        available_semesters=semesters,
+        selected_semester=selected_sem,
+        sgpa=sgpa,
+        cgpa=cgpa,
+        total_credits=total_credits,
+        passed_count=passed_count,
+        failed_count=failed_count,
+        results=[ExamResultOut.model_validate(r) for r in display_rows],
+    )
+
+
+@router.get("/leaves", response_model=list[LeaveApplicationOut])
+def list_leaves(
+    ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
+    db: Session = Depends(get_db),
+) -> list[LeaveApplicationOut]:
+    """List leave applications submitted by the signed-in student."""
+    _user, sp = ctx
+    leaves = list(
+        db.scalars(
+            select(LeaveApplication)
+            .where(LeaveApplication.student_id == sp.id)
+            .order_by(LeaveApplication.id.desc())
+        ).all()
+    )
+    return [LeaveApplicationOut.model_validate(item) for item in leaves]
+
+
+@router.post("/leaves", response_model=LeaveApplicationOut, status_code=status.HTTP_201_CREATED)
+def apply_leave(
+    payload: LeaveApplicationCreate,
+    ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
+    db: Session = Depends(get_db),
+) -> LeaveApplicationOut:
+    """Submit a new student leave application."""
+    user, sp = ctx
+    if payload.to_date < payload.from_date:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="To Date cannot be earlier than From Date.",
+        )
+
+    leave = LeaveApplication(
+        student_id=sp.id,
+        leave_type=payload.leave_type.strip(),
+        from_date=payload.from_date,
+        to_date=payload.to_date,
+        reason=payload.reason.strip(),
+        status="PENDING",
+    )
+    db.add(leave)
+    db.flush()
+
+    record_audit_log(
+        db,
+        actor_user_id=user.id,
+        actor_role="STUDENT",
+        action="STUDENT_APPLY_LEAVE",
+        target_type="LEAVE_APPLICATION",
+        target_id=str(leave.id),
+        detail=f"{sp.reg_no} applied for {leave.leave_type} ({leave.from_date} to {leave.to_date}).",
+    )
+    db.commit()
+    db.refresh(leave)
+    return LeaveApplicationOut.model_validate(leave)
+
+
+@router.get("/other-services", response_model=StudentOtherServicesResponse)
+def get_other_services(
+    ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
+    db: Session = Depends(get_db),
+) -> StudentOtherServicesResponse:
+    """Return hall ticket readiness, fee overview, academic mentor info, and notices."""
+    _user, sp = ctx
+    records = list(
+        db.scalars(select(AttendanceRecord).where(AttendanceRecord.student_id == sp.id)).all()
+    )
+    _att, _od, _abs, _tot, pct, _sum = _summarize_attendance(records)
+    eligible = pct >= MIN_REQUIRED_ATTENDANCE
+
+    return StudentOtherServicesResponse(
+        hall_ticket={
+            "exam_session": "Nov / Dec 2026 University Examinations",
+            "eligible": eligible,
+            "status_label": "Eligible — Download opens 7 days before exam"
+            if eligible
+            else "Hold — Attendance below 75%",
+            "attendance_percentage": f"{pct}%",
+        },
+        fee_summary={
+            "semester": sp.semester,
+            "tuition_and_exam_fee_inr": 48500,
+            "paid_inr": 35000,
+            "balance_due_inr": 13500,
+            "due_date": "2026-12-31",
+            "hostel_fee_status": "Included in Semester 4 Hostel Ledger"
+            if sp.is_hosteler
+            else "Not Applicable (Day Scholar)",
+        },
+        academic_mentor={
+            "mentor_name": "Dr. Priya Krishnan",
+            "designation": "Associate Professor & Class Mentor",
+            "department": sp.department,
+            "email": "priya.krishnan@bethlehem.edu",
+            "office_hours": "Mon–Fri, 03:30 PM – 04:30 PM",
+        },
+        notices=[
+            {
+                "date": "2026-12-05",
+                "title": "Even Semester Course Registration",
+                "detail": "Students are advised to verify elective selections with their class mentor before Dec 18.",
+            },
+            {
+                "date": "2026-12-02",
+                "title": "Internal Assessment Mark Verification",
+                "detail": "Discrepancies in internal marks should be reported to the Department Exam Cell within 5 working days.",
+            },
+            {
+                "date": "2026-11-29",
+                "title": "Library Extended Working Hours",
+                "detail": "Central Library reading hall remains open until 8:30 PM on all working days.",
+            },
+        ],
+    )
+
+
+@router.get("/feedback", response_model=list[StudentFeedbackOut])
+def list_feedback(
+    ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
+    db: Session = Depends(get_db),
+) -> list[StudentFeedbackOut]:
+    """List feedback entries submitted by the signed-in student."""
+    _user, sp = ctx
+    items = list(
+        db.scalars(
+            select(StudentFeedback)
+            .where(StudentFeedback.student_id == sp.id)
+            .order_by(StudentFeedback.id.desc())
+        ).all()
+    )
+    return [StudentFeedbackOut.model_validate(item) for item in items]
+
+
+@router.post("/feedback", response_model=StudentFeedbackOut, status_code=status.HTTP_201_CREATED)
+def submit_feedback(
+    payload: StudentFeedbackCreate,
+    ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
+    db: Session = Depends(get_db),
+) -> StudentFeedbackOut:
+    """Submit student feedback to department or campus administration."""
+    user, sp = ctx
+    feedback = StudentFeedback(
+        student_id=sp.id,
+        category=payload.category.strip(),
+        subject=payload.subject.strip(),
+        message=payload.message.strip(),
+        status="SUBMITTED",
+    )
+    db.add(feedback)
+    db.flush()
+
+    record_audit_log(
+        db,
+        actor_user_id=user.id,
+        actor_role="STUDENT",
+        action="STUDENT_SUBMIT_FEEDBACK",
+        target_type="STUDENT_FEEDBACK",
+        target_id=str(feedback.id),
+        detail=f"{sp.reg_no} submitted feedback under '{feedback.category}'.",
+    )
+    db.commit()
+    db.refresh(feedback)
+    return StudentFeedbackOut.model_validate(feedback)

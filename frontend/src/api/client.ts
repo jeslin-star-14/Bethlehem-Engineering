@@ -3,7 +3,14 @@ import type {
   AdminCreateStudentPayload,
   AdminOverview,
   AuthResponse,
+  LeaveApplicationItem,
   ParentPortalPreview,
+  StudentAttendanceData,
+  StudentDashboardData,
+  StudentExamResultsData,
+  StudentFeedbackItem,
+  StudentOtherServicesData,
+  StudentPersonalInfoData,
   UserSummary,
 } from '../types/auth';
 
@@ -163,6 +170,71 @@ export const adminApi = {
           biometric_sync_status: biometricSyncStatus,
         }),
       },
+      token
+    );
+  },
+};
+
+export const studentApi = {
+  getDashboard(token: string): Promise<StudentDashboardData> {
+    return request<StudentDashboardData>('/student/dashboard', { method: 'GET' }, token);
+  },
+
+  getPersonalInfo(token: string): Promise<StudentPersonalInfoData> {
+    return request<StudentPersonalInfoData>('/student/personal-info', { method: 'GET' }, token);
+  },
+
+  getAttendance(
+    token: string,
+    subjectCode?: string,
+    statusFilter?: string
+  ): Promise<StudentAttendanceData> {
+    const params = new URLSearchParams();
+    if (subjectCode && subjectCode !== 'ALL') params.set('subject_code', subjectCode);
+    if (statusFilter && statusFilter !== 'ALL') params.set('status', statusFilter);
+    const qs = params.toString();
+    return request<StudentAttendanceData>(
+      `/student/attendance${qs ? `?${qs}` : ''}`,
+      { method: 'GET' },
+      token
+    );
+  },
+
+  getExamResults(token: string, semester?: number): Promise<StudentExamResultsData> {
+    const qs = semester ? `?semester=${semester}` : '';
+    return request<StudentExamResultsData>(`/student/exam-results${qs}`, { method: 'GET' }, token);
+  },
+
+  listLeaves(token: string): Promise<LeaveApplicationItem[]> {
+    return request<LeaveApplicationItem[]>('/student/leaves', { method: 'GET' }, token);
+  },
+
+  applyLeave(
+    token: string,
+    payload: { leave_type: string; from_date: string; to_date: string; reason: string }
+  ): Promise<LeaveApplicationItem> {
+    return request<LeaveApplicationItem>(
+      '/student/leaves',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    );
+  },
+
+  getOtherServices(token: string): Promise<StudentOtherServicesData> {
+    return request<StudentOtherServicesData>('/student/other-services', { method: 'GET' }, token);
+  },
+
+  listFeedback(token: string): Promise<StudentFeedbackItem[]> {
+    return request<StudentFeedbackItem[]>('/student/feedback', { method: 'GET' }, token);
+  },
+
+  submitFeedback(
+    token: string,
+    payload: { category: string; subject: string; message: string }
+  ): Promise<StudentFeedbackItem> {
+    return request<StudentFeedbackItem>(
+      '/student/feedback',
+      { method: 'POST', body: JSON.stringify(payload) },
       token
     );
   },

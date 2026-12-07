@@ -8,6 +8,12 @@ export interface StudentProfile {
   guardian_name: string | null;
   guardian_phone: string | null;
   guardian_email: string | null;
+  student_phone?: string | null;
+  house_address?: string | null;
+  is_hosteler?: boolean;
+  hostel_name?: string | null;
+  hostel_room_no?: string | null;
+  warden_contact?: string | null;
   parent_access_enabled: boolean;
   student_status: string;
 }
@@ -135,4 +141,154 @@ export interface AdminCreateFacultyPayload {
   punching_machine_id?: string;
   biometric_access_enabled: boolean;
   biometric_sync_status: string;
+}
+
+export interface SubjectAttendanceSummary {
+  subject_code: string;
+  subject_name: string;
+  attended_classes: number;
+  od_classes: number;
+  absent_classes: number;
+  total_classes: number;
+  percentage: number;
+  status: string;
+}
+
+export interface AttendanceRecordItem {
+  id: number;
+  attendance_date: string;
+  period: string;
+  subject_code: string;
+  subject_name: string;
+  status: 'PRESENT' | 'ABSENT' | 'OD' | string;
+  marked_by: string;
+}
+
+export interface StudentDashboardData {
+  student_name: string;
+  reg_no: string;
+  department: string;
+  programme: string;
+  semester: number;
+  section: string;
+  overall_percentage: number;
+  attended_classes: number;
+  od_classes: number;
+  absent_classes: number;
+  total_classes: number;
+  eligibility_status: string;
+  minimum_required_percentage: number;
+  subject_summary: SubjectAttendanceSummary[];
+  recent_classes: AttendanceRecordItem[];
+  pending_leaves_count: number;
+  latest_cgpa: number;
+}
+
+export interface StudentPersonalInfoData {
+  full_name: string;
+  reg_no: string;
+  date_of_birth: string;
+  email: string | null;
+  google_email: string | null;
+  student_phone: string | null;
+  department: string;
+  programme: string;
+  semester: number;
+  section: string;
+  student_status: string;
+  guardian_name: string | null;
+  guardian_phone: string | null;
+  guardian_email: string | null;
+  house_address: string | null;
+  is_hosteler: boolean;
+  residence_type: string;
+  hostel_name: string | null;
+  hostel_room_no: string | null;
+  warden_contact: string | null;
+}
+
+export interface StudentAttendanceData {
+  overall_percentage: number;
+  attended_classes: number;
+  od_classes: number;
+  absent_classes: number;
+  total_classes: number;
+  subjects: Array<{ subject_code: string; subject_name: string }>;
+  subject_summary: SubjectAttendanceSummary[];
+  records: AttendanceRecordItem[];
+}
+
+export interface ExamResultItem {
+  id: number;
+  semester: number;
+  exam_type: string;
+  subject_code: string;
+  subject_name: string;
+  credits: number;
+  internal_marks: number;
+  external_marks: number;
+  total_marks: number;
+  max_marks: number;
+  grade: string;
+  result_status: string;
+}
+
+export interface StudentExamResultsData {
+  available_semesters: number[];
+  selected_semester: number | null;
+  sgpa: number;
+  cgpa: number;
+  total_credits: number;
+  passed_count: number;
+  failed_count: number;
+  results: ExamResultItem[];
+}
+
+export interface LeaveApplicationItem {
+  id: number;
+  leave_type: string;
+  from_date: string;
+  to_date: string;
+  reason: string;
+  status: 'PENDING' | 'APPROVED' | 'REJECTED' | string;
+  reviewed_remark: string | null;
+  created_at: string;
+}
+
+export interface StudentOtherServicesData {
+  hall_ticket: {
+    exam_session: string;
+    eligible: boolean;
+    status_label: string;
+    attendance_percentage: string;
+  };
+  fee_summary: {
+    semester: number;
+    tuition_and_exam_fee_inr: number;
+    paid_inr: number;
+    balance_due_inr: number;
+    due_date: string;
+    hostel_fee_status: string;
+  };
+  academic_mentor: {
+    mentor_name: string;
+    designation: string;
+    department: string;
+    email: string;
+    office_hours: string;
+  };
+  notices: Array<{
+    date: string;
+    title: string;
+    detail: string;
+  }>;
+}
+
+export interface StudentFeedbackItem {
+  id: number;
+  category: string;
+  subject: string;
+  message: string;
+  status: string;
+  created_at: string;
 }

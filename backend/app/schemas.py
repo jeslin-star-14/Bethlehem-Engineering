@@ -87,6 +87,12 @@ class StudentProfileOut(BaseModel):
     guardian_name: str | None
     guardian_phone: str | None
     guardian_email: str | None
+    student_phone: str | None = None
+    house_address: str | None = None
+    is_hosteler: bool = False
+    hostel_name: str | None = None
+    hostel_room_no: str | None = None
+    warden_contact: str | None = None
     parent_access_enabled: bool
     student_status: str
 
@@ -143,6 +149,12 @@ class AdminCreateStudentRequest(BaseModel):
     guardian_name: str | None = None
     guardian_phone: str | None = None
     guardian_email: str | None = None
+    student_phone: str | None = None
+    house_address: str | None = None
+    is_hosteler: bool = False
+    hostel_name: str | None = None
+    hostel_room_no: str | None = None
+    warden_contact: str | None = None
     parent_access_enabled: bool = True
     dev_password: str | None = Field(
         default=None,
@@ -169,6 +181,12 @@ class AdminUpdateStudentRequest(BaseModel):
     guardian_name: str | None = None
     guardian_phone: str | None = None
     guardian_email: str | None = None
+    student_phone: str | None = None
+    house_address: str | None = None
+    is_hosteler: bool | None = None
+    hostel_name: str | None = None
+    hostel_room_no: str | None = None
+    warden_contact: str | None = None
     parent_access_enabled: bool | None = None
     student_status: str | None = None
     is_active: bool | None = None
@@ -249,3 +267,160 @@ class ParentPortalPreviewResponse(BaseModel):
     marks_preview: list[dict]
     fees_preview: dict
     notice: str
+
+
+class SubjectAttendanceSummary(BaseModel):
+    subject_code: str
+    subject_name: str
+    attended_classes: int
+    od_classes: int
+    absent_classes: int
+    total_classes: int
+    percentage: float
+    status: str
+
+
+class AttendanceRecordOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    attendance_date: str
+    period: str
+    subject_code: str
+    subject_name: str
+    status: str
+    marked_by: str
+
+
+class StudentDashboardResponse(BaseModel):
+    student_name: str
+    reg_no: str
+    department: str
+    programme: str
+    semester: int
+    section: str
+    overall_percentage: float
+    attended_classes: int
+    od_classes: int
+    absent_classes: int
+    total_classes: int
+    eligibility_status: str
+    minimum_required_percentage: float
+    subject_summary: list[SubjectAttendanceSummary]
+    recent_classes: list[AttendanceRecordOut]
+    pending_leaves_count: int
+    latest_cgpa: float
+
+
+class StudentPersonalInfoResponse(BaseModel):
+    full_name: str
+    reg_no: str
+    date_of_birth: str
+    email: str | None
+    google_email: str | None
+    student_phone: str | None
+    department: str
+    programme: str
+    semester: int
+    section: str
+    student_status: str
+    guardian_name: str | None
+    guardian_phone: str | None
+    guardian_email: str | None
+    house_address: str | None
+    is_hosteler: bool
+    residence_type: str
+    hostel_name: str | None
+    hostel_room_no: str | None
+    warden_contact: str | None
+
+
+class StudentAttendanceResponse(BaseModel):
+    overall_percentage: float
+    attended_classes: int
+    od_classes: int
+    absent_classes: int
+    total_classes: int
+    subjects: list[dict[str, str]]
+    subject_summary: list[SubjectAttendanceSummary]
+    records: list[AttendanceRecordOut]
+
+
+class ExamResultOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    semester: int
+    exam_type: str
+    subject_code: str
+    subject_name: str
+    credits: int
+    internal_marks: int
+    external_marks: int
+    total_marks: int
+    max_marks: int
+    grade: str
+    result_status: str
+
+
+class StudentExamResultsResponse(BaseModel):
+    available_semesters: list[int]
+    selected_semester: int | None
+    sgpa: float
+    cgpa: float
+    total_credits: int
+    passed_count: int
+    failed_count: int
+    results: list[ExamResultOut]
+
+
+class LeaveApplicationCreate(BaseModel):
+    leave_type: str = Field(..., min_length=2, max_length=60)
+    from_date: str = Field(..., description="YYYY-MM-DD")
+    to_date: str = Field(..., description="YYYY-MM-DD")
+    reason: str = Field(..., min_length=5, max_length=1000)
+
+    @field_validator("from_date", "to_date")
+    @classmethod
+    def validate_date(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not DOB_REGEX.match(cleaned):
+            raise ValueError("Date must be in YYYY-MM-DD format.")
+        return cleaned
+
+
+class LeaveApplicationOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    leave_type: str
+    from_date: str
+    to_date: str
+    reason: str
+    status: str
+    reviewed_remark: str | None
+    created_at: datetime
+
+
+class StudentOtherServicesResponse(BaseModel):
+    hall_ticket: dict[str, str | bool]
+    fee_summary: dict[str, int | str]
+    academic_mentor: dict[str, str]
+    notices: list[dict[str, str]]
+
+
+class StudentFeedbackCreate(BaseModel):
+    category: str = Field(..., min_length=2, max_length=60)
+    subject: str = Field(..., min_length=3, max_length=180)
+    message: str = Field(..., min_length=8, max_length=2000)
+
+
+class StudentFeedbackOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    category: str
+    subject: str
+    message: str
+    status: str
+    created_at: datetime

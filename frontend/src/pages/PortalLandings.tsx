@@ -4,7 +4,6 @@ import {
   Clock,
   CreditCard,
   Fingerprint,
-  GraduationCap,
   LogOut,
   PlusCircle,
   Shield,
@@ -14,6 +13,7 @@ import { adminApi, ApiError, authApi } from '../api/client';
 import { InstitutionLogo, PortalBrandLogo } from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 import type { AdminOverview, ParentPortalPreview } from '../types/auth';
+import { StudentPortalView } from './StudentPortal';
 
 interface PortalShellProps {
   onNavigate: (path: string) => void;
@@ -41,9 +41,37 @@ export function PortalLandingRouter({ onNavigate }: PortalShellProps) {
         return <FacultyPortalView />;
       case 'STUDENT_PORTAL':
       default:
-        return <StudentPortalView />;
+        return <StudentPortalView token={session.token} />;
     }
   };
+
+  if (session.portal === 'STUDENT_PORTAL') {
+    return (
+      <div className="portal-shell">
+        <header className="portal-topbar">
+          <div className="portal-topbar-left">
+            <PortalBrandLogo size="sm" />
+            <span className="portal-pill">STUDENT PORTAL</span>
+          </div>
+          <div className="portal-topbar-right">
+            <InstitutionLogo />
+            <div className="portal-user-chip">
+              <span className="portal-user-name">{session.user.full_name}</span>
+              <span className="portal-user-role">
+                {session.user.student_profile?.reg_no || session.user.role}
+              </span>
+            </div>
+            <button type="button" className="btn-logout" onClick={handleLogout}>
+              <LogOut size={15} />
+              <span>Sign out</span>
+            </button>
+          </div>
+        </header>
+
+        <StudentPortalView token={session.token} />
+      </div>
+    );
+  }
 
   return (
     <div className="portal-shell">
@@ -69,47 +97,6 @@ export function PortalLandingRouter({ onNavigate }: PortalShellProps) {
         {session.notice && <div className="portal-notice">{session.notice}</div>}
         {renderBody()}
       </main>
-    </div>
-  );
-}
-
-function StudentPortalView() {
-  const { session } = useAuth();
-  const sp = session?.user.student_profile;
-
-  return (
-    <div className="portal-grid">
-      <div className="portal-card span-full">
-        <h2>
-          <GraduationCap size={20} /> Student Portal — Authenticated Session
-        </h2>
-        <p className="muted-copy">
-          Login layer is active. Academic timetable, attendance, results, hall ticket, and fee
-          payment modules will connect to this authenticated session.
-        </p>
-        {sp && (
-          <div className="kv-grid">
-            <div>
-              <span>Registration No</span>
-              <strong>{sp.reg_no}</strong>
-            </div>
-            <div>
-              <span>Department</span>
-              <strong>{sp.department}</strong>
-            </div>
-            <div>
-              <span>Programme / Sem</span>
-              <strong>
-                {sp.programme} · Sem {sp.semester} ({sp.section})
-              </strong>
-            </div>
-            <div>
-              <span>Google Identity</span>
-              <strong>{session?.user.google_email || session?.user.email || 'Not linked'}</strong>
-            </div>
-          </div>
-        )}
-      </div>
     </div>
   );
 }

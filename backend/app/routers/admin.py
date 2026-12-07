@@ -146,6 +146,12 @@ def create_student(
         guardian_name=payload.guardian_name.strip() if payload.guardian_name else None,
         guardian_phone=payload.guardian_phone.strip() if payload.guardian_phone else None,
         guardian_email=payload.guardian_email.strip().lower() if payload.guardian_email else None,
+        student_phone=payload.student_phone.strip() if payload.student_phone else None,
+        house_address=payload.house_address.strip() if payload.house_address else None,
+        is_hosteler=payload.is_hosteler,
+        hostel_name=payload.hostel_name.strip() if payload.hostel_name else None,
+        hostel_room_no=payload.hostel_room_no.strip() if payload.hostel_room_no else None,
+        warden_contact=payload.warden_contact.strip() if payload.warden_contact else None,
         parent_access_enabled=payload.parent_access_enabled,
         student_status="ACTIVE",
     )
@@ -208,6 +214,18 @@ def update_student(
         profile.guardian_phone = payload.guardian_phone.strip()
     if payload.guardian_email is not None:
         profile.guardian_email = payload.guardian_email.strip().lower()
+    if payload.student_phone is not None:
+        profile.student_phone = payload.student_phone.strip()
+    if payload.house_address is not None:
+        profile.house_address = payload.house_address.strip()
+    if payload.is_hosteler is not None:
+        profile.is_hosteler = payload.is_hosteler
+    if payload.hostel_name is not None:
+        profile.hostel_name = payload.hostel_name.strip()
+    if payload.hostel_room_no is not None:
+        profile.hostel_room_no = payload.hostel_room_no.strip()
+    if payload.warden_contact is not None:
+        profile.warden_contact = payload.warden_contact.strip()
     if payload.parent_access_enabled is not None:
         profile.parent_access_enabled = payload.parent_access_enabled
     if payload.student_status is not None:

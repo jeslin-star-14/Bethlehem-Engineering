@@ -64,10 +64,32 @@ class StudentProfile(Base):
     guardian_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     guardian_phone: Mapped[str | None] = mapped_column(String(40), nullable=True)
     guardian_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    student_phone: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    house_address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    is_hosteler: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    hostel_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
+    hostel_room_no: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    warden_contact: Mapped[str | None] = mapped_column(String(120), nullable=True)
     parent_access_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     student_status: Mapped[str] = mapped_column(String(40), default="ACTIVE", nullable=False)
 
     user: Mapped["User"] = relationship(back_populates="student_profile")
+    attendance_records: Mapped[list["AttendanceRecord"]] = relationship(
+        back_populates="student",
+        cascade="all, delete-orphan",
+    )
+    exam_results: Mapped[list["ExamResult"]] = relationship(
+        back_populates="student",
+        cascade="all, delete-orphan",
+    )
+    leave_applications: Mapped[list["LeaveApplication"]] = relationship(
+        back_populates="student",
+        cascade="all, delete-orphan",
+    )
+    feedbacks: Mapped[list["StudentFeedback"]] = relationship(
+        back_populates="student",
+        cascade="all, delete-orphan",
+    )
 
 
 class FacultyProfile(Base):
@@ -105,3 +127,86 @@ class AuditLog(Base):
     target_id: Mapped[str | None] = mapped_column(String(64), nullable=True)
     detail: Mapped[str | None] = mapped_column(Text, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+
+class AttendanceRecord(Base):
+    """Period-wise class attendance record for students."""
+
+    __tablename__ = "student_attendance_records"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    student_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("student_profiles.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    attendance_date: Mapped[str] = mapped_column(String(10), index=True, nullable=False)
+    period: Mapped[str] = mapped_column(String(40), nullable=False)
+    subject_code: Mapped[str] = mapped_column(String(30), index=True, nullable=False)
+    subject_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False)
+    marked_by: Mapped[str] = mapped_column(String(120), nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+    student: Mapped["StudentProfile"] = relationship(back_populates="attendance_records")
+
+
+class ExamResult(Base):
+    """Semester and subject examination result record."""
+
+    __tablename__ = "student_exam_results"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    student_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("student_profiles.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    semester: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
+    exam_type: Mapped[str] = mapped_column(String(60), default="End Semester", nullable=False)
+    subject_code: Mapped[str] = mapped_column(String(30), nullable=False)
+    subject_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    credits: Mapped[int] = mapped_column(Integer, default=3, nullable=False)
+    internal_marks: Mapped[int] = mapped_column(Integer, nullable=False)
+    external_marks: Mapped[int] = mapped_column(Integer, nullable=False)
+    total_marks: Mapped[int] = mapped_column(Integer, nullable=False)
+    max_marks: Mapped[int] = mapped_column(Integer, default=100, nullable=False)
+    grade: Mapped[str] = mapped_column(String(10), nullable=False)
+    result_status: Mapped[str] = mapped_column(String(20), default="PASS", nullable=False)
+
+    student: Mapped["StudentProfile"] = relationship(back_populates="exam_results")
+
+
+class LeaveApplication(Base):
+    """Student leave and outpass applications."""
+
+    __tablename__ = "student_leave_requests"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    student_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("student_profiles.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    leave_type: Mapped[str] = mapped_column(String(60), nullable=False)
+    from_date: Mapped[str] = mapped_column(String(10), nullable=False)
+    to_date: Mapped[str] = mapped_column(String(10), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="PENDING", nullable=False)
+    reviewed_remark: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+    student: Mapped["StudentProfile"] = relationship(back_populates="leave_applications")
+
+
+class StudentFeedback(Base):
+    """Student feedback submissions to departments or administration."""
+
+    __tablename__ = "student_feedbacks"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    student_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("student_profiles.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    category: Mapped[str] = mapped_column(String(60), nullable=False)
+    subject: Mapped[str] = mapped_column(String(180), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(20), default="SUBMITTED", nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+    student: Mapped["StudentProfile"] = relationship(back_populates="feedbacks")
+

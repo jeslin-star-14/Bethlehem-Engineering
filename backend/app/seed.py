@@ -1,43 +1,200 @@
-"""Database seeding for local development and initial institutional setup."""
+"""Database seeding and lightweight SQLite schema sync for local development."""
 
-from sqlalchemy import select
+from sqlalchemy import Engine, select, text
 from sqlalchemy.orm import Session
 
-from app.models import FacultyProfile, StudentProfile, User
+from app.models import (
+    AttendanceRecord,
+    ExamResult,
+    FacultyProfile,
+    LeaveApplication,
+    StudentFeedback,
+    StudentProfile,
+    User,
+)
 from app.security import hash_password, record_audit_log
 
 
+def ensure_sqlite_columns(engine: Engine) -> None:
+    """Safely add newly introduced columns to existing SQLite tables if missing."""
+    required_columns = {
+        "student_phone": "VARCHAR(40)",
+        "house_address": "TEXT",
+        "is_hosteler": "BOOLEAN NOT NULL DEFAULT 0",
+        "hostel_name": "VARCHAR(150)",
+        "hostel_room_no": "VARCHAR(40)",
+        "warden_contact": "VARCHAR(120)",
+    }
+    with engine.begin() as conn:
+        cols = {row[1] for row in conn.execute(text("PRAGMA table_info(student_profiles)"))}
+        for col_name, col_def in required_columns.items():
+            if col_name not in cols:
+                conn.execute(text(f"ALTER TABLE student_profiles ADD COLUMN {col_name} {col_def}"))
+
+
+def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hosteler: bool) -> None:
+    """Ensure sample attendance, exam results, leave, and feedback exist for a seeded student."""
+    if hosteler:
+        if not profile.house_address:
+            profile.student_phone = "+91-94462-31088"
+            profile.house_address = (
+                "Kurian Villa, Puthencruz P.O., Ernakulam District, Kerala - 682308"
+            )
+            profile.is_hosteler = True
+            profile.hostel_name = "St. Thomas Men's Hostel (Block B)"
+            profile.hostel_room_no = "B-204"
+            profile.warden_contact = "Mr. Benny Varghese (+91-94470-22190)"
+    else:
+        if not profile.house_address:
+            profile.student_phone = "+91-94951-78412"
+            profile.house_address = (
+                "14/288 Rose Gardens, Marthandam, Kanyakumari District, Tamil Nadu - 629165"
+            )
+            profile.is_hosteler = False
+
+    has_attendance = db.scalar(
+        select(AttendanceRecord.id).where(AttendanceRecord.student_id == profile.id).limit(1)
+    )
+    if not has_attendance:
+        if profile.department.startswith("Computer Science"):
+            rows = [
+                ("2026-12-04", "Period 1 (09:00)", "CS401", "Operating Systems", "PRESENT", "Dr. Priya Krishnan"),
+                ("2026-12-04", "Period 2 (09:55)", "CS402", "Database Management Systems", "PRESENT", "Prof. Samuel John"),
+                ("2026-12-04", "Period 3 (11:00)", "CS403", "Computer Networks", "PRESENT", "Ms. Anitha George"),
+                ("2026-12-04", "Period 4 (11:55)", "CS404", "Design & Analysis of Algorithms", "ABSENT", "Dr. Reji Mathew"),
+                ("2026-12-03", "Period 1 (09:00)", "CS401", "Operating Systems", "PRESENT", "Dr. Priya Krishnan"),
+                ("2026-12-03", "Period 2 (09:55)", "CS403", "Computer Networks", "PRESENT", "Ms. Anitha George"),
+                ("2026-12-03", "Period 3 (11:00)", "CS405", "Software Engineering", "OD", "Mr. Arun Jose"),
+                ("2026-12-03", "Period 4 (11:55)", "CS402", "Database Management Systems", "PRESENT", "Prof. Samuel John"),
+                ("2026-12-02", "Period 1 (09:00)", "CS404", "Design & Analysis of Algorithms", "PRESENT", "Dr. Reji Mathew"),
+                ("2026-12-02", "Period 2 (09:55)", "CS401", "Operating Systems", "ABSENT", "Dr. Priya Krishnan"),
+                ("2026-12-02", "Period 3 (11:00)", "CS402", "Database Management Systems", "PRESENT", "Prof. Samuel John"),
+                ("2026-12-02", "Period 4 (11:55)", "CS405", "Software Engineering", "PRESENT", "Mr. Arun Jose"),
+                ("2026-12-01", "Period 1 (09:00)", "CS403", "Computer Networks", "PRESENT", "Ms. Anitha George"),
+                ("2026-12-01", "Period 2 (09:55)", "CS404", "Design & Analysis of Algorithms", "PRESENT", "Dr. Reji Mathew"),
+                ("2026-12-01", "Period 3 (11:00)", "CS401", "Operating Systems", "PRESENT", "Dr. Priya Krishnan"),
+                ("2026-12-01", "Period 4 (11:55)", "CS405", "Software Engineering", "PRESENT", "Mr. Arun Jose"),
+            ]
+        else:
+            rows = [
+                ("2026-12-04", "Period 1 (09:00)", "EC201", "Electronic Circuits", "PRESENT", "Dr. Sunil Varma"),
+                ("2026-12-04", "Period 2 (09:55)", "EC202", "Signals & Systems", "PRESENT", "Ms. Divya Thomas"),
+                ("2026-12-03", "Period 1 (09:00)", "EC203", "Digital Logic Design", "PRESENT", "Mr. Robin Paul"),
+                ("2026-12-03", "Period 2 (09:55)", "EC201", "Electronic Circuits", "ABSENT", "Dr. Sunil Varma"),
+                ("2026-12-02", "Period 1 (09:00)", "EC202", "Signals & Systems", "PRESENT", "Ms. Divya Thomas"),
+                ("2026-12-02", "Period 2 (09:55)", "EC203", "Digital Logic Design", "PRESENT", "Mr. Robin Paul"),
+            ]
+        for att_date, period, code, name, att_status, faculty in rows:
+            db.add(
+                AttendanceRecord(
+                    student_id=profile.id,
+                    attendance_date=att_date,
+                    period=period,
+                    subject_code=code,
+                    subject_name=name,
+                    status=att_status,
+                    marked_by=faculty,
+                )
+            )
+
+    has_results = db.scalar(
+        select(ExamResult.id).where(ExamResult.student_id == profile.id).limit(1)
+    )
+    if not has_results:
+        if profile.department.startswith("Computer Science"):
+            result_rows = [
+                (3, "End Semester", "CS301", "Data Structures", 4, 46, 44, 90, 100, "O", "PASS"),
+                (3, "End Semester", "CS302", "Digital Logic & Computer Design", 3, 41, 40, 81, 100, "A+", "PASS"),
+                (3, "End Semester", "CS303", "Discrete Mathematics", 4, 39, 38, 77, 100, "A", "PASS"),
+                (3, "End Semester", "CS304", "Object Oriented Programming", 3, 45, 42, 87, 100, "A+", "PASS"),
+                (4, "Internal Assessment", "CS401", "Operating Systems", 4, 44, 43, 87, 100, "A+", "PASS"),
+                (4, "Internal Assessment", "CS402", "Database Management Systems", 4, 42, 39, 81, 100, "A+", "PASS"),
+                (4, "Internal Assessment", "CS403", "Computer Networks", 3, 40, 36, 76, 100, "A", "PASS"),
+                (4, "Internal Assessment", "CS404", "Design & Analysis of Algorithms", 4, 38, 35, 73, 100, "B+", "PASS"),
+            ]
+        else:
+            result_rows = [
+                (1, "End Semester", "MA101", "Engineering Mathematics I", 4, 43, 41, 84, 100, "A+", "PASS"),
+                (2, "Internal Assessment", "EC201", "Electronic Circuits", 4, 41, 38, 79, 100, "A", "PASS"),
+                (2, "Internal Assessment", "EC202", "Signals & Systems", 4, 44, 40, 84, 100, "A+", "PASS"),
+            ]
+        for sem, exam_type, code, name, credits, internal, external, total, max_m, grade, r_status in result_rows:
+            db.add(
+                ExamResult(
+                    student_id=profile.id,
+                    semester=sem,
+                    exam_type=exam_type,
+                    subject_code=code,
+                    subject_name=name,
+                    credits=credits,
+                    internal_marks=internal,
+                    external_marks=external,
+                    total_marks=total,
+                    max_marks=max_m,
+                    grade=grade,
+                    result_status=r_status,
+                )
+            )
+
+    has_leaves = db.scalar(
+        select(LeaveApplication.id).where(LeaveApplication.student_id == profile.id).limit(1)
+    )
+    if not has_leaves:
+        db.add(
+            LeaveApplication(
+                student_id=profile.id,
+                leave_type="On Duty (OD)",
+                from_date="2026-11-28",
+                to_date="2026-11-28",
+                reason="Attended Inter-Collegiate Coding Hackathon representing CSE Department.",
+                status="APPROVED",
+                reviewed_remark="Approved by Class Mentor (Dr. Priya Krishnan).",
+            )
+        )
+
+    has_feedback = db.scalar(
+        select(StudentFeedback.id).where(StudentFeedback.student_id == profile.id).limit(1)
+    )
+    if not has_feedback:
+        db.add(
+            StudentFeedback(
+                student_id=profile.id,
+                category="Campus Facilities",
+                subject="Extended Library Hours During University Exams",
+                message="Requesting Central Library reading room extension until 9:00 PM during internal and semester examinations.",
+                status="REVIEWED",
+            )
+        )
+
+
 def seed_initial_data(db: Session) -> None:
-    """Seed initial Student Affairs admin, sample students, and sample faculty if empty."""
+    """Seed initial Student Affairs admin, sample students, faculty, and student portal records."""
     existing_admin = db.scalar(select(User).where(User.username == "student.affairs"))
-    if existing_admin is not None:
-        return
+    if existing_admin is None:
+        admin_user = User(
+            username="student.affairs",
+            email="student.affairs@bethlehem.edu",
+            full_name="Office of Student Affairs",
+            role="STUDENT_AFFAIRS",
+            password_hash=hash_password("Affairs@2026"),
+            is_active=True,
+            must_change_password=False,
+        )
+        db.add(admin_user)
+        db.flush()
 
-    admin_user = User(
-        username="student.affairs",
-        email="student.affairs@bethlehem.edu",
-        full_name="Office of Student Affairs",
-        role="STUDENT_AFFAIRS",
-        password_hash=hash_password("Affairs@2026"),
-        is_active=True,
-        must_change_password=False,
-    )
-    db.add(admin_user)
-    db.flush()
-
-    student_one = User(
-        username="BET24CS001",
-        email="aarav.thomas@bethlehem.edu",
-        google_email="aarav.thomas@bethlehem.edu",
-        full_name="Aarav Thomas",
-        role="STUDENT",
-        password_hash=hash_password("student123"),
-        is_active=True,
-    )
-    db.add(student_one)
-    db.flush()
-    db.add(
-        StudentProfile(
+        student_one = User(
+            username="BET24CS001",
+            email="aarav.thomas@bethlehem.edu",
+            google_email="aarav.thomas@bethlehem.edu",
+            full_name="Aarav Thomas",
+            role="STUDENT",
+            password_hash=hash_password("student123"),
+            is_active=True,
+        )
+        db.add(student_one)
+        db.flush()
+        sp1 = StudentProfile(
             user_id=student_one.id,
             reg_no="BET24CS001",
             date_of_birth="2005-08-15",
@@ -48,24 +205,29 @@ def seed_initial_data(db: Session) -> None:
             guardian_name="Thomas Kurian",
             guardian_phone="+91-98470-11223",
             guardian_email="thomas.kurian@example.com",
+            student_phone="+91-94462-31088",
+            house_address="Kurian Villa, Puthencruz P.O., Ernakulam District, Kerala - 682308",
+            is_hosteler=True,
+            hostel_name="St. Thomas Men's Hostel (Block B)",
+            hostel_room_no="B-204",
+            warden_contact="Mr. Benny Varghese (+91-94470-22190)",
             parent_access_enabled=True,
             student_status="ACTIVE",
         )
-    )
+        db.add(sp1)
 
-    student_two = User(
-        username="BET24EC014",
-        email="meera.nair@bethlehem.edu",
-        google_email="meera.nair@bethlehem.edu",
-        full_name="Meera Nair",
-        role="STUDENT",
-        password_hash=hash_password("student123"),
-        is_active=True,
-    )
-    db.add(student_two)
-    db.flush()
-    db.add(
-        StudentProfile(
+        student_two = User(
+            username="BET24EC014",
+            email="meera.nair@bethlehem.edu",
+            google_email="meera.nair@bethlehem.edu",
+            full_name="Meera Nair",
+            role="STUDENT",
+            password_hash=hash_password("student123"),
+            is_active=True,
+        )
+        db.add(student_two)
+        db.flush()
+        sp2 = StudentProfile(
             user_id=student_two.id,
             reg_no="BET24EC014",
             date_of_birth="2006-02-20",
@@ -76,66 +238,80 @@ def seed_initial_data(db: Session) -> None:
             guardian_name="Radha Nair",
             guardian_phone="+91-98470-44556",
             guardian_email="radha.nair@example.com",
+            student_phone="+91-94951-78412",
+            house_address="14/288 Rose Gardens, Marthandam, Kanyakumari District, Tamil Nadu - 629165",
+            is_hosteler=False,
             parent_access_enabled=True,
             student_status="ACTIVE",
         )
-    )
+        db.add(sp2)
 
-    faculty_one = User(
-        username="FAC101",
-        email="priya.krishnan@bethlehem.edu",
-        full_name="Dr. Priya Krishnan",
-        role="FACULTY",
-        password_hash=hash_password("faculty123"),
-        is_active=True,
-        must_change_password=True,
-    )
-    db.add(faculty_one)
-    db.flush()
-    db.add(
-        FacultyProfile(
-            user_id=faculty_one.id,
-            staff_code="FAC101",
-            department="Computer Science & Engineering",
-            designation="Associate Professor",
-            is_mentor=True,
-            punching_machine_id=None,
-            biometric_access_enabled=False,
-            biometric_sync_status="PENDING_SETUP",
+        faculty_one = User(
+            username="FAC101",
+            email="priya.krishnan@bethlehem.edu",
+            full_name="Dr. Priya Krishnan",
+            role="FACULTY",
+            password_hash=hash_password("faculty123"),
+            is_active=True,
+            must_change_password=True,
         )
-    )
-
-    faculty_two = User(
-        username="HOD_CSE",
-        email="samuel.john@bethlehem.edu",
-        full_name="Prof. Samuel John",
-        role="HOD",
-        password_hash=hash_password("faculty123"),
-        is_active=True,
-        must_change_password=False,
-    )
-    db.add(faculty_two)
-    db.flush()
-    db.add(
-        FacultyProfile(
-            user_id=faculty_two.id,
-            staff_code="HOD_CSE",
-            department="Computer Science & Engineering",
-            designation="Professor & HOD",
-            is_mentor=False,
-            punching_machine_id="BM-1002",
-            biometric_access_enabled=True,
-            biometric_sync_status="ACTIVE",
+        db.add(faculty_one)
+        db.flush()
+        db.add(
+            FacultyProfile(
+                user_id=faculty_one.id,
+                staff_code="FAC101",
+                department="Computer Science & Engineering",
+                designation="Associate Professor",
+                is_mentor=True,
+                punching_machine_id=None,
+                biometric_access_enabled=False,
+                biometric_sync_status="PENDING_SETUP",
+            )
         )
-    )
 
-    record_audit_log(
-        db,
-        actor_user_id=admin_user.id,
-        actor_role="SYSTEM",
-        action="INITIAL_SEED",
-        target_type="DATABASE",
-        target_id="sqlite",
-        detail="Seeded Student Affairs admin, demo students, and demo faculty records.",
-    )
+        faculty_two = User(
+            username="HOD_CSE",
+            email="samuel.john@bethlehem.edu",
+            full_name="Prof. Samuel John",
+            role="HOD",
+            password_hash=hash_password("faculty123"),
+            is_active=True,
+            must_change_password=False,
+        )
+        db.add(faculty_two)
+        db.flush()
+        db.add(
+            FacultyProfile(
+                user_id=faculty_two.id,
+                staff_code="HOD_CSE",
+                department="Computer Science & Engineering",
+                designation="Professor & HOD",
+                is_mentor=False,
+                punching_machine_id="BM-1002",
+                biometric_access_enabled=True,
+                biometric_sync_status="ACTIVE",
+            )
+        )
+
+        record_audit_log(
+            db,
+            actor_user_id=admin_user.id,
+            actor_role="SYSTEM",
+            action="INITIAL_SEED",
+            target_type="DATABASE",
+            target_id="sqlite",
+            detail="Seeded Student Affairs admin, demo students, and demo faculty records.",
+        )
+        db.flush()
+
+    # Backfill student portal data idempotently (works even when DB already existed before Student Portal tables).
+    seeded_sp1 = db.scalar(select(StudentProfile).where(StudentProfile.reg_no == "BET24CS001"))
+    if seeded_sp1:
+        _seed_student_portal_records(db, seeded_sp1, hosteler=True)
+
+    seeded_sp2 = db.scalar(select(StudentProfile).where(StudentProfile.reg_no == "BET24EC014"))
+    if seeded_sp2:
+        _seed_student_portal_records(db, seeded_sp2, hosteler=False)
+
     db.commit()

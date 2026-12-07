@@ -1,0 +1,172 @@
+"""Pytest suite covering Student Portal endpoints, hosteler/address profile, and RBAC."""
+
+from pathlib import Path
+import sys
+import tempfile
+
+from fastapi.testclient import TestClient
+import pytest
+from sqlalchemy import create_engine, event
+from sqlalchemy.orm import sessionmaker
+
+BACKEND_ROOT = Path(__file__).resolve().parents[1]
+if str(BACKEND_ROOT) not in sys.path:
+    sys.path.insert(0, str(BACKEND_ROOT))
+
+from app.database import Base, get_db  # noqa: E402
+from app.main import create_app  # noqa: E402
+from app.seed import seed_initial_data  # noqa: E402
+
+
+@pytest.fixture()
+def client():
+    with tempfile.NamedTemporaryFile(suffix=".db") as tmp_db:
+        db_url = f"sqlite:///{tmp_db.name}"
+        test_engine = create_engine(db_url, connect_args={"check_same_thread": False})
+
+        @event.listens_for(test_engine, "connect")
+        def _fk_on(dbapi_conn, _rec):
+            cur = dbapi_conn.cursor()
+            cur.execute("PRAGMA foreign_keys=ON;")
+            cur.close()
+
+        TestingSessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=test_engine)
+        Base.metadata.create_all(bind=test_engine)
+
+        seed_db = TestingSessionLocal()
+        try:
+            seed_initial_data(seed_db)
+        finally:
+            seed_db.close()
+
+        app = create_app()
+
+        def override_get_db():
+            db = TestingSessionLocal()
+            try:
+                yield db
+            finally:
+                db.close()
+
+        app.dependency_overrides[get_db] = override_get_db
+
+        with TestClient(app) as test_client:
+            yield test_client
+
+
+def _login_student(client: TestClient, reg_no: str) -> str:
+    res = client.post(
+        "/api/v1/auth/student/login",
+        json={"identifier": reg_no, "password": "student123"},
+    )
+    assert res.status_code == 200, res.text
+    return res.json()["access_token"]
+
+
+def test_student_dashboard_and_class_attendance(client: TestClient):
+    token = _login_student(client, "BET24CS001")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    dash = client.get("/api/v1/student/dashboard", headers=headers)
+    assert dash.status_code == 200, dash.text
+    d = dash.json()
+    assert d["reg_no"] == "BET24CS001"
+    assert d["total_classes"] >= 10
+    assert d["overall_percentage"] > 0
+    assert len(d["subject_summary"]) >= 4
+
+    att = client.get(
+        "/api/v1/student/attendance",
+        params={"subject_code": "CS401", "status": "ABSENT"},
+        headers=headers,
+    )
+    assert att.status_code == 200, att.text
+    adata = att.json()
+    assert all(r["subject_code"] == "CS401" and r["status"] == "ABSENT" for r in adata["records"])
+
+
+def test_student_personal_info_hosteler_and_day_scholar(client: TestClient):
+    hosteler_token = _login_student(client, "BET24CS001")
+    h_res = client.get(
+        "/api/v1/student/personal-info",
+        headers={"Authorization": f"Bearer {hosteler_token}"},
+    )
+    assert h_res.status_code == 200, h_res.text
+    h = h_res.json()
+    assert h["guardian_name"] == "Thomas Kurian"
+    assert "Ernakulam" in (h["house_address"] or "")
+    assert h["is_hosteler"] is True
+    assert h["residence_type"] == "Hosteler"
+    assert h["hostel_name"]
+    assert h["hostel_room_no"] == "B-204"
+
+    day_token = _login_student(client, "BET24EC014")
+    d_res = client.get(
+        "/api/v1/student/personal-info",
+        headers={"Authorization": f"Bearer {day_token}"},
+    )
+    assert d_res.status_code == 200, d_res.text
+    day = d_res.json()
+    assert day["guardian_name"] == "Radha Nair"
+    assert "Kanyakumari" in (day["house_address"] or "")
+    assert day["is_hosteler"] is False
+    assert day["residence_type"] == "Day Scholar"
+    assert day["hostel_room_no"] is None
+
+
+def test_exam_results_leave_feedback_and_rbac(client: TestClient):
+    token = _login_student(client, "BET24CS001")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    results = client.get("/api/v1/student/exam-results", params={"semester": 4}, headers=headers)
+    assert results.status_code == 200, results.text
+    rdata = results.json()
+    assert rdata["selected_semester"] == 4
+    assert rdata["cgpa"] > 0
+    assert all(row["semester"] == 4 for row in rdata["results"])
+
+    other = client.get("/api/v1/student/other-services", headers=headers)
+    assert other.status_code == 200, other.text
+    assert "hall_ticket" in other.json()
+    assert "fee_summary" in other.json()
+
+    leave_res = client.post(
+        "/api/v1/student/leaves",
+        headers=headers,
+        json={
+            "leave_type": "Medical Leave",
+            "from_date": "2026-12-10",
+            "to_date": "2026-12-11",
+            "reason": "Down with seasonal fever and doctor advised rest.",
+        },
+    )
+    assert leave_res.status_code == 201, leave_res.text
+    assert leave_res.json()["status"] == "PENDING"
+
+    leaves_list = client.get("/api/v1/student/leaves", headers=headers)
+    assert leaves_list.status_code == 200
+    assert len(leaves_list.json()) >= 2
+
+    fb_res = client.post(
+        "/api/v1/student/feedback",
+        headers=headers,
+        json={
+            "category": "Hostel & Mess",
+            "subject": "Drinking Water Cooler Filter",
+            "message": "Please service the second floor water cooler filter in Block B hostel.",
+        },
+    )
+    assert fb_res.status_code == 201, fb_res.text
+    assert fb_res.json()["status"] == "SUBMITTED"
+
+    # Parent session cannot call student-only portal endpoints
+    parent_login = client.post(
+        "/api/v1/auth/staff-parent/login",
+        json={"username": "BET24CS001", "password": "2005-08-15"},
+    )
+    parent_token = parent_login.json()["access_token"]
+    forbidden = client.get(
+        "/api/v1/student/dashboard",
+        headers={"Authorization": f"Bearer {parent_token}"},
+    )
+    assert forbidden.status_code == 403
