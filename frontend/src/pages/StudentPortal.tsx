@@ -7,8 +7,10 @@ import {
   LayoutDashboard,
   MessageSquare,
   UserRound,
+  X,
 } from 'lucide-react';
 import { ApiError, studentApi } from '../api/client';
+import { PortalBrandLogo } from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 import type {
   LeaveApplicationItem,
@@ -45,14 +47,61 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   { key: 'feedback', label: 'Feedback', icon: <MessageSquare size={16} /> },
 ];
 
-export function StudentPortalView({ token }: { token: string }) {
+export function StudentPortalView({
+  token,
+  mobileOpen = false,
+  onCloseMobile,
+}: {
+  token: string;
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
+}) {
   const { session } = useAuth();
   const [activeTab, setActiveTab] = useState<StudentSectionKey>('dashboard');
   const sp = session?.user.student_profile;
 
+  useEffect(() => {
+    if (!mobileOpen) return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        onCloseMobile?.();
+      }
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [mobileOpen, onCloseMobile]);
+
+  const handleSelectTab = (key: StudentSectionKey) => {
+    setActiveTab(key);
+    onCloseMobile?.();
+  };
+
   return (
     <div className="sp-layout">
-      <aside className="sp-sidebar" aria-label="Student Portal Navigation">
+      {mobileOpen && (
+        <div
+          className="sp-drawer-backdrop"
+          onClick={onCloseMobile}
+          aria-hidden="true"
+        />
+      )}
+
+      <aside
+        className={`sp-sidebar ${mobileOpen ? 'open' : ''}`}
+        aria-label="Student Portal Navigation"
+      >
+        <div className="sp-drawer-head">
+          <PortalBrandLogo size="sm" />
+          <button
+            type="button"
+            className="sp-drawer-close"
+            onClick={onCloseMobile}
+            aria-label="Close navigation menu"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
         <div className="sp-student-meta">
           <div className="sp-student-name">{session?.user.full_name}</div>
           <div className="sp-student-sub">
@@ -67,7 +116,7 @@ export function StudentPortalView({ token }: { token: string }) {
               key={item.key}
               type="button"
               className={`sp-nav-btn ${activeTab === item.key ? 'active' : ''}`}
-              onClick={() => setActiveTab(item.key)}
+              onClick={() => handleSelectTab(item.key)}
             >
               <span className="sp-nav-icon">{item.icon}</span>
               <span>{item.label}</span>

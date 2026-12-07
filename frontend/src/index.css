@@ -1721,30 +1721,125 @@ code {
   padding: 22px 12px;
 }
 
+.sp-logo-drawer-trigger {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  background: transparent;
+  border: none;
+  padding: 0;
+  cursor: pointer;
+}
+
+.sp-mobile-menu-icon {
+  display: none;
+  color: var(--ink-primary);
+  flex-shrink: 0;
+}
+
+.sp-drawer-backdrop {
+  display: none;
+}
+
+.sp-drawer-head {
+  display: none;
+}
+
+.sp-drawer-close {
+  background: transparent;
+  border: 1px solid #d5dbe3;
+  border-radius: 4px;
+  color: #374151;
+  width: 32px;
+  height: 32px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+}
+
 @media (max-width: 960px) {
+  .portal-topbar {
+    padding: 12px 16px;
+    gap: 10px;
+  }
+
+  .portal-topbar .portal-pill,
+  .portal-topbar .inst-logo,
+  .portal-topbar .portal-user-chip {
+    display: none;
+  }
+
+  .btn-logout {
+    padding: 7px 11px;
+    font-size: 13px;
+    white-space: nowrap;
+  }
+
+  .sp-mobile-menu-icon {
+    display: inline-flex;
+  }
+
   .sp-layout {
     grid-template-columns: 1fr;
   }
 
+  .sp-drawer-backdrop {
+    display: block;
+    position: fixed;
+    inset: 0;
+    background: rgba(17, 24, 39, 0.42);
+    z-index: 50;
+  }
+
   .sp-sidebar {
-    border-right: none;
-    border-bottom: 1px solid #d5dbe3;
+    position: fixed;
+    top: 0;
+    left: 0;
+    bottom: 0;
+    width: 274px;
+    max-width: 82vw;
+    z-index: 60;
+    border-right: 1px solid #d5dbe3;
+    border-bottom: none;
+    padding: 16px 14px 24px;
+    overflow-y: auto;
+    transform: translateX(-100%);
+    transition: transform 0.2s ease;
+    box-shadow: 0 12px 32px rgba(15, 23, 42, 0.16);
   }
 
-  .sp-nav {
-    flex-direction: row;
-    flex-wrap: wrap;
+  .sp-sidebar.open {
+    transform: translateX(0);
   }
 
-  .sp-nav-btn {
-    width: auto;
+  .sp-drawer-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding-bottom: 12px;
+    border-bottom: 1px solid #e5e7eb;
   }
 
   .sp-workspace {
-    padding: 20px 18px 36px;
+    padding: 16px 14px 32px;
   }
 
-  .sp-dashboard-profile,
+  .sp-dashboard-profile {
+    padding: 18px 16px;
+    gap: 16px;
+    align-items: center;
+  }
+
+  .sp-photo-square {
+    width: 86px;
+    height: 86px;
+  }
+
+  .sp-dashboard-name {
+    font-size: 19px;
+  }
+
   .sp-personal-top {
     flex-direction: column;
     align-items: flex-start;
@@ -1755,8 +1850,13 @@ code {
   }
 
   .sp-metric-cell {
+    padding: 14px 18px;
     border-right: none;
     border-bottom: 1px solid #e2e6ee;
+  }
+
+  .sp-metric-value {
+    font-size: 22px;
   }
 
   .sp-metric-cell:last-child {

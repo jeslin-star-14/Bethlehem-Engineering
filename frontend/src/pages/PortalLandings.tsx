@@ -5,6 +5,7 @@ import {
   CreditCard,
   Fingerprint,
   LogOut,
+  Menu,
   PlusCircle,
   Shield,
   Users,
@@ -21,6 +22,7 @@ interface PortalShellProps {
 
 export function PortalLandingRouter({ onNavigate }: PortalShellProps) {
   const { session, logout } = useAuth();
+  const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   if (!session) {
     return null;
@@ -41,7 +43,13 @@ export function PortalLandingRouter({ onNavigate }: PortalShellProps) {
         return <FacultyPortalView />;
       case 'STUDENT_PORTAL':
       default:
-        return <StudentPortalView token={session.token} />;
+        return (
+          <StudentPortalView
+            token={session.token}
+            mobileOpen={mobileSidebarOpen}
+            onCloseMobile={() => setMobileSidebarOpen(false)}
+          />
+        );
     }
   };
 
@@ -50,7 +58,20 @@ export function PortalLandingRouter({ onNavigate }: PortalShellProps) {
       <div className="portal-shell">
         <header className="portal-topbar">
           <div className="portal-topbar-left">
-            <PortalBrandLogo size="sm" />
+            <button
+              type="button"
+              className="sp-logo-drawer-trigger"
+              onClick={() => {
+                if (window.matchMedia('(max-width: 960px)').matches) {
+                  setMobileSidebarOpen((prev) => !prev);
+                }
+              }}
+              aria-label="Toggle navigation menu"
+              aria-expanded={mobileSidebarOpen}
+            >
+              <Menu size={18} className="sp-mobile-menu-icon" />
+              <PortalBrandLogo size="sm" />
+            </button>
             <span className="portal-pill">STUDENT PORTAL</span>
           </div>
           <div className="portal-topbar-right">
@@ -68,7 +89,11 @@ export function PortalLandingRouter({ onNavigate }: PortalShellProps) {
           </div>
         </header>
 
-        <StudentPortalView token={session.token} />
+        <StudentPortalView
+          token={session.token}
+          mobileOpen={mobileSidebarOpen}
+          onCloseMobile={() => setMobileSidebarOpen(false)}
+        />
       </div>
     );
   }
