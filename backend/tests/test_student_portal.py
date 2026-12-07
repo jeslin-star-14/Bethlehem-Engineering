@@ -73,6 +73,9 @@ def test_student_dashboard_and_class_attendance(client: TestClient):
     assert d["reg_no"] == "BET24CS001"
     assert d["total_classes"] >= 10
     assert d["overall_percentage"] > 0
+    assert d["credits_earned"] == 29
+    assert d["total_arrears"] == 0
+    assert "photo_url" in d
     assert len(d["subject_summary"]) >= 4
 
     att = client.get(

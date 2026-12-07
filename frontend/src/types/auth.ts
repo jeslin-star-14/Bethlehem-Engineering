@@ -14,6 +14,7 @@ export interface StudentProfile {
   hostel_name?: string | null;
   hostel_room_no?: string | null;
   warden_contact?: string | null;
+  photo_url?: string | null;
   parent_access_enabled: boolean;
   student_status: string;
 }
@@ -171,11 +172,14 @@ export interface StudentDashboardData {
   programme: string;
   semester: number;
   section: string;
+  photo_url: string | null;
   overall_percentage: number;
   attended_classes: number;
   od_classes: number;
   absent_classes: number;
   total_classes: number;
+  credits_earned: number;
+  total_arrears: number;
   eligibility_status: string;
   minimum_required_percentage: number;
   subject_summary: SubjectAttendanceSummary[];
@@ -191,6 +195,7 @@ export interface StudentPersonalInfoData {
   email: string | null;
   google_email: string | null;
   student_phone: string | null;
+  photo_url: string | null;
   department: string;
   programme: string;
   semester: number;

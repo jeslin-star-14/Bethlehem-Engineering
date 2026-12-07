@@ -24,6 +24,7 @@ def ensure_sqlite_columns(engine: Engine) -> None:
         "hostel_name": "VARCHAR(150)",
         "hostel_room_no": "VARCHAR(40)",
         "warden_contact": "VARCHAR(120)",
+        "photo_url": "TEXT",
     }
     with engine.begin() as conn:
         cols = {row[1] for row in conn.execute(text("PRAGMA table_info(student_profiles)"))}

@@ -93,6 +93,7 @@ class StudentProfileOut(BaseModel):
     hostel_name: str | None = None
     hostel_room_no: str | None = None
     warden_contact: str | None = None
+    photo_url: str | None = None
     parent_access_enabled: bool
     student_status: str
 
@@ -155,6 +156,7 @@ class AdminCreateStudentRequest(BaseModel):
     hostel_name: str | None = None
     hostel_room_no: str | None = None
     warden_contact: str | None = None
+    photo_url: str | None = None
     parent_access_enabled: bool = True
     dev_password: str | None = Field(
         default=None,
@@ -187,6 +189,7 @@ class AdminUpdateStudentRequest(BaseModel):
     hostel_name: str | None = None
     hostel_room_no: str | None = None
     warden_contact: str | None = None
+    photo_url: str | None = None
     parent_access_enabled: bool | None = None
     student_status: str | None = None
     is_active: bool | None = None
@@ -299,11 +302,14 @@ class StudentDashboardResponse(BaseModel):
     programme: str
     semester: int
     section: str
+    photo_url: str | None = None
     overall_percentage: float
     attended_classes: int
     od_classes: int
     absent_classes: int
     total_classes: int
+    credits_earned: int
+    total_arrears: int
     eligibility_status: str
     minimum_required_percentage: float
     subject_summary: list[SubjectAttendanceSummary]
@@ -319,6 +325,7 @@ class StudentPersonalInfoResponse(BaseModel):
     email: str | None
     google_email: str | None
     student_phone: str | None
+    photo_url: str | None = None
     department: str
     programme: str
     semester: int

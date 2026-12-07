@@ -70,6 +70,7 @@ class StudentProfile(Base):
     hostel_name: Mapped[str | None] = mapped_column(String(150), nullable=True)
     hostel_room_no: Mapped[str | None] = mapped_column(String(40), nullable=True)
     warden_contact: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    photo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
     parent_access_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     student_status: Mapped[str] = mapped_column(String(40), default="ACTIVE", nullable=False)
 

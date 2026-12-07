@@ -226,6 +226,8 @@ def update_student(
         profile.hostel_room_no = payload.hostel_room_no.strip()
     if payload.warden_contact is not None:
         profile.warden_contact = payload.warden_contact.strip()
+    if payload.photo_url is not None:
+        profile.photo_url = payload.photo_url.strip() or None
     if payload.parent_access_enabled is not None:
         profile.parent_access_enabled = payload.parent_access_enabled
     if payload.student_status is not None:

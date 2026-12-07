@@ -159,6 +159,8 @@ def get_student_dashboard(
     all_results = list(
         db.scalars(select(ExamResult).where(ExamResult.student_id == sp.id)).all()
     )
+    credits_earned = sum(r.credits for r in all_results if r.result_status.upper() == "PASS")
+    total_arrears = sum(1 for r in all_results if r.result_status.upper() != "PASS")
 
     eligibility = (
         "Eligible for University Exams"
@@ -173,11 +175,14 @@ def get_student_dashboard(
         programme=sp.programme,
         semester=sp.semester,
         section=sp.section,
+        photo_url=sp.photo_url,
         overall_percentage=pct,
         attended_classes=attended,
         od_classes=od_count,
         absent_classes=absent_count,
         total_classes=total,
+        credits_earned=credits_earned,
+        total_arrears=total_arrears,
         eligibility_status=eligibility,
         minimum_required_percentage=MIN_REQUIRED_ATTENDANCE,
         subject_summary=summaries,
@@ -200,6 +205,7 @@ def get_personal_info(
         email=user.email,
         google_email=user.google_email,
         student_phone=sp.student_phone,
+        photo_url=sp.photo_url,
         department=sp.department,
         programme=sp.programme,
         semester=sp.semester,
