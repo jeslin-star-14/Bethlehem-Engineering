@@ -3,6 +3,7 @@ import {
   Award,
   Bell,
   BellRing,
+  Building2,
   CalendarCheck,
   CalendarPlus,
   CreditCard,
@@ -33,6 +34,7 @@ type StudentSectionKey =
   | 'attendance'
   | 'results'
   | 'fees'
+  | 'hostel'
   | 'leave'
   | 'other'
   | 'feedback';
@@ -49,6 +51,7 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   { key: 'attendance', label: 'Class Attendance', icon: <CalendarCheck size={16} /> },
   { key: 'results', label: 'Exam Result', icon: <Award size={16} /> },
   { key: 'fees', label: 'Fees', icon: <CreditCard size={16} /> },
+  { key: 'hostel', label: 'Hostel', icon: <Building2 size={16} /> },
   { key: 'leave', label: 'Apply Leave', icon: <CalendarPlus size={16} /> },
   { key: 'other', label: 'Other', icon: <FolderKanban size={16} /> },
   { key: 'feedback', label: 'Feedback', icon: <MessageSquare size={16} /> },
@@ -140,6 +143,7 @@ export function StudentPortalView({
         {activeTab === 'attendance' && <ClassAttendanceSection token={token} />}
         {activeTab === 'results' && <ExamResultSection token={token} />}
         {activeTab === 'fees' && <FeesSection token={token} />}
+        {activeTab === 'hostel' && <HostelSection token={token} />}
         {activeTab === 'leave' && <ApplyLeaveSection token={token} />}
         {activeTab === 'other' && <OtherServicesSection token={token} />}
         {activeTab === 'feedback' && <FeedbackSection token={token} />}
@@ -462,7 +466,7 @@ function DashboardSection({ token }: { token: string }) {
   );
 }
 
-type PersonalSubTab = 'student' | 'residential' | 'parents';
+type PersonalSubTab = 'student' | 'parents';
 
 function InlineDetailList({
   rows,
@@ -505,7 +509,7 @@ function PersonalInfoSection({ token }: { token: string }) {
         <div>
           <h1 className="sp-page-title">Personal Information</h1>
           <p className="sp-page-subtitle">
-            Student profile, residential status, and parents / guardian details.
+            Student profile and parents / guardian details.
           </p>
         </div>
       </div>
@@ -517,13 +521,6 @@ function PersonalInfoSection({ token }: { token: string }) {
           onClick={() => setSubTab('student')}
         >
           Student Details
-        </button>
-        <button
-          type="button"
-          className={`sp-subnav-btn ${subTab === 'residential' ? 'active' : ''}`}
-          onClick={() => setSubTab('residential')}
-        >
-          Residential Details
         </button>
         <button
           type="button"
@@ -544,7 +541,6 @@ function PersonalInfoSection({ token }: { token: string }) {
               { label: 'Date of Birth', value: info.date_of_birth },
               { label: 'Gender', value: info.gender || 'Not recorded' },
               { label: 'Blood Group', value: info.blood_group || 'Not recorded' },
-              { label: 'Hosteller / Day Scholar', value: info.residence_type },
               { label: 'Nativity', value: info.nativity || 'Not recorded' },
               { label: 'Religion', value: info.religion || 'Not recorded' },
               { label: 'Denomination', value: info.denomination || 'Not recorded' },
@@ -556,73 +552,8 @@ function PersonalInfoSection({ token }: { token: string }) {
               { label: 'Personal Email', value: info.personal_email || 'Not recorded' },
               { label: 'College Email', value: info.google_email || info.email || 'Not linked' },
               { label: 'Mobile Number', value: info.student_phone || 'Not updated' },
-              {
-                label: 'Preferred Communication',
-                value: info.preferred_communication || 'Not recorded',
-              },
             ]}
           />
-        </div>
-      )}
-
-      {subTab === 'residential' && (
-        <div className="sp-section-stack">
-          <div className="sp-panel">
-            <h2 className="sp-panel-title">Residential Details</h2>
-            {info.is_hosteler ? (
-              <InlineDetailList
-                rows={[
-                  { label: 'Residence Status', value: 'Hosteler' },
-                  {
-                    label: 'Residency Name',
-                    value: info.hostel_name || 'Assigned College Hostel',
-                  },
-                  {
-                    label: 'Room Number',
-                    value: info.hostel_room_no || 'Pending Room Allotment',
-                  },
-                  {
-                    label: 'Warden Contact',
-                    value: info.warden_contact || 'Student Affairs Hostel Desk',
-                  },
-                ]}
-              />
-            ) : (
-              <InlineDetailList rows={[{ label: 'Residence Status', value: 'Day Scholar' }]} />
-            )}
-          </div>
-
-          {info.is_hosteler && (
-            <div className="sp-panel">
-              <h2 className="sp-panel-title">Roommates</h2>
-              <div className="table-wrap">
-                <table className="sp-table">
-                  <thead>
-                    <tr>
-                      <th>Roommate Name</th>
-                      <th>Register Number</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {info.roommates.length === 0 ? (
-                      <tr>
-                        <td colSpan={2} className="sp-empty-cell">
-                          No roommate records listed for Room {info.hostel_room_no || '-'}.
-                        </td>
-                      </tr>
-                    ) : (
-                      info.roommates.map((rm) => (
-                        <tr key={rm.reg_no}>
-                          <td>{rm.name}</td>
-                          <td className="sp-mono">{rm.reg_no}</td>
-                        </tr>
-                      ))
-                    )}
-                  </tbody>
-                </table>
-              </div>
-            </div>
-          )}
         </div>
       )}
 
@@ -666,6 +597,95 @@ function PersonalInfoSection({ token }: { token: string }) {
             </div>
           </div>
         )
+      )}
+    </div>
+  );
+}
+
+function HostelSection({ token }: { token: string }) {
+  const [info, setInfo] = useState<StudentPersonalInfoData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    studentApi
+      .getPersonalInfo(token)
+      .then(setInfo)
+      .catch((err) =>
+        setError(err instanceof ApiError ? err.message : 'Unable to load hostel details.')
+      );
+  }, [token]);
+
+  if (error) return <div className="form-error">{error}</div>;
+  if (!info) return <div className="sp-panel">Loading hostel details...</div>;
+
+  return (
+    <div className="sp-section-stack">
+      <div className="sp-section-header">
+        <div>
+          <h1 className="sp-page-title">Hostel</h1>
+          <p className="sp-page-subtitle">
+            Student residency status, hostel allocation, and roommate details.
+          </p>
+        </div>
+      </div>
+
+      <div className="sp-panel">
+        <h2 className="sp-panel-title">Hostel Details</h2>
+        {info.is_hosteler ? (
+          <InlineDetailList
+            rows={[
+              { label: 'Hosteller / Day Scholar', value: 'Hosteler' },
+              {
+                label: 'Residency Name',
+                value: info.hostel_name || 'Assigned College Hostel',
+              },
+              {
+                label: 'Room Number',
+                value: info.hostel_room_no || 'Pending Room Allotment',
+              },
+              {
+                label: 'Warden Contact',
+                value: info.warden_contact || 'Student Affairs Hostel Desk',
+              },
+            ]}
+          />
+        ) : (
+          <InlineDetailList
+            rows={[{ label: 'Hosteller / Day Scholar', value: 'Day Scholar' }]}
+          />
+        )}
+      </div>
+
+      {info.is_hosteler && (
+        <div className="sp-panel">
+          <h2 className="sp-panel-title">Roommates</h2>
+          <div className="table-wrap">
+            <table className="sp-table">
+              <thead>
+                <tr>
+                  <th>Roommate Name</th>
+                  <th>Register Number</th>
+                </tr>
+              </thead>
+              <tbody>
+                {info.roommates.length === 0 ? (
+                  <tr>
+                    <td colSpan={2} className="sp-empty-cell">
+                      No roommate records listed for Room {info.hostel_room_no || '-'}.
+                    </td>
+                  </tr>
+                ) : (
+                  info.roommates.map((rm) => (
+                    <tr key={rm.reg_no}>
+                      <td>{rm.name}</td>
+                      <td className="sp-mono">{rm.reg_no}</td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
       )}
     </div>
   );
