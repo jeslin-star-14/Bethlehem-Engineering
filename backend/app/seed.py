@@ -31,6 +31,15 @@ def ensure_sqlite_columns(engine: Engine) -> None:
         "mother_tongue": "VARCHAR(80)",
         "community_caste": "VARCHAR(120)",
         "preferred_communication": "VARCHAR(80)",
+        "admission_batch": "VARCHAR(60)",
+        "admitted_semester": "VARCHAR(40)",
+        "admission_type": "VARCHAR(60)",
+        "entrance_exam_type": "VARCHAR(80)",
+        "entrance_total_marks": "INTEGER NOT NULL DEFAULT 0",
+        "entrance_marks_scored": "INTEGER NOT NULL DEFAULT 0",
+        "entrance_rank": "INTEGER NOT NULL DEFAULT 0",
+        "date_of_admission": "VARCHAR(20)",
+        "joined_date": "VARCHAR(20)",
         "has_guardian_only": "BOOLEAN NOT NULL DEFAULT 0",
         "father_name": "VARCHAR(200)",
         "father_phone": "VARCHAR(40)",
@@ -105,6 +114,16 @@ def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hostel
             profile.mother_qualification = "M.Sc., B.Ed."
             profile.mother_office_address = "St. Joseph HSS, Puthencruz, Ernakulam - 682308"
             profile.mother_annual_income = "₹4,20,000"
+        if not profile.admission_batch:
+            profile.admission_batch = "2024-25 Admissions"
+            profile.admitted_semester = "Semester 1"
+            profile.admission_type = "Regular"
+            profile.entrance_exam_type = "KEAM"
+            profile.entrance_total_marks = 300
+            profile.entrance_marks_scored = 214
+            profile.entrance_rank = 1428
+            profile.date_of_admission = "2024-07-08"
+            profile.joined_date = "2024-08-01"
 
         has_roommates = db.scalar(
             select(HostelRoommate.id).where(HostelRoommate.student_id == profile.id).limit(1)
@@ -149,6 +168,16 @@ def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hostel
             profile.guardian_qualification = "M.A. Public Administration"
             profile.guardian_office_address = "Taluk Office, Vilavancode, Kanyakumari - 629165"
             profile.guardian_annual_income = "₹5,40,000"
+        if not profile.admission_batch:
+            profile.admission_batch = "2025-26 Admissions"
+            profile.admitted_semester = "Semester 1"
+            profile.admission_type = "Regular"
+            profile.entrance_exam_type = "TNEA"
+            profile.entrance_total_marks = 200
+            profile.entrance_marks_scored = 168
+            profile.entrance_rank = 3120
+            profile.date_of_admission = "2025-07-08"
+            profile.joined_date = "2025-08-04"
 
     has_attendance = db.scalar(
         select(AttendanceRecord.id).where(AttendanceRecord.student_id == profile.id).limit(1)

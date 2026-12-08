@@ -236,6 +236,15 @@ export interface StudentPersonalInfoData {
   programme: string;
   semester: number;
   student_status: string;
+  admission_batch: string | null;
+  admitted_semester: string | null;
+  admission_type: string | null;
+  entrance_exam_type: string | null;
+  entrance_total_marks: number;
+  entrance_marks_scored: number;
+  entrance_rank: number;
+  date_of_admission: string | null;
+  joined_date: string | null;
   has_guardian_only: boolean;
   father_name: string | null;
   father_phone: string | null;

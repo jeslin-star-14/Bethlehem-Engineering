@@ -466,7 +466,7 @@ function DashboardSection({ token }: { token: string }) {
   );
 }
 
-type PersonalSubTab = 'student' | 'parents';
+type PersonalSubTab = 'student' | 'parents' | 'admission';
 
 function InlineDetailList({
   rows,
@@ -528,6 +528,13 @@ function PersonalInfoSection({ token }: { token: string }) {
           onClick={() => setSubTab('parents')}
         >
           Parents Details
+        </button>
+        <button
+          type="button"
+          className={`sp-subnav-btn ${subTab === 'admission' ? 'active' : ''}`}
+          onClick={() => setSubTab('admission')}
+        >
+          Admission Details
         </button>
       </nav>
 
@@ -633,6 +640,42 @@ function PersonalInfoSection({ token }: { token: string }) {
             </div>
           </div>
         )
+      )}
+
+      {subTab === 'admission' && (
+        <div className="sp-panel">
+          <h2 className="sp-panel-title">Admission Details</h2>
+          <div className="sp-two-col">
+            <InlineDetailList
+              rows={[
+                { label: 'Admission Batch', value: info.admission_batch || 'Not recorded' },
+                { label: 'Admitted Semester', value: info.admitted_semester || 'Semester 1' },
+                { label: 'Admission Type', value: info.admission_type || 'Regular' },
+                {
+                  label: 'Entrance Total Marks',
+                  value: String(info.entrance_total_marks ?? 0),
+                },
+                { label: 'Entrance Rank', value: String(info.entrance_rank ?? 0) },
+                { label: 'Date of Admission', value: info.date_of_admission || 'Not recorded' },
+              ]}
+            />
+            <InlineDetailList
+              rows={[
+                { label: 'Programme', value: info.programme },
+                { label: 'Current Semester', value: `Semester ${info.semester}` },
+                {
+                  label: 'Entrance Exam Type',
+                  value: info.entrance_exam_type || 'Not recorded',
+                },
+                {
+                  label: 'Entrance Marks Scored',
+                  value: String(info.entrance_marks_scored ?? 0),
+                },
+                { label: 'Joined Date', value: info.joined_date || 'Not recorded' },
+              ]}
+            />
+          </div>
+        </div>
       )}
     </div>
   );

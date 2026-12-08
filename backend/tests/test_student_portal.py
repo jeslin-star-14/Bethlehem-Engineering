@@ -122,6 +122,13 @@ def test_student_personal_info_hosteler_and_day_scholar(client: TestClient):
     assert h["mother_occupation"] == "Higher Secondary Teacher"
     assert h["mother_office_address"]
     assert h["mother_annual_income"]
+    assert h["admission_batch"] == "2024-25 Admissions"
+    assert h["admitted_semester"] == "Semester 1"
+    assert h["admission_type"] == "Regular"
+    assert h["entrance_exam_type"] == "KEAM"
+    assert h["date_of_admission"] == "2024-07-08"
+    assert h["joined_date"] == "2024-08-01"
+    assert h["semester"] == 4
     assert "Ernakulam" in (h["house_address"] or "")
     assert h["is_hosteler"] is True
     assert h["residence_type"] == "Hosteler"

@@ -93,6 +93,15 @@ class StudentProfileOut(BaseModel):
     programme: str
     semester: int
     section: str
+    admission_batch: str | None = None
+    admitted_semester: str | None = None
+    admission_type: str | None = None
+    entrance_exam_type: str | None = None
+    entrance_total_marks: int = 0
+    entrance_marks_scored: int = 0
+    entrance_rank: int = 0
+    date_of_admission: str | None = None
+    joined_date: str | None = None
     has_guardian_only: bool = False
     father_name: str | None = None
     father_phone: str | None = None
@@ -399,6 +408,15 @@ class StudentPersonalInfoResponse(BaseModel):
     programme: str
     semester: int
     student_status: str
+    admission_batch: str | None = None
+    admitted_semester: str | None = None
+    admission_type: str | None = None
+    entrance_exam_type: str | None = None
+    entrance_total_marks: int = 0
+    entrance_marks_scored: int = 0
+    entrance_rank: int = 0
+    date_of_admission: str | None = None
+    joined_date: str | None = None
     has_guardian_only: bool = False
     father_name: str | None = None
     father_phone: str | None = None
