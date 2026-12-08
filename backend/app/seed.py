@@ -34,11 +34,22 @@ def ensure_sqlite_columns(engine: Engine) -> None:
         "has_guardian_only": "BOOLEAN NOT NULL DEFAULT 0",
         "father_name": "VARCHAR(200)",
         "father_phone": "VARCHAR(40)",
+        "father_email": "VARCHAR(255)",
+        "father_qualification": "VARCHAR(120)",
         "father_occupation": "VARCHAR(120)",
+        "father_office_address": "TEXT",
+        "father_annual_income": "VARCHAR(60)",
         "mother_name": "VARCHAR(200)",
         "mother_phone": "VARCHAR(40)",
+        "mother_email": "VARCHAR(255)",
+        "mother_qualification": "VARCHAR(120)",
         "mother_occupation": "VARCHAR(120)",
+        "mother_office_address": "TEXT",
+        "mother_annual_income": "VARCHAR(60)",
+        "guardian_qualification": "VARCHAR(120)",
         "guardian_occupation": "VARCHAR(120)",
+        "guardian_office_address": "TEXT",
+        "guardian_annual_income": "VARCHAR(60)",
         "student_phone": "VARCHAR(40)",
         "house_address": "TEXT",
         "is_hosteler": "BOOLEAN NOT NULL DEFAULT 0",
@@ -85,6 +96,15 @@ def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hostel
             profile.mother_name = "Elsa Kurian"
             profile.mother_phone = "+91-98470-11224"
             profile.mother_occupation = "Higher Secondary Teacher"
+        if not profile.father_email:
+            profile.father_email = "thomas.kurian@example.com"
+            profile.father_qualification = "B.Tech Civil Engineering"
+            profile.father_office_address = "PWD Sub-Division Office, Aluva, Ernakulam - 683101"
+            profile.father_annual_income = "₹6,50,000"
+            profile.mother_email = "elsa.kurian@example.com"
+            profile.mother_qualification = "M.Sc., B.Ed."
+            profile.mother_office_address = "St. Joseph HSS, Puthencruz, Ernakulam - 682308"
+            profile.mother_annual_income = "₹4,20,000"
 
         has_roommates = db.scalar(
             select(HostelRoommate.id).where(HostelRoommate.student_id == profile.id).limit(1)
@@ -125,6 +145,10 @@ def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hostel
         if not profile.guardian_occupation:
             profile.has_guardian_only = True
             profile.guardian_occupation = "State Government Officer"
+        if not profile.guardian_qualification:
+            profile.guardian_qualification = "M.A. Public Administration"
+            profile.guardian_office_address = "Taluk Office, Vilavancode, Kanyakumari - 629165"
+            profile.guardian_annual_income = "₹5,40,000"
 
     has_attendance = db.scalar(
         select(AttendanceRecord.id).where(AttendanceRecord.student_id == profile.id).limit(1)

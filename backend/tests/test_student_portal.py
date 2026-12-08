@@ -111,9 +111,17 @@ def test_student_personal_info_hosteler_and_day_scholar(client: TestClient):
     assert h["personal_email"] == "aarav.thomas.personal@gmail.com"
     assert h["has_guardian_only"] is False
     assert h["father_name"] == "Thomas Kurian"
+    assert h["father_email"] == "thomas.kurian@example.com"
+    assert h["father_qualification"] == "B.Tech Civil Engineering"
     assert h["father_occupation"] == "Civil Engineer"
+    assert h["father_office_address"]
+    assert h["father_annual_income"]
     assert h["mother_name"] == "Elsa Kurian"
+    assert h["mother_email"] == "elsa.kurian@example.com"
+    assert h["mother_qualification"] == "M.Sc., B.Ed."
     assert h["mother_occupation"] == "Higher Secondary Teacher"
+    assert h["mother_office_address"]
+    assert h["mother_annual_income"]
     assert "Ernakulam" in (h["house_address"] or "")
     assert h["is_hosteler"] is True
     assert h["residence_type"] == "Hosteler"

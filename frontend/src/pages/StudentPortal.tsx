@@ -563,12 +563,22 @@ function PersonalInfoSection({ token }: { token: string }) {
             <h2 className="sp-panel-title">Guardian Details</h2>
             <InlineDetailList
               rows={[
-                { label: 'Guardian Name', value: info.guardian_name || 'Not recorded' },
-                { label: 'Phone Number', value: info.guardian_phone || 'Not recorded' },
+                { label: 'Name', value: info.guardian_name || 'Not recorded' },
+                { label: 'Mobile Number', value: info.guardian_phone || 'Not recorded' },
+                { label: 'Email', value: info.guardian_email || 'Not recorded' },
+                {
+                  label: 'Qualification',
+                  value: info.guardian_qualification || 'Not recorded',
+                },
                 { label: 'Occupation', value: info.guardian_occupation || 'Not recorded' },
-                ...(info.guardian_email
-                  ? [{ label: 'Email', value: info.guardian_email }]
-                  : []),
+                {
+                  label: 'Office Address',
+                  value: info.guardian_office_address || 'Not recorded',
+                },
+                {
+                  label: 'Annual Income',
+                  value: info.guardian_annual_income || 'Not recorded',
+                },
               ]}
             />
           </div>
@@ -579,8 +589,21 @@ function PersonalInfoSection({ token }: { token: string }) {
               <InlineDetailList
                 rows={[
                   { label: 'Name', value: info.father_name || 'Not recorded' },
-                  { label: 'Phone Number', value: info.father_phone || 'Not recorded' },
+                  { label: 'Mobile Number', value: info.father_phone || 'Not recorded' },
+                  { label: 'Email', value: info.father_email || 'Not recorded' },
+                  {
+                    label: 'Qualification',
+                    value: info.father_qualification || 'Not recorded',
+                  },
                   { label: 'Occupation', value: info.father_occupation || 'Not recorded' },
+                  {
+                    label: 'Office Address',
+                    value: info.father_office_address || 'Not recorded',
+                  },
+                  {
+                    label: 'Annual Income',
+                    value: info.father_annual_income || 'Not recorded',
+                  },
                 ]}
               />
             </div>
@@ -590,8 +613,21 @@ function PersonalInfoSection({ token }: { token: string }) {
               <InlineDetailList
                 rows={[
                   { label: 'Name', value: info.mother_name || 'Not recorded' },
-                  { label: 'Phone Number', value: info.mother_phone || 'Not recorded' },
+                  { label: 'Mobile Number', value: info.mother_phone || 'Not recorded' },
+                  { label: 'Email', value: info.mother_email || 'Not recorded' },
+                  {
+                    label: 'Qualification',
+                    value: info.mother_qualification || 'Not recorded',
+                  },
                   { label: 'Occupation', value: info.mother_occupation || 'Not recorded' },
+                  {
+                    label: 'Office Address',
+                    value: info.mother_office_address || 'Not recorded',
+                  },
+                  {
+                    label: 'Annual Income',
+                    value: info.mother_annual_income || 'Not recorded',
+                  },
                 ]}
               />
             </div>
