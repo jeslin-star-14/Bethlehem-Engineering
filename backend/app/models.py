@@ -211,3 +211,20 @@ class StudentFeedback(Base):
 
     student: Mapped["StudentProfile"] = relationship(back_populates="feedbacks")
 
+
+class CampusEvent(Base):
+    """Upcoming institutional events displayed on the Student Dashboard."""
+
+    __tablename__ = "campus_events"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    title: Mapped[str] = mapped_column(String(180), nullable=False)
+    event_date: Mapped[str] = mapped_column(String(10), index=True, nullable=False)
+    event_time: Mapped[str] = mapped_column(String(60), nullable=False)
+    venue: Mapped[str] = mapped_column(String(160), nullable=False)
+    category: Mapped[str] = mapped_column(String(60), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+

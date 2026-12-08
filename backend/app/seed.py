@@ -1,10 +1,13 @@
 """Database seeding and lightweight SQLite schema sync for local development."""
 
+from datetime import date, timedelta
+
 from sqlalchemy import Engine, select, text
 from sqlalchemy.orm import Session
 
 from app.models import (
     AttendanceRecord,
+    CampusEvent,
     ExamResult,
     FacultyProfile,
     LeaveApplication,
@@ -314,5 +317,45 @@ def seed_initial_data(db: Session) -> None:
     seeded_sp2 = db.scalar(select(StudentProfile).where(StudentProfile.reg_no == "BET24EC014"))
     if seeded_sp2:
         _seed_student_portal_records(db, seeded_sp2, hosteler=False)
+
+    has_events = db.scalar(select(CampusEvent.id).limit(1))
+    if not has_events:
+        today = date.today()
+        events = [
+            CampusEvent(
+                title="Annual Technical Symposium — TechFest 2026",
+                event_date=(today + timedelta(days=2)).isoformat(),
+                event_time="09:30 AM – 04:00 PM",
+                venue="Main Auditorium & CSE Seminar Hall",
+                category="Technical",
+                description=(
+                    "Paper presentations, coding contest, and hardware project expo. "
+                    "Registrations close one day prior with the department coordinator."
+                ),
+            ),
+            CampusEvent(
+                title="Pre-Placement Aptitude & Coding Workshop",
+                event_date=(today + timedelta(days=5)).isoformat(),
+                event_time="02:00 PM – 04:30 PM",
+                venue="Placement Cell Hall, Block A",
+                category="Placement",
+                description=(
+                    "Mock aptitude assessment and technical interview preparation session "
+                    "conducted by the Training & Placement Cell."
+                ),
+            ),
+            CampusEvent(
+                title="University Odd Semester Exam Registration Deadline",
+                event_date=(today + timedelta(days=10)).isoformat(),
+                event_time="Before 04:00 PM",
+                venue="Office of Controller of Examinations",
+                category="Academic",
+                description=(
+                    "Verify subject codes and internal attendance eligibility before final "
+                    "examination portal lock."
+                ),
+            ),
+        ]
+        db.add_all(events)
 
     db.commit()

@@ -1,6 +1,7 @@
 """Student Portal routes: Dashboard (attendance), Personal Info, Class Attendance, Results, Leave, Other, Feedback."""
 
 from collections import defaultdict
+from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
@@ -10,6 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.database import get_db
 from app.models import (
     AttendanceRecord,
+    CampusEvent,
     ExamResult,
     LeaveApplication,
     StudentFeedback,
@@ -18,6 +20,7 @@ from app.models import (
 )
 from app.schemas import (
     AttendanceRecordOut,
+    CampusEventOut,
     ExamResultOut,
     LeaveApplicationCreate,
     LeaveApplicationOut,
@@ -30,6 +33,7 @@ from app.schemas import (
     StudentOtherServicesResponse,
     StudentPersonalInfoResponse,
     SubjectAttendanceSummary,
+    TimetableSlotOut,
 )
 from app.security import get_current_claims, get_current_user, record_audit_log
 
@@ -131,6 +135,130 @@ def _compute_gpa(rows: list[ExamResult]) -> float:
     return round(weighted / total_credits, 2)
 
 
+def _department_timetable(department: str) -> dict[str, list[TimetableSlotOut]]:
+    """Return a Mon-Fri class timetable tailored to the student's department."""
+    if department.startswith("Computer Science"):
+        raw = {
+            "Mon": [
+                ("P1", "09:00 – 09:50", "CS401", "Operating Systems", "CSE-201"),
+                ("P2", "09:55 – 10:45", "CS402", "Database Management Systems", "CSE-201"),
+                ("P3", "11:00 – 11:50", "CS403", "Computer Networks", "CSE-201"),
+                ("P4", "11:55 – 12:45", "CS404", "Design & Analysis of Algorithms", "CSE-201"),
+                ("P5", "01:45 – 03:25", "CS411", "DBMS & OS Lab", "Lab Block B"),
+            ],
+            "Tue": [
+                ("P1", "09:00 – 09:50", "CS404", "Design & Analysis of Algorithms", "CSE-201"),
+                ("P2", "09:55 – 10:45", "CS405", "Software Engineering", "CSE-201"),
+                ("P3", "11:00 – 11:50", "CS401", "Operating Systems", "CSE-201"),
+                ("P4", "11:55 – 12:45", "CS402", "Database Management Systems", "CSE-201"),
+                ("P5", "01:45 – 02:35", "CS403", "Computer Networks", "CSE-201"),
+            ],
+            "Wed": [
+                ("P1", "09:00 – 09:50", "CS403", "Computer Networks", "CSE-201"),
+                ("P2", "09:55 – 10:45", "CS401", "Operating Systems", "CSE-201"),
+                ("P3", "11:00 – 11:50", "CS405", "Software Engineering", "CSE-201"),
+                ("P4", "11:55 – 12:45", "CS404", "Design & Analysis of Algorithms", "CSE-201"),
+                ("P5", "01:45 – 03:25", "CS412", "Networks Lab", "Lab Block A"),
+            ],
+            "Thu": [
+                ("P1", "09:00 – 09:50", "CS402", "Database Management Systems", "CSE-201"),
+                ("P2", "09:55 – 10:45", "CS404", "Design & Analysis of Algorithms", "CSE-201"),
+                ("P3", "11:00 – 11:50", "CS401", "Operating Systems", "CSE-201"),
+                ("P4", "11:55 – 12:45", "CS405", "Software Engineering", "CSE-201"),
+                ("P5", "01:45 – 02:35", "MENT", "Mentor Hour", "CSE-201"),
+            ],
+            "Fri": [
+                ("P1", "09:00 – 09:50", "CS401", "Operating Systems", "CSE-201"),
+                ("P2", "09:55 – 10:45", "CS402", "Database Management Systems", "CSE-201"),
+                ("P3", "11:00 – 11:50", "CS403", "Computer Networks", "CSE-201"),
+                ("P4", "11:55 – 12:45", "CS404", "Design & Analysis of Algorithms", "CSE-201"),
+                ("P5", "01:45 – 02:35", "CS405", "Software Engineering", "CSE-201"),
+            ],
+        }
+    else:
+        raw = {
+            "Mon": [
+                ("P1", "09:00 – 09:50", "EC201", "Electronic Circuits", "ECE-104"),
+                ("P2", "09:55 – 10:45", "EC202", "Signals & Systems", "ECE-104"),
+                ("P3", "11:00 – 11:50", "EC203", "Digital Logic Design", "ECE-104"),
+                ("P4", "01:45 – 03:25", "EC211", "Analog Electronics Lab", "ECE Lab 2"),
+            ],
+            "Tue": [
+                ("P1", "09:00 – 09:50", "EC202", "Signals & Systems", "ECE-104"),
+                ("P2", "09:55 – 10:45", "EC203", "Digital Logic Design", "ECE-104"),
+                ("P3", "11:00 – 11:50", "EC201", "Electronic Circuits", "ECE-104"),
+                ("P4", "11:55 – 12:45", "MA202", "Engineering Mathematics II", "ECE-104"),
+            ],
+            "Wed": [
+                ("P1", "09:00 – 09:50", "EC203", "Digital Logic Design", "ECE-104"),
+                ("P2", "09:55 – 10:45", "EC201", "Electronic Circuits", "ECE-104"),
+                ("P3", "11:00 – 11:50", "MA202", "Engineering Mathematics II", "ECE-104"),
+                ("P4", "01:45 – 03:25", "EC212", "Digital Design Lab", "ECE Lab 1"),
+            ],
+            "Thu": [
+                ("P1", "09:00 – 09:50", "EC201", "Electronic Circuits", "ECE-104"),
+                ("P2", "09:55 – 10:45", "EC202", "Signals & Systems", "ECE-104"),
+                ("P3", "11:00 – 11:50", "EC203", "Digital Logic Design", "ECE-104"),
+                ("P4", "01:45 – 02:35", "MENT", "Mentor Hour", "ECE-104"),
+            ],
+            "Fri": [
+                ("P1", "09:00 – 09:50", "MA202", "Engineering Mathematics II", "ECE-104"),
+                ("P2", "09:55 – 10:45", "EC202", "Signals & Systems", "ECE-104"),
+                ("P3", "11:00 – 11:50", "EC201", "Electronic Circuits", "ECE-104"),
+                ("P4", "11:55 – 12:45", "EC203", "Digital Logic Design", "ECE-104"),
+            ],
+        }
+
+    return {
+        day: [
+            TimetableSlotOut(
+                period=p,
+                time_slot=t,
+                subject_code=c,
+                subject_name=n,
+                room=r,
+            )
+            for p, t, c, n, r in slots
+        ]
+        for day, slots in raw.items()
+    }
+
+
+def _get_upcoming_events(db: Session, near_threshold_days: int = 3) -> list[CampusEventOut]:
+    """Return active upcoming events sorted by date and flag near-term events for popup alerts."""
+    today = date.today()
+    rows = list(
+        db.scalars(
+            select(CampusEvent)
+            .where(CampusEvent.is_active.is_(True))
+            .order_by(CampusEvent.event_date.asc(), CampusEvent.id.asc())
+        ).all()
+    )
+    upcoming: list[CampusEventOut] = []
+    for ev in rows:
+        try:
+            ev_date = date.fromisoformat(ev.event_date)
+        except ValueError:
+            continue
+        days_left = (ev_date - today).days
+        if days_left < 0:
+            continue
+        upcoming.append(
+            CampusEventOut(
+                id=ev.id,
+                title=ev.title,
+                event_date=ev.event_date,
+                event_time=ev.event_time,
+                venue=ev.venue,
+                category=ev.category,
+                description=ev.description,
+                days_remaining=days_left,
+                is_near=days_left <= near_threshold_days,
+            )
+        )
+    return upcoming
+
+
 @router.get("/dashboard", response_model=StudentDashboardResponse)
 def get_student_dashboard(
     ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
@@ -190,6 +318,8 @@ def get_student_dashboard(
         recent_classes=[AttendanceRecordOut.model_validate(r) for r in records[:6]],
         pending_leaves_count=pending_leaves,
         latest_cgpa=_compute_gpa(all_results),
+        timetable=_department_timetable(sp.department),
+        upcoming_events=_get_upcoming_events(db),
     )
 
 

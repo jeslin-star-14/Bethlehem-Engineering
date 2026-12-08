@@ -295,6 +295,28 @@ class AttendanceRecordOut(BaseModel):
     marked_by: str
 
 
+class TimetableSlotOut(BaseModel):
+    period: str
+    time_slot: str
+    subject_code: str
+    subject_name: str
+    room: str
+
+
+class CampusEventOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    title: str
+    event_date: str
+    event_time: str
+    venue: str
+    category: str
+    description: str
+    days_remaining: int
+    is_near: bool
+
+
 class StudentDashboardResponse(BaseModel):
     student_name: str
     reg_no: str
@@ -316,6 +338,8 @@ class StudentDashboardResponse(BaseModel):
     recent_classes: list[AttendanceRecordOut]
     pending_leaves_count: int
     latest_cgpa: float
+    timetable: dict[str, list[TimetableSlotOut]] = Field(default_factory=dict)
+    upcoming_events: list[CampusEventOut] = Field(default_factory=list)
 
 
 class StudentPersonalInfoResponse(BaseModel):
