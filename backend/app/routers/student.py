@@ -430,6 +430,7 @@ def get_personal_info(
         date_of_birth=sp.date_of_birth,
         gender=sp.gender,
         blood_group=sp.blood_group,
+        aadhar_number=sp.aadhar_number,
         nativity=sp.nativity,
         personal_email=sp.personal_email,
         religion=sp.religion,

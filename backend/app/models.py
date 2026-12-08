@@ -59,6 +59,7 @@ class StudentProfile(Base):
     date_of_birth: Mapped[str] = mapped_column(String(10), nullable=False)
     gender: Mapped[str | None] = mapped_column(String(30), nullable=True)
     blood_group: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    aadhar_number: Mapped[str | None] = mapped_column(String(20), nullable=True)
     nativity: Mapped[str | None] = mapped_column(String(120), nullable=True)
     personal_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
     religion: Mapped[str | None] = mapped_column(String(80), nullable=True)

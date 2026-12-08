@@ -24,6 +24,7 @@ def ensure_sqlite_columns(engine: Engine) -> None:
     required_columns = {
         "gender": "VARCHAR(30)",
         "blood_group": "VARCHAR(12)",
+        "aadhar_number": "VARCHAR(20)",
         "nativity": "VARCHAR(120)",
         "personal_email": "VARCHAR(255)",
         "religion": "VARCHAR(80)",
@@ -88,6 +89,8 @@ def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hostel
             profile.warden_contact = "Mr. Benny Varghese (+91-94470-22190)"
         if not profile.blood_group:
             profile.blood_group = "O+"
+        if not profile.aadhar_number:
+            profile.aadhar_number = "4829 6104 9372"
         if not profile.gender:
             profile.gender = "Male"
             profile.nativity = "Kerala"
@@ -152,6 +155,8 @@ def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hostel
             profile.is_hosteler = False
         if not profile.blood_group:
             profile.blood_group = "A+"
+        if not profile.aadhar_number:
+            profile.aadhar_number = "6194 3820 5518"
         if not profile.gender:
             profile.gender = "Female"
             profile.nativity = "Tamil Nadu"

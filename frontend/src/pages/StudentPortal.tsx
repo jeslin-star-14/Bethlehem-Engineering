@@ -548,6 +548,7 @@ function PersonalInfoSection({ token }: { token: string }) {
               { label: 'Date of Birth', value: info.date_of_birth },
               { label: 'Gender', value: info.gender || 'Not recorded' },
               { label: 'Blood Group', value: info.blood_group || 'Not recorded' },
+              { label: 'Aadhar Number', value: info.aadhar_number || 'Not recorded' },
               { label: 'Nativity', value: info.nativity || 'Not recorded' },
               { label: 'Religion', value: info.religion || 'Not recorded' },
               { label: 'Denomination', value: info.denomination || 'Not recorded' },

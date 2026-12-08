@@ -82,6 +82,7 @@ class StudentProfileOut(BaseModel):
     date_of_birth: str
     gender: str | None = None
     blood_group: str | None = None
+    aadhar_number: str | None = None
     nativity: str | None = None
     personal_email: str | None = None
     religion: str | None = None
@@ -394,6 +395,7 @@ class StudentPersonalInfoResponse(BaseModel):
     date_of_birth: str
     gender: str | None = None
     blood_group: str | None = None
+    aadhar_number: str | None = None
     nativity: str | None = None
     personal_email: str | None = None
     religion: str | None = None

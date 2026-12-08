@@ -101,6 +101,7 @@ def test_student_personal_info_hosteler_and_day_scholar(client: TestClient):
     assert h_res.status_code == 200, h_res.text
     h = h_res.json()
     assert h["blood_group"] == "O+"
+    assert h["aadhar_number"] == "4829 6104 9372"
     assert h["gender"] == "Male"
     assert h["nativity"] == "Kerala"
     assert h["religion"] == "Christian"

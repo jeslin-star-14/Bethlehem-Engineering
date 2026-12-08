@@ -222,6 +222,7 @@ export interface StudentPersonalInfoData {
   date_of_birth: string;
   gender: string | null;
   blood_group: string | null;
+  aadhar_number: string | null;
   nativity: string | null;
   personal_email: string | null;
   religion: string | null;
