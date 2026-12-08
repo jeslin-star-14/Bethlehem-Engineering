@@ -9,6 +9,7 @@ from app.models import (
     AttendanceRecord,
     ExamResult,
     FacultyProfile,
+    HostelRoommate,
     LeaveApplication,
     StudentEvent,
     StudentFeedback,
@@ -21,6 +22,15 @@ from app.security import hash_password, record_audit_log
 def ensure_sqlite_columns(engine: Engine) -> None:
     """Safely add newly introduced columns to existing SQLite tables if missing."""
     required_columns = {
+        "blood_group": "VARCHAR(12)",
+        "has_guardian_only": "BOOLEAN NOT NULL DEFAULT 0",
+        "father_name": "VARCHAR(200)",
+        "father_phone": "VARCHAR(40)",
+        "father_occupation": "VARCHAR(120)",
+        "mother_name": "VARCHAR(200)",
+        "mother_phone": "VARCHAR(40)",
+        "mother_occupation": "VARCHAR(120)",
+        "guardian_occupation": "VARCHAR(120)",
         "student_phone": "VARCHAR(40)",
         "house_address": "TEXT",
         "is_hosteler": "BOOLEAN NOT NULL DEFAULT 0",
@@ -37,7 +47,7 @@ def ensure_sqlite_columns(engine: Engine) -> None:
 
 
 def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hosteler: bool) -> None:
-    """Ensure sample attendance, exam results, leave, and feedback exist for a seeded student."""
+    """Ensure sample attendance, exam results, leave, feedback, and family/hostel info exist."""
     if hosteler:
         if not profile.house_address:
             profile.student_phone = "+91-94462-31088"
@@ -48,6 +58,35 @@ def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hostel
             profile.hostel_name = "St. Thomas Men's Hostel (Block B)"
             profile.hostel_room_no = "B-204"
             profile.warden_contact = "Mr. Benny Varghese (+91-94470-22190)"
+        if not profile.blood_group:
+            profile.blood_group = "O+"
+        if not profile.father_name:
+            profile.has_guardian_only = False
+            profile.father_name = "Thomas Kurian"
+            profile.father_phone = "+91-98470-11223"
+            profile.father_occupation = "Civil Engineer"
+            profile.mother_name = "Elsa Kurian"
+            profile.mother_phone = "+91-98470-11224"
+            profile.mother_occupation = "Higher Secondary Teacher"
+
+        has_roommates = db.scalar(
+            select(HostelRoommate.id).where(HostelRoommate.student_id == profile.id).limit(1)
+        )
+        if not has_roommates:
+            db.add(
+                HostelRoommate(
+                    student_id=profile.id,
+                    roommate_name="Rohan Varghese",
+                    roommate_reg_no="BET24CS019",
+                )
+            )
+            db.add(
+                HostelRoommate(
+                    student_id=profile.id,
+                    roommate_name="Nikhil Sebastian",
+                    roommate_reg_no="BET24CS032",
+                )
+            )
     else:
         if not profile.house_address:
             profile.student_phone = "+91-94951-78412"
@@ -55,6 +94,11 @@ def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hostel
                 "14/288 Rose Gardens, Marthandam, Kanyakumari District, Tamil Nadu - 629165"
             )
             profile.is_hosteler = False
+        if not profile.blood_group:
+            profile.blood_group = "A+"
+        if not profile.guardian_occupation:
+            profile.has_guardian_only = True
+            profile.guardian_occupation = "State Government Officer"
 
     has_attendance = db.scalar(
         select(AttendanceRecord.id).where(AttendanceRecord.student_id == profile.id).limit(1)

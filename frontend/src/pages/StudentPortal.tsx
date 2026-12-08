@@ -462,9 +462,12 @@ function DashboardSection({ token }: { token: string }) {
   );
 }
 
+type PersonalSubTab = 'student' | 'residential' | 'parents';
+
 function PersonalInfoSection({ token }: { token: string }) {
   const [info, setInfo] = useState<StudentPersonalInfoData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [subTab, setSubTab] = useState<PersonalSubTab>('student');
 
   useEffect(() => {
     studentApi
@@ -484,30 +487,54 @@ function PersonalInfoSection({ token }: { token: string }) {
         <div>
           <h1 className="sp-page-title">Personal Information</h1>
           <p className="sp-page-subtitle">
-            Student record, parent/guardian details, permanent house address, and residence status.
+            Student profile, residential status, and parents / guardian details.
           </p>
         </div>
-        <span className="sp-residence-tag">
-          {info.is_hosteler ? 'Hosteler' : 'Day Scholar'}
-        </span>
       </div>
 
-      <div className="sp-panel">
-        <h2 className="sp-panel-title">Student Identity &amp; Academic Record</h2>
-        <div className="sp-personal-top">
-          <StudentPhotoSquare photoUrl={info.photo_url} studentName={info.full_name} />
-          <div className="sp-kv-grid sp-personal-kv">
+      <nav className="sp-subnav" aria-label="Personal Information Sections">
+        <button
+          type="button"
+          className={`sp-subnav-btn ${subTab === 'student' ? 'active' : ''}`}
+          onClick={() => setSubTab('student')}
+        >
+          Student Details
+        </button>
+        <button
+          type="button"
+          className={`sp-subnav-btn ${subTab === 'residential' ? 'active' : ''}`}
+          onClick={() => setSubTab('residential')}
+        >
+          Residential Details
+        </button>
+        <button
+          type="button"
+          className={`sp-subnav-btn ${subTab === 'parents' ? 'active' : ''}`}
+          onClick={() => setSubTab('parents')}
+        >
+          Parents Details
+        </button>
+      </nav>
+
+      {subTab === 'student' && (
+        <div className="sp-panel">
+          <h2 className="sp-panel-title">Student Details</h2>
+          <div className="sp-kv-grid">
             <div>
-              <span>Full Name</span>
-              <strong>{info.full_name}</strong>
+              <span>Register Number</span>
+              <strong>{info.reg_no}</strong>
             </div>
             <div>
-              <span>Registration Number</span>
-              <strong>{info.reg_no}</strong>
+              <span>Student Name</span>
+              <strong>{info.full_name}</strong>
             </div>
             <div>
               <span>Date of Birth</span>
               <strong>{info.date_of_birth}</strong>
+            </div>
+            <div>
+              <span>Blood Group</span>
+              <strong>{info.blood_group || 'Not recorded'}</strong>
             </div>
             <div>
               <span>Department</span>
@@ -524,73 +551,144 @@ function PersonalInfoSection({ token }: { token: string }) {
               <strong>{info.google_email || info.email || 'Not linked'}</strong>
             </div>
             <div>
-              <span>Student Mobile</span>
+              <span>Mobile Number</span>
               <strong>{info.student_phone || 'Not updated'}</strong>
             </div>
-            <div>
-              <span>Academic Status</span>
-              <strong>{info.student_status}</strong>
-            </div>
           </div>
         </div>
-      </div>
+      )}
 
-      <div className="sp-two-col">
-        <div className="sp-panel">
-          <h2 className="sp-panel-title">Parent / Guardian &amp; House Address</h2>
-          <div className="sp-detail-list">
-            <div className="sp-detail-row">
-              <span>Parent / Guardian Name</span>
-              <strong>{info.guardian_name || 'Not recorded'}</strong>
-            </div>
-            <div className="sp-detail-row">
-              <span>Parent Phone</span>
-              <strong>{info.guardian_phone || 'Not recorded'}</strong>
-            </div>
-            <div className="sp-detail-row">
-              <span>Parent Email</span>
-              <strong>{info.guardian_email || 'Not recorded'}</strong>
-            </div>
-            <div className="sp-detail-row">
-              <span>Permanent House Address</span>
-              <strong>{info.house_address || 'Address not yet updated by Student Affairs'}</strong>
-            </div>
-          </div>
-        </div>
-
-        <div className="sp-panel">
-          <h2 className="sp-panel-title">Residence &amp; Hostel Details</h2>
-          <div className="sp-detail-list">
-            <div className="sp-detail-row">
-              <span>Residence Category</span>
-              <strong>
-                <StatusText value={info.is_hosteler ? 'Hosteler' : 'Day Scholar'} />
-              </strong>
-            </div>
-            {info.is_hosteler ? (
-              <>
-                <div className="sp-detail-row">
-                  <span>Hostel Name / Block</span>
-                  <strong>{info.hostel_name || 'Assigned College Hostel'}</strong>
-                </div>
-                <div className="sp-detail-row">
-                  <span>Room Number</span>
-                  <strong>{info.hostel_room_no || 'Pending Room Allotment'}</strong>
-                </div>
-                <div className="sp-detail-row">
-                  <span>Hostel Warden Contact</span>
-                  <strong>{info.warden_contact || 'Student Affairs Hostel Desk'}</strong>
-                </div>
-              </>
-            ) : (
+      {subTab === 'residential' && (
+        <div className="sp-section-stack">
+          <div className="sp-panel">
+            <h2 className="sp-panel-title">Residential Details</h2>
+            <div className="sp-detail-list">
               <div className="sp-detail-row">
-                <span>Commute Status</span>
-                <strong>Commuting from permanent house address</strong>
+                <span>Residence Category</span>
+                <strong>{info.is_hosteler ? 'Hosteler' : 'Day Scholar'}</strong>
               </div>
-            )}
+              {info.is_hosteler ? (
+                <>
+                  <div className="sp-detail-row">
+                    <span>Name of the Residency</span>
+                    <strong>{info.hostel_name || 'Assigned College Hostel'}</strong>
+                  </div>
+                  <div className="sp-detail-row">
+                    <span>Room Number</span>
+                    <strong>{info.hostel_room_no || 'Pending Room Allotment'}</strong>
+                  </div>
+                  <div className="sp-detail-row">
+                    <span>Warden Contact</span>
+                    <strong>{info.warden_contact || 'Student Affairs Hostel Desk'}</strong>
+                  </div>
+                </>
+              ) : null}
+              <div className="sp-detail-row">
+                <span>Permanent House Address</span>
+                <strong>{info.house_address || 'Address not updated'}</strong>
+              </div>
+            </div>
           </div>
+
+          {info.is_hosteler && (
+            <div className="sp-panel">
+              <h2 className="sp-panel-title">Roommates</h2>
+              <div className="table-wrap">
+                <table className="sp-table">
+                  <thead>
+                    <tr>
+                      <th>Roommate Name</th>
+                      <th>Register Number</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {info.roommates.length === 0 ? (
+                      <tr>
+                        <td colSpan={2} className="sp-empty-cell">
+                          No roommate records listed for Room {info.hostel_room_no || '-'}.
+                        </td>
+                      </tr>
+                    ) : (
+                      info.roommates.map((rm) => (
+                        <tr key={rm.reg_no}>
+                          <td>{rm.name}</td>
+                          <td className="sp-mono">{rm.reg_no}</td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
         </div>
-      </div>
+      )}
+
+      {subTab === 'parents' && (
+        info.has_guardian_only ? (
+          <div className="sp-panel">
+            <h2 className="sp-panel-title">Guardian Details</h2>
+            <div className="sp-detail-list">
+              <div className="sp-detail-row">
+                <span>Guardian Name</span>
+                <strong>{info.guardian_name || 'Not recorded'}</strong>
+              </div>
+              <div className="sp-detail-row">
+                <span>Phone Number</span>
+                <strong>{info.guardian_phone || 'Not recorded'}</strong>
+              </div>
+              <div className="sp-detail-row">
+                <span>Occupation</span>
+                <strong>{info.guardian_occupation || 'Not recorded'}</strong>
+              </div>
+              {info.guardian_email && (
+                <div className="sp-detail-row">
+                  <span>Email</span>
+                  <strong>{info.guardian_email}</strong>
+                </div>
+              )}
+            </div>
+          </div>
+        ) : (
+          <div className="sp-two-col">
+            <div className="sp-panel">
+              <h2 className="sp-panel-title">Father Details</h2>
+              <div className="sp-detail-list">
+                <div className="sp-detail-row">
+                  <span>Name</span>
+                  <strong>{info.father_name || 'Not recorded'}</strong>
+                </div>
+                <div className="sp-detail-row">
+                  <span>Phone Number</span>
+                  <strong>{info.father_phone || 'Not recorded'}</strong>
+                </div>
+                <div className="sp-detail-row">
+                  <span>Occupation</span>
+                  <strong>{info.father_occupation || 'Not recorded'}</strong>
+                </div>
+              </div>
+            </div>
+
+            <div className="sp-panel">
+              <h2 className="sp-panel-title">Mother Details</h2>
+              <div className="sp-detail-list">
+                <div className="sp-detail-row">
+                  <span>Name</span>
+                  <strong>{info.mother_name || 'Not recorded'}</strong>
+                </div>
+                <div className="sp-detail-row">
+                  <span>Phone Number</span>
+                  <strong>{info.mother_phone || 'Not recorded'}</strong>
+                </div>
+                <div className="sp-detail-row">
+                  <span>Occupation</span>
+                  <strong>{info.mother_occupation || 'Not recorded'}</strong>
+                </div>
+              </div>
+            </div>
+          </div>
+        )
+      )}
     </div>
   );
 }

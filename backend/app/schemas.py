@@ -80,13 +80,22 @@ class StudentProfileOut(BaseModel):
 
     reg_no: str
     date_of_birth: str
+    blood_group: str | None = None
     department: str
     programme: str
     semester: int
     section: str
+    has_guardian_only: bool = False
+    father_name: str | None = None
+    father_phone: str | None = None
+    father_occupation: str | None = None
+    mother_name: str | None = None
+    mother_phone: str | None = None
+    mother_occupation: str | None = None
     guardian_name: str | None
     guardian_phone: str | None
     guardian_email: str | None
+    guardian_occupation: str | None = None
     student_phone: str | None = None
     house_address: str | None = None
     is_hosteler: bool = False
@@ -346,28 +355,41 @@ class StudentDashboardResponse(BaseModel):
     upcoming_events: list[UpcomingEventOut] = Field(default_factory=list)
 
 
+class HostelRoommateOut(BaseModel):
+    name: str
+    reg_no: str
+
+
 class StudentPersonalInfoResponse(BaseModel):
     full_name: str
     reg_no: str
     date_of_birth: str
+    blood_group: str | None = None
     email: str | None
     google_email: str | None
     student_phone: str | None
-    photo_url: str | None = None
     department: str
     programme: str
     semester: int
-    section: str
     student_status: str
+    has_guardian_only: bool = False
+    father_name: str | None = None
+    father_phone: str | None = None
+    father_occupation: str | None = None
+    mother_name: str | None = None
+    mother_phone: str | None = None
+    mother_occupation: str | None = None
     guardian_name: str | None
     guardian_phone: str | None
     guardian_email: str | None
+    guardian_occupation: str | None = None
     house_address: str | None
     is_hosteler: bool
     residence_type: str
     hostel_name: str | None
     hostel_room_no: str | None
     warden_contact: str | None
+    roommates: list[HostelRoommateOut] = Field(default_factory=list)
 
 
 class StudentAttendanceResponse(BaseModel):

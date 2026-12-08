@@ -211,28 +211,41 @@ export interface StudentDashboardData {
   upcoming_events?: UpcomingEventItem[];
 }
 
+export interface HostelRoommateItem {
+  name: string;
+  reg_no: string;
+}
+
 export interface StudentPersonalInfoData {
   full_name: string;
   reg_no: string;
   date_of_birth: string;
+  blood_group: string | null;
   email: string | null;
   google_email: string | null;
   student_phone: string | null;
-  photo_url: string | null;
   department: string;
   programme: string;
   semester: number;
-  section: string;
   student_status: string;
+  has_guardian_only: boolean;
+  father_name: string | null;
+  father_phone: string | null;
+  father_occupation: string | null;
+  mother_name: string | null;
+  mother_phone: string | null;
+  mother_occupation: string | null;
   guardian_name: string | null;
   guardian_phone: string | null;
   guardian_email: string | null;
+  guardian_occupation: string | null;
   house_address: string | null;
   is_hosteler: boolean;
   residence_type: string;
   hostel_name: string | null;
   hostel_room_no: string | null;
   warden_contact: string | null;
+  roommates: HostelRoommateItem[];
 }
 
 export interface StudentAttendanceData {

@@ -12,6 +12,7 @@ from app.database import get_db
 from app.models import (
     AttendanceRecord,
     ExamResult,
+    HostelRoommate,
     LeaveApplication,
     StudentEvent,
     StudentEventAlert,
@@ -23,6 +24,7 @@ from app.schemas import (
     AttendanceRecordOut,
     EventBellToggleOut,
     ExamResultOut,
+    HostelRoommateOut,
     LeaveApplicationCreate,
     LeaveApplicationOut,
     StudentAttendanceResponse,
@@ -404,31 +406,54 @@ def toggle_event_bell_alert(
 @router.get("/personal-info", response_model=StudentPersonalInfoResponse)
 def get_personal_info(
     ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
+    db: Session = Depends(get_db),
 ) -> StudentPersonalInfoResponse:
-    """Return student personal details, parent info, house address, and hosteler status."""
+    """Return student personal details, family/guardian records, residence, and roommates."""
     user, sp = ctx
+    roommates: list[HostelRoommateOut] = []
+    if sp.is_hosteler:
+        rm_rows = list(
+            db.scalars(
+                select(HostelRoommate)
+                .where(HostelRoommate.student_id == sp.id)
+                .order_by(HostelRoommate.id.asc())
+            ).all()
+        )
+        roommates = [
+            HostelRoommateOut(name=rm.roommate_name, reg_no=rm.roommate_reg_no)
+            for rm in rm_rows
+        ]
+
     return StudentPersonalInfoResponse(
         full_name=user.full_name,
         reg_no=sp.reg_no,
         date_of_birth=sp.date_of_birth,
+        blood_group=sp.blood_group,
         email=user.email,
         google_email=user.google_email,
         student_phone=sp.student_phone,
-        photo_url=sp.photo_url,
         department=sp.department,
         programme=sp.programme,
         semester=sp.semester,
-        section=sp.section,
         student_status=sp.student_status,
+        has_guardian_only=sp.has_guardian_only,
+        father_name=None if sp.has_guardian_only else sp.father_name,
+        father_phone=None if sp.has_guardian_only else sp.father_phone,
+        father_occupation=None if sp.has_guardian_only else sp.father_occupation,
+        mother_name=None if sp.has_guardian_only else sp.mother_name,
+        mother_phone=None if sp.has_guardian_only else sp.mother_phone,
+        mother_occupation=None if sp.has_guardian_only else sp.mother_occupation,
         guardian_name=sp.guardian_name,
         guardian_phone=sp.guardian_phone,
         guardian_email=sp.guardian_email,
+        guardian_occupation=sp.guardian_occupation,
         house_address=sp.house_address,
         is_hosteler=sp.is_hosteler,
         residence_type="Hosteler" if sp.is_hosteler else "Day Scholar",
         hostel_name=sp.hostel_name if sp.is_hosteler else None,
         hostel_room_no=sp.hostel_room_no if sp.is_hosteler else None,
         warden_contact=sp.warden_contact if sp.is_hosteler else None,
+        roommates=roommates,
     )
 
 
