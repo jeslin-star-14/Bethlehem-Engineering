@@ -198,6 +198,19 @@ function _formatDaysLabel(days: number): string {
   return `In ${days} days`;
 }
 
+function getAttendanceRisk(percentage: number): {
+  tone: 'safe' | 'warning' | 'danger';
+  label: string;
+} {
+  if (percentage >= 80) {
+    return { tone: 'safe', label: 'Safe' };
+  }
+  if (percentage >= 75) {
+    return { tone: 'warning', label: 'At Risk' };
+  }
+  return { tone: 'danger', label: 'High Risk' };
+}
+
 function DashboardSection({ token }: { token: string }) {
   const [data, setData] = useState<StudentDashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -342,12 +355,22 @@ function DashboardSection({ token }: { token: string }) {
         </div>
 
         <div className="sp-dashboard-metrics">
-          <div className="sp-metric-cell">
-            <span className="sp-metric-label">Attendance</span>
-            <div className="sp-metric-main">
-              <strong className="sp-metric-value">{data.overall_percentage}%</strong>
-            </div>
-          </div>
+          {(() => {
+            const attRisk = getAttendanceRisk(data.overall_percentage);
+            return (
+              <div className="sp-metric-cell">
+                <span className="sp-metric-label">Attendance</span>
+                <div className="sp-metric-main">
+                  <strong className={`sp-metric-value sp-att-${attRisk.tone}`}>
+                    {data.overall_percentage}%
+                  </strong>
+                  <span className={`sp-risk-chip sp-risk-${attRisk.tone}`}>
+                    {attRisk.label}
+                  </span>
+                </div>
+              </div>
+            );
+          })()}
 
           <div className="sp-metric-cell">
             <span className="sp-metric-label">Credits Earned</span>
@@ -359,7 +382,7 @@ function DashboardSection({ token }: { token: string }) {
           <div className="sp-metric-cell">
             <span className="sp-metric-label">Total Arrears</span>
             <div className="sp-metric-main">
-              <strong className="sp-metric-value">{data.total_arrears}</strong>
+              <strong className="sp-metric-value sp-arrear-value">{data.total_arrears}</strong>
             </div>
           </div>
         </div>
@@ -626,19 +649,24 @@ function ClassAttendanceSection({ token }: { token: string }) {
               </tr>
             </thead>
             <tbody>
-              {data.subject_summary.map((subj) => (
-                <tr key={subj.subject_code}>
-                  <td className="sp-mono">{subj.subject_code}</td>
-                  <td>{subj.subject_name}</td>
-                  <td className="sp-num">
-                    {subj.attended_classes} / {subj.total_classes}
-                  </td>
-                  <td className="sp-num">{subj.percentage}%</td>
-                  <td>
-                    <StatusText value={subj.status} />
-                  </td>
-                </tr>
-              ))}
+              {data.subject_summary.map((subj) => {
+                const risk = getAttendanceRisk(subj.percentage);
+                return (
+                  <tr key={subj.subject_code}>
+                    <td className="sp-mono">{subj.subject_code}</td>
+                    <td>{subj.subject_name}</td>
+                    <td className="sp-num">
+                      {subj.attended_classes} / {subj.total_classes}
+                    </td>
+                    <td className={`sp-num sp-att-${risk.tone}`}>
+                      <strong>{subj.percentage}%</strong>
+                    </td>
+                    <td>
+                      <span className={`sp-risk-chip sp-risk-${risk.tone}`}>{risk.label}</span>
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>
@@ -745,7 +773,8 @@ function ExamResultSection({ token }: { token: string }) {
           <h1 className="sp-page-title">Exam Result</h1>
           <p className="sp-page-subtitle">
             CGPA: {data.cgpa.toFixed(2)} · Credits: {data.total_credits} · Passed:{' '}
-            {data.passed_count} · Arrears: {data.failed_count}
+            {data.passed_count} ·{' '}
+            <span className="sp-arrear-text">Arrears: {data.failed_count}</span>
           </p>
         </div>
 
@@ -785,26 +814,29 @@ function ExamResultSection({ token }: { token: string }) {
               </tr>
             </thead>
             <tbody>
-              {data.results.map((r) => (
-                <tr key={r.id}>
-                  <td>Sem {r.semester}</td>
-                  <td>{r.exam_type}</td>
-                  <td className="sp-mono">{r.subject_code}</td>
-                  <td>{r.subject_name}</td>
-                  <td className="sp-num">{r.credits}</td>
-                  <td className="sp-num">{r.internal_marks} / 50</td>
-                  <td className="sp-num">{r.external_marks} / 50</td>
-                  <td className="sp-num">
-                    <strong>
-                      {r.total_marks} / {r.max_marks}
-                    </strong>
-                  </td>
-                  <td className="sp-num">{r.grade}</td>
-                  <td>
-                    <StatusText value={r.result_status} />
-                  </td>
-                </tr>
-              ))}
+              {data.results.map((r) => {
+                const isArrear = r.result_status.toUpperCase() !== 'PASS';
+                return (
+                  <tr key={r.id} className={isArrear ? 'sp-arrear-row' : undefined}>
+                    <td>Sem {r.semester}</td>
+                    <td>{r.exam_type}</td>
+                    <td className="sp-mono">{r.subject_code}</td>
+                    <td>{r.subject_name}</td>
+                    <td className="sp-num">{r.credits}</td>
+                    <td className="sp-num">{r.internal_marks} / 50</td>
+                    <td className="sp-num">{r.external_marks} / 50</td>
+                    <td className="sp-num">
+                      <strong>
+                        {r.total_marks} / {r.max_marks}
+                      </strong>
+                    </td>
+                    <td className="sp-num">{r.grade}</td>
+                    <td>
+                      <StatusText value={r.result_status} />
+                    </td>
+                  </tr>
+                );
+              })}
             </tbody>
           </table>
         </div>

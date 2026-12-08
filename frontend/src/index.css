@@ -1465,6 +1465,58 @@ code {
   color: #4b5563;
 }
 
+.sp-att-safe {
+  color: #15803d;
+}
+
+.sp-att-warning {
+  color: #b45309;
+}
+
+.sp-att-danger {
+  color: #b91c1c;
+}
+
+.sp-risk-chip {
+  font-size: 11.5px;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 3px;
+  line-height: 1.3;
+}
+
+.sp-risk-safe {
+  background: #f0fdf4;
+  color: #15803d;
+  border: 1px solid #bbf7d0;
+}
+
+.sp-risk-warning {
+  background: #fefce8;
+  color: #a16207;
+  border: 1px solid #fde047;
+}
+
+.sp-risk-danger {
+  background: #fef2f2;
+  color: #b91c1c;
+  border: 1px solid #fecaca;
+}
+
+.sp-arrear-value {
+  color: #b91c1c;
+}
+
+.sp-arrear-text {
+  color: #b91c1c;
+  font-weight: 600;
+}
+
+.sp-arrear-row td {
+  color: #b91c1c;
+  background: #fef2f2;
+}
+
 /* Shared Student Portal Panels & Tables */
 .sp-panel {
   background: #ffffff;
