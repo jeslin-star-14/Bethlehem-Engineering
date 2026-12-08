@@ -346,9 +346,6 @@ function DashboardSection({ token }: { token: string }) {
             <span className="sp-metric-label">Attendance</span>
             <div className="sp-metric-main">
               <strong className="sp-metric-value">{data.overall_percentage}%</strong>
-              <span className="sp-metric-count">
-                ({data.attended_classes} / {data.total_classes})
-              </span>
             </div>
           </div>
 
