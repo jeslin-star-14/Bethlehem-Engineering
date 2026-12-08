@@ -112,7 +112,7 @@ export function StudentPortalView({
         <div className="sp-student-meta">
           <div className="sp-student-name">{session?.user.full_name}</div>
           <div className="sp-student-sub">
-            {sp ? `${sp.reg_no} · Sem ${sp.semester} (${sp.section})` : session?.user.username}
+            {sp ? `${sp.reg_no} · Sem ${sp.semester}` : session?.user.username}
           </div>
           {sp && <div className="sp-student-dept">{sp.department}</div>}
         </div>
@@ -203,12 +203,12 @@ function getAttendanceRisk(percentage: number): {
   label: string;
 } {
   if (percentage >= 80) {
-    return { tone: 'safe', label: 'Safe' };
+    return { tone: 'safe', label: 'Eligible' };
   }
   if (percentage >= 75) {
     return { tone: 'warning', label: 'At Risk' };
   }
-  return { tone: 'danger', label: 'High Risk' };
+  return { tone: 'danger', label: 'Low Attendance' };
 }
 
 function DashboardSection({ token }: { token: string }) {
@@ -349,7 +349,7 @@ function DashboardSection({ token }: { token: string }) {
               <span>{data.programme}</span>
             </div>
             <div className="sp-dashboard-meta-sub">
-              {data.department} · Semester {data.semester}, Section {data.section}
+              {data.department} · Semester {data.semester}
             </div>
           </div>
         </div>
@@ -364,9 +364,6 @@ function DashboardSection({ token }: { token: string }) {
                   <strong className={`sp-metric-value sp-att-${attRisk.tone}`}>
                     {data.overall_percentage}%
                   </strong>
-                  <span className={`sp-risk-chip sp-risk-${attRisk.tone}`}>
-                    {attRisk.label}
-                  </span>
                 </div>
               </div>
             );
@@ -519,7 +516,7 @@ function PersonalInfoSection({ token }: { token: string }) {
             <div>
               <span>Programme / Semester</span>
               <strong>
-                {info.programme} · Sem {info.semester} (Sec {info.section})
+                {info.programme} · Sem {info.semester}
               </strong>
             </div>
             <div>
