@@ -7,10 +7,10 @@ from sqlalchemy.orm import Session
 
 from app.models import (
     AttendanceRecord,
-    CampusEvent,
     ExamResult,
     FacultyProfile,
     LeaveApplication,
+    StudentEvent,
     StudentFeedback,
     StudentProfile,
     User,
@@ -171,6 +171,61 @@ def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hostel
         )
 
 
+def _seed_campus_events(db: Session) -> None:
+    """Seed upcoming campus events if none exist yet, including near-term events."""
+    has_events = db.scalar(select(StudentEvent.id).limit(1))
+    if has_events:
+        return
+
+    today = date.today()
+    events = [
+        (
+            "Internal Assessment Review & Hall Ticket Verification",
+            (today + timedelta(days=1)).isoformat(),
+            "10:00 AM",
+            "Department Seminar Hall",
+            "Academic",
+            "Mandatory verification of internal marks and attendance eligibility before university exam schedule release.",
+        ),
+        (
+            "Inter-Department Technical Symposium",
+            (today + timedelta(days=2)).isoformat(),
+            "09:30 AM",
+            "Bethlehem Main Auditorium",
+            "Technical",
+            "Paper presentation, coding sprint, and hardware project showcase open to all engineering branches.",
+        ),
+        (
+            "Campus Placement Pre-Assessment Workshop",
+            (today + timedelta(days=6)).isoformat(),
+            "02:00 PM",
+            "Placement & Training Cell",
+            "Placement",
+            "Aptitude and technical interview preparation session for pre-final and final year students.",
+        ),
+        (
+            "Semester Fee Payment Closing Date",
+            (today + timedelta(days=11)).isoformat(),
+            "04:00 PM",
+            "Accounts Office / Online",
+            "Administration",
+            "Final deadline to clear pending semester tuition and exam fee balances without late fine.",
+        ),
+    ]
+    for title, ev_date, ev_time, venue, category, desc in events:
+        db.add(
+            StudentEvent(
+                student_id=None,
+                title=title,
+                event_date=ev_date,
+                event_time=ev_time,
+                venue=venue,
+                category=category,
+                description=desc,
+            )
+        )
+
+
 def seed_initial_data(db: Session) -> None:
     """Seed initial Student Affairs admin, sample students, faculty, and student portal records."""
     existing_admin = db.scalar(select(User).where(User.username == "student.affairs"))
@@ -318,44 +373,5 @@ def seed_initial_data(db: Session) -> None:
     if seeded_sp2:
         _seed_student_portal_records(db, seeded_sp2, hosteler=False)
 
-    has_events = db.scalar(select(CampusEvent.id).limit(1))
-    if not has_events:
-        today = date.today()
-        events = [
-            CampusEvent(
-                title="Annual Technical Symposium — TechFest 2026",
-                event_date=(today + timedelta(days=2)).isoformat(),
-                event_time="09:30 AM – 04:00 PM",
-                venue="Main Auditorium & CSE Seminar Hall",
-                category="Technical",
-                description=(
-                    "Paper presentations, coding contest, and hardware project expo. "
-                    "Registrations close one day prior with the department coordinator."
-                ),
-            ),
-            CampusEvent(
-                title="Pre-Placement Aptitude & Coding Workshop",
-                event_date=(today + timedelta(days=5)).isoformat(),
-                event_time="02:00 PM – 04:30 PM",
-                venue="Placement Cell Hall, Block A",
-                category="Placement",
-                description=(
-                    "Mock aptitude assessment and technical interview preparation session "
-                    "conducted by the Training & Placement Cell."
-                ),
-            ),
-            CampusEvent(
-                title="University Odd Semester Exam Registration Deadline",
-                event_date=(today + timedelta(days=10)).isoformat(),
-                event_time="Before 04:00 PM",
-                venue="Office of Controller of Examinations",
-                category="Academic",
-                description=(
-                    "Verify subject codes and internal attendance eligibility before final "
-                    "examination portal lock."
-                ),
-            ),
-        ]
-        db.add_all(events)
-
+    _seed_campus_events(db)
     db.commit()

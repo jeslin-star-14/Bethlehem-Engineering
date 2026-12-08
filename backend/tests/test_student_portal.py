@@ -1,5 +1,6 @@
 """Pytest suite covering Student Portal endpoints, hosteler/address profile, and RBAC."""
 
+from datetime import date, timedelta
 from pathlib import Path
 import sys
 import tempfile
@@ -76,6 +77,10 @@ def test_student_dashboard_and_class_attendance(client: TestClient):
     assert d["credits_earned"] == 29
     assert d["total_arrears"] == 0
     assert "photo_url" in d
+    assert "Mon" in d["timetable"]
+    assert len(d["timetable"]["Mon"]) >= 4
+    assert len(d["upcoming_events"]) >= 2
+    assert any(ev["is_near"] is True for ev in d["upcoming_events"])
     assert len(d["subject_summary"]) >= 4
 
     att = client.get(
@@ -179,3 +184,54 @@ def test_exam_results_leave_feedback_and_rbac(client: TestClient):
         headers={"Authorization": f"Bearer {parent_token}"},
     )
     assert forbidden.status_code == 403
+
+
+def test_student_upcoming_events_near_popup_and_crud(client: TestClient):
+    token = _login_student(client, "BET24CS001")
+    headers = {"Authorization": f"Bearer {token}"}
+
+    near_date = (date.today() + timedelta(days=1)).isoformat()
+    later_date = (date.today() + timedelta(days=10)).isoformat()
+
+    near_ev = client.post(
+        "/api/v1/student/events",
+        headers=headers,
+        json={
+            "title": "DBMS Lab Viva",
+            "event_date": near_date,
+            "event_time": "11:00 AM",
+            "venue": "Lab Block B",
+            "category": "Academic",
+            "description": "Bring record notebook.",
+        },
+    )
+    assert near_ev.status_code == 201, near_ev.text
+    near_data = near_ev.json()
+    assert near_data["is_near"] is True
+    assert near_data["days_remaining"] == 1
+    assert near_data["is_personal"] is True
+
+    later_ev = client.post(
+        "/api/v1/student/events",
+        headers=headers,
+        json={
+            "title": "Annual Sports Day",
+            "event_date": later_date,
+            "event_time": "08:30 AM",
+            "venue": "College Ground",
+            "category": "Personal",
+            "description": "",
+        },
+    )
+    assert later_ev.status_code == 201, later_ev.text
+    assert later_ev.json()["is_near"] is False
+
+    all_evs = client.get("/api/v1/student/events", headers=headers)
+    assert all_evs.status_code == 200
+    titles = [e["title"] for e in all_evs.json()]
+    assert "DBMS Lab Viva" in titles
+    assert "Annual Sports Day" in titles
+
+    del_res = client.delete(f"/api/v1/student/events/{near_data['id']}", headers=headers)
+    assert del_res.status_code == 200
+

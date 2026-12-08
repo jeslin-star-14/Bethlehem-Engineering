@@ -12,6 +12,7 @@ import type {
   StudentFeesData,
   StudentOtherServicesData,
   StudentPersonalInfoData,
+  UpcomingEventItem,
   UserSummary,
 } from '../types/auth';
 
@@ -242,5 +243,27 @@ export const studentApi = {
       { method: 'POST', body: JSON.stringify(payload) },
       token
     );
+  },
+
+  createEvent(
+    token: string,
+    payload: {
+      title: string;
+      event_date: string;
+      event_time: string;
+      venue: string;
+      category: string;
+      description: string;
+    }
+  ): Promise<UpcomingEventItem> {
+    return request<UpcomingEventItem>(
+      '/student/events',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    );
+  },
+
+  deleteEvent(token: string, eventId: number): Promise<{ status: string }> {
+    return request<{ status: string }>(`/student/events/${eventId}`, { method: 'DELETE' }, token);
   },
 };

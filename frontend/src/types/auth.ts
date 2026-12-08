@@ -165,6 +165,27 @@ export interface AttendanceRecordItem {
   marked_by: string;
 }
 
+export interface TimetableSlotItem {
+  period: string;
+  time_slot: string;
+  subject_code: string;
+  subject_name: string;
+  room: string;
+}
+
+export interface UpcomingEventItem {
+  id: number;
+  title: string;
+  event_date: string;
+  event_time: string;
+  venue: string;
+  category: string;
+  description: string;
+  days_remaining: number;
+  is_near: boolean;
+  is_personal: boolean;
+}
+
 export interface StudentDashboardData {
   student_name: string;
   reg_no: string;
@@ -186,6 +207,8 @@ export interface StudentDashboardData {
   recent_classes: AttendanceRecordItem[];
   pending_leaves_count: number;
   latest_cgpa: number;
+  timetable?: Record<string, TimetableSlotItem[]>;
+  upcoming_events?: UpcomingEventItem[];
 }
 
 export interface StudentPersonalInfoData {

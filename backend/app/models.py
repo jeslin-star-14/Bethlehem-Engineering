@@ -91,6 +91,10 @@ class StudentProfile(Base):
         back_populates="student",
         cascade="all, delete-orphan",
     )
+    events: Mapped[list["StudentEvent"]] = relationship(
+        back_populates="student",
+        cascade="all, delete-orphan",
+    )
 
 
 class FacultyProfile(Base):
@@ -212,19 +216,23 @@ class StudentFeedback(Base):
     student: Mapped["StudentProfile"] = relationship(back_populates="feedbacks")
 
 
-class CampusEvent(Base):
-    """Upcoming institutional events displayed on the Student Dashboard."""
+class StudentEvent(Base):
+    """Upcoming campus events and student-saved event reminders."""
 
-    __tablename__ = "campus_events"
+    __tablename__ = "student_events"
 
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    student_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("student_profiles.id", ondelete="CASCADE"), index=True, nullable=True
+    )
     title: Mapped[str] = mapped_column(String(180), nullable=False)
     event_date: Mapped[str] = mapped_column(String(10), index=True, nullable=False)
-    event_time: Mapped[str] = mapped_column(String(60), nullable=False)
-    venue: Mapped[str] = mapped_column(String(160), nullable=False)
-    category: Mapped[str] = mapped_column(String(60), nullable=False)
-    description: Mapped[str] = mapped_column(Text, nullable=False)
-    is_active: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
+    event_time: Mapped[str] = mapped_column(String(40), default="09:30 AM", nullable=False)
+    venue: Mapped[str] = mapped_column(String(160), default="Main Campus", nullable=False)
+    category: Mapped[str] = mapped_column(String(60), default="Academic", nullable=False)
+    description: Mapped[str] = mapped_column(Text, default="", nullable=False)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+    student: Mapped["StudentProfile | None"] = relationship(back_populates="events")
 
 

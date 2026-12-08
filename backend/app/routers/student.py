@@ -5,27 +5,27 @@ from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
 from app.models import (
     AttendanceRecord,
-    CampusEvent,
     ExamResult,
     LeaveApplication,
+    StudentEvent,
     StudentFeedback,
     StudentProfile,
     User,
 )
 from app.schemas import (
     AttendanceRecordOut,
-    CampusEventOut,
     ExamResultOut,
     LeaveApplicationCreate,
     LeaveApplicationOut,
     StudentAttendanceResponse,
     StudentDashboardResponse,
+    StudentEventCreate,
     StudentExamResultsResponse,
     StudentFeedbackCreate,
     StudentFeedbackOut,
@@ -34,6 +34,7 @@ from app.schemas import (
     StudentPersonalInfoResponse,
     SubjectAttendanceSummary,
     TimetableSlotOut,
+    UpcomingEventOut,
 )
 from app.security import get_current_claims, get_current_user, record_audit_log
 
@@ -135,8 +136,11 @@ def _compute_gpa(rows: list[ExamResult]) -> float:
     return round(weighted / total_credits, 2)
 
 
+NEAR_EVENT_DAYS = 3
+
+
 def _department_timetable(department: str) -> dict[str, list[TimetableSlotOut]]:
-    """Return a Mon-Fri class timetable tailored to the student's department."""
+    """Return a clean Mon-Fri class timetable tailored to the student's department."""
     if department.startswith("Computer Science"):
         raw = {
             "Mon": [
@@ -224,39 +228,44 @@ def _department_timetable(department: str) -> dict[str, list[TimetableSlotOut]]:
     }
 
 
-def _get_upcoming_events(db: Session, near_threshold_days: int = 3) -> list[CampusEventOut]:
-    """Return active upcoming events sorted by date and flag near-term events for popup alerts."""
+def _to_upcoming_event_out(ev: StudentEvent, today: date) -> UpcomingEventOut | None:
+    """Convert StudentEvent to UpcomingEventOut and mark near-date popups (0..3 days)."""
+    try:
+        ev_date = date.fromisoformat(ev.event_date)
+    except ValueError:
+        return None
+    days_remaining = (ev_date - today).days
+    if days_remaining < 0:
+        return None
+    return UpcomingEventOut(
+        id=ev.id,
+        title=ev.title,
+        event_date=ev.event_date,
+        event_time=ev.event_time,
+        venue=ev.venue,
+        category=ev.category,
+        description=ev.description,
+        days_remaining=days_remaining,
+        is_near=days_remaining <= NEAR_EVENT_DAYS,
+        is_personal=ev.student_id is not None,
+    )
+
+
+def _list_upcoming_events(db: Session, student_id: int) -> list[UpcomingEventOut]:
     today = date.today()
     rows = list(
         db.scalars(
-            select(CampusEvent)
-            .where(CampusEvent.is_active.is_(True))
-            .order_by(CampusEvent.event_date.asc(), CampusEvent.id.asc())
+            select(StudentEvent)
+            .where(or_(StudentEvent.student_id.is_(None), StudentEvent.student_id == student_id))
+            .order_by(StudentEvent.event_date.asc(), StudentEvent.id.asc())
         ).all()
     )
-    upcoming: list[CampusEventOut] = []
-    for ev in rows:
-        try:
-            ev_date = date.fromisoformat(ev.event_date)
-        except ValueError:
-            continue
-        days_left = (ev_date - today).days
-        if days_left < 0:
-            continue
-        upcoming.append(
-            CampusEventOut(
-                id=ev.id,
-                title=ev.title,
-                event_date=ev.event_date,
-                event_time=ev.event_time,
-                venue=ev.venue,
-                category=ev.category,
-                description=ev.description,
-                days_remaining=days_left,
-                is_near=days_left <= near_threshold_days,
-            )
-        )
-    return upcoming
+    items: list[UpcomingEventOut] = []
+    for row in rows:
+        converted = _to_upcoming_event_out(row, today)
+        if converted is not None:
+            items.append(converted)
+    return items
 
 
 @router.get("/dashboard", response_model=StudentDashboardResponse)
@@ -319,8 +328,93 @@ def get_student_dashboard(
         pending_leaves_count=pending_leaves,
         latest_cgpa=_compute_gpa(all_results),
         timetable=_department_timetable(sp.department),
-        upcoming_events=_get_upcoming_events(db),
+        upcoming_events=_list_upcoming_events(db, sp.id),
     )
+
+
+@router.get("/events", response_model=list[UpcomingEventOut])
+def list_student_events(
+    ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
+    db: Session = Depends(get_db),
+) -> list[UpcomingEventOut]:
+    """Return upcoming campus and student events sorted by date."""
+    _user, sp = ctx
+    return _list_upcoming_events(db, sp.id)
+
+
+@router.post("/events", response_model=UpcomingEventOut, status_code=status.HTTP_201_CREATED)
+def create_student_event(
+    payload: StudentEventCreate,
+    ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
+    db: Session = Depends(get_db),
+) -> UpcomingEventOut:
+    """Create an upcoming event reminder for the signed-in student."""
+    user, sp = ctx
+    today = date.today()
+    try:
+        ev_date = date.fromisoformat(payload.event_date)
+    except ValueError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid event date.",
+        ) from exc
+
+    if ev_date < today:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Event date cannot be in the past.",
+        )
+
+    ev = StudentEvent(
+        student_id=sp.id,
+        title=payload.title.strip(),
+        event_date=payload.event_date,
+        event_time=payload.event_time.strip(),
+        venue=payload.venue.strip(),
+        category=payload.category.strip(),
+        description=payload.description.strip(),
+    )
+    db.add(ev)
+    db.flush()
+
+    record_audit_log(
+        db,
+        actor_user_id=user.id,
+        actor_role="STUDENT",
+        action="STUDENT_ADD_EVENT",
+        target_type="STUDENT_EVENT",
+        target_id=str(ev.id),
+        detail=f"{sp.reg_no} added upcoming event '{ev.title}' on {ev.event_date}.",
+    )
+    db.commit()
+    db.refresh(ev)
+    out = _to_upcoming_event_out(ev, today)
+    assert out is not None
+    return out
+
+
+@router.delete("/events/{event_id}")
+def delete_student_event(
+    event_id: int,
+    ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """Delete a student-added event reminder."""
+    _user, sp = ctx
+    ev = db.scalar(
+        select(StudentEvent).where(
+            StudentEvent.id == event_id,
+            StudentEvent.student_id == sp.id,
+        )
+    )
+    if not ev:
+        raise HTTPException(
+            status_code=status.HTTP_404_NOT_FOUND,
+            detail="Personal event not found.",
+        )
+    db.delete(ev)
+    db.commit()
+    return {"status": "deleted"}
 
 
 @router.get("/personal-info", response_model=StudentPersonalInfoResponse)
