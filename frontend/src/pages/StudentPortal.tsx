@@ -464,6 +464,24 @@ function DashboardSection({ token }: { token: string }) {
 
 type PersonalSubTab = 'student' | 'residential' | 'parents';
 
+function InlineDetailList({
+  rows,
+}: {
+  rows: Array<{ label: string; value: string }>;
+}) {
+  return (
+    <div className="sp-inline-kv-list">
+      {rows.map((row) => (
+        <div key={row.label} className="sp-inline-kv-row">
+          <span className="sp-inline-kv-label">{row.label}</span>
+          <span className="sp-inline-kv-colon">:</span>
+          <strong className="sp-inline-kv-value">{row.value}</strong>
+        </div>
+      ))}
+    </div>
+  );
+}
+
 function PersonalInfoSection({ token }: { token: string }) {
   const [info, setInfo] = useState<StudentPersonalInfoData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -519,42 +537,19 @@ function PersonalInfoSection({ token }: { token: string }) {
       {subTab === 'student' && (
         <div className="sp-panel">
           <h2 className="sp-panel-title">Student Details</h2>
-          <div className="sp-kv-grid">
-            <div>
-              <span>Register Number</span>
-              <strong>{info.reg_no}</strong>
-            </div>
-            <div>
-              <span>Student Name</span>
-              <strong>{info.full_name}</strong>
-            </div>
-            <div>
-              <span>Date of Birth</span>
-              <strong>{info.date_of_birth}</strong>
-            </div>
-            <div>
-              <span>Blood Group</span>
-              <strong>{info.blood_group || 'Not recorded'}</strong>
-            </div>
-            <div>
-              <span>Department</span>
-              <strong>{info.department}</strong>
-            </div>
-            <div>
-              <span>Programme / Semester</span>
-              <strong>
-                {info.programme} · Sem {info.semester}
-              </strong>
-            </div>
-            <div>
-              <span>College Email</span>
-              <strong>{info.google_email || info.email || 'Not linked'}</strong>
-            </div>
-            <div>
-              <span>Mobile Number</span>
-              <strong>{info.student_phone || 'Not updated'}</strong>
-            </div>
-          </div>
+          <InlineDetailList
+            rows={[
+              { label: 'Name', value: info.full_name },
+              { label: 'Register Number', value: info.reg_no },
+              { label: 'Date of Birth', value: info.date_of_birth },
+              { label: 'Blood Group', value: info.blood_group || 'Not recorded' },
+              { label: 'Department', value: info.department },
+              { label: 'Programme', value: `${info.programme} · Sem ${info.semester}` },
+              { label: 'House Address', value: info.house_address || 'Not updated' },
+              { label: 'College Email', value: info.google_email || info.email || 'Not linked' },
+              { label: 'Mobile Number', value: info.student_phone || 'Not updated' },
+            ]}
+          />
         </div>
       )}
 
@@ -562,32 +557,27 @@ function PersonalInfoSection({ token }: { token: string }) {
         <div className="sp-section-stack">
           <div className="sp-panel">
             <h2 className="sp-panel-title">Residential Details</h2>
-            <div className="sp-detail-list">
-              <div className="sp-detail-row">
-                <span>Residence Category</span>
-                <strong>{info.is_hosteler ? 'Hosteler' : 'Day Scholar'}</strong>
-              </div>
-              {info.is_hosteler ? (
-                <>
-                  <div className="sp-detail-row">
-                    <span>Name of the Residency</span>
-                    <strong>{info.hostel_name || 'Assigned College Hostel'}</strong>
-                  </div>
-                  <div className="sp-detail-row">
-                    <span>Room Number</span>
-                    <strong>{info.hostel_room_no || 'Pending Room Allotment'}</strong>
-                  </div>
-                  <div className="sp-detail-row">
-                    <span>Warden Contact</span>
-                    <strong>{info.warden_contact || 'Student Affairs Hostel Desk'}</strong>
-                  </div>
-                </>
-              ) : null}
-              <div className="sp-detail-row">
-                <span>Permanent House Address</span>
-                <strong>{info.house_address || 'Address not updated'}</strong>
-              </div>
-            </div>
+            {info.is_hosteler ? (
+              <InlineDetailList
+                rows={[
+                  { label: 'Residence Status', value: 'Hosteler' },
+                  {
+                    label: 'Residency Name',
+                    value: info.hostel_name || 'Assigned College Hostel',
+                  },
+                  {
+                    label: 'Room Number',
+                    value: info.hostel_room_no || 'Pending Room Allotment',
+                  },
+                  {
+                    label: 'Warden Contact',
+                    value: info.warden_contact || 'Student Affairs Hostel Desk',
+                  },
+                ]}
+              />
+            ) : (
+              <InlineDetailList rows={[{ label: 'Residence Status', value: 'Day Scholar' }]} />
+            )}
           </div>
 
           {info.is_hosteler && (
@@ -628,63 +618,39 @@ function PersonalInfoSection({ token }: { token: string }) {
         info.has_guardian_only ? (
           <div className="sp-panel">
             <h2 className="sp-panel-title">Guardian Details</h2>
-            <div className="sp-detail-list">
-              <div className="sp-detail-row">
-                <span>Guardian Name</span>
-                <strong>{info.guardian_name || 'Not recorded'}</strong>
-              </div>
-              <div className="sp-detail-row">
-                <span>Phone Number</span>
-                <strong>{info.guardian_phone || 'Not recorded'}</strong>
-              </div>
-              <div className="sp-detail-row">
-                <span>Occupation</span>
-                <strong>{info.guardian_occupation || 'Not recorded'}</strong>
-              </div>
-              {info.guardian_email && (
-                <div className="sp-detail-row">
-                  <span>Email</span>
-                  <strong>{info.guardian_email}</strong>
-                </div>
-              )}
-            </div>
+            <InlineDetailList
+              rows={[
+                { label: 'Guardian Name', value: info.guardian_name || 'Not recorded' },
+                { label: 'Phone Number', value: info.guardian_phone || 'Not recorded' },
+                { label: 'Occupation', value: info.guardian_occupation || 'Not recorded' },
+                ...(info.guardian_email
+                  ? [{ label: 'Email', value: info.guardian_email }]
+                  : []),
+              ]}
+            />
           </div>
         ) : (
           <div className="sp-two-col">
             <div className="sp-panel">
               <h2 className="sp-panel-title">Father Details</h2>
-              <div className="sp-detail-list">
-                <div className="sp-detail-row">
-                  <span>Name</span>
-                  <strong>{info.father_name || 'Not recorded'}</strong>
-                </div>
-                <div className="sp-detail-row">
-                  <span>Phone Number</span>
-                  <strong>{info.father_phone || 'Not recorded'}</strong>
-                </div>
-                <div className="sp-detail-row">
-                  <span>Occupation</span>
-                  <strong>{info.father_occupation || 'Not recorded'}</strong>
-                </div>
-              </div>
+              <InlineDetailList
+                rows={[
+                  { label: 'Name', value: info.father_name || 'Not recorded' },
+                  { label: 'Phone Number', value: info.father_phone || 'Not recorded' },
+                  { label: 'Occupation', value: info.father_occupation || 'Not recorded' },
+                ]}
+              />
             </div>
 
             <div className="sp-panel">
               <h2 className="sp-panel-title">Mother Details</h2>
-              <div className="sp-detail-list">
-                <div className="sp-detail-row">
-                  <span>Name</span>
-                  <strong>{info.mother_name || 'Not recorded'}</strong>
-                </div>
-                <div className="sp-detail-row">
-                  <span>Phone Number</span>
-                  <strong>{info.mother_phone || 'Not recorded'}</strong>
-                </div>
-                <div className="sp-detail-row">
-                  <span>Occupation</span>
-                  <strong>{info.mother_occupation || 'Not recorded'}</strong>
-                </div>
-              </div>
+              <InlineDetailList
+                rows={[
+                  { label: 'Name', value: info.mother_name || 'Not recorded' },
+                  { label: 'Phone Number', value: info.mother_phone || 'Not recorded' },
+                  { label: 'Occupation', value: info.mother_occupation || 'Not recorded' },
+                ]}
+              />
             </div>
           </div>
         )
