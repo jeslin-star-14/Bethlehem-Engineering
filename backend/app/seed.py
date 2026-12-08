@@ -25,12 +25,14 @@ def ensure_sqlite_columns(engine: Engine) -> None:
         "gender": "VARCHAR(30)",
         "blood_group": "VARCHAR(12)",
         "aadhar_number": "VARCHAR(20)",
+        "nationality": "VARCHAR(80)",
         "nativity": "VARCHAR(120)",
         "personal_email": "VARCHAR(255)",
         "religion": "VARCHAR(80)",
         "denomination": "VARCHAR(120)",
         "mother_tongue": "VARCHAR(80)",
-        "community_caste": "VARCHAR(120)",
+        "community": "VARCHAR(80)",
+        "caste": "VARCHAR(120)",
         "preferred_communication": "VARCHAR(80)",
         "admission_batch": "VARCHAR(60)",
         "admitted_semester": "VARCHAR(40)",
@@ -92,6 +94,8 @@ def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hostel
             profile.blood_group = "O+"
         if not profile.aadhar_number:
             profile.aadhar_number = "4829 6104 9372"
+        if not profile.nationality:
+            profile.nationality = "Indian"
         if not profile.gender:
             profile.gender = "Male"
             profile.nativity = "Kerala"
@@ -99,8 +103,10 @@ def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hostel
             profile.religion = "Christian"
             profile.denomination = "Malankara Orthodox"
             profile.mother_tongue = "Malayalam"
-            profile.community_caste = "OBC"
             profile.preferred_communication = "Email & SMS"
+        if not profile.community:
+            profile.community = "OBC"
+            profile.caste = "Syrian Christian"
         if not profile.father_name:
             profile.has_guardian_only = False
             profile.father_name = "Thomas Kurian"
@@ -160,6 +166,8 @@ def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hostel
             profile.blood_group = "A+"
         if not profile.aadhar_number:
             profile.aadhar_number = "6194 3820 5518"
+        if not profile.nationality:
+            profile.nationality = "Indian"
         if not profile.gender:
             profile.gender = "Female"
             profile.nativity = "Tamil Nadu"
@@ -167,8 +175,10 @@ def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hostel
             profile.religion = "Hindu"
             profile.denomination = "Not Applicable"
             profile.mother_tongue = "Tamil"
-            profile.community_caste = "OC"
             profile.preferred_communication = "SMS & Phone Call"
+        if not profile.community:
+            profile.community = "OC"
+            profile.caste = "Nair"
         if not profile.guardian_occupation:
             profile.has_guardian_only = True
             profile.guardian_occupation = "State Government Officer"

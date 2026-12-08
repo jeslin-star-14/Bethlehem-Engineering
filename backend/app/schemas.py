@@ -83,12 +83,14 @@ class StudentProfileOut(BaseModel):
     gender: str | None = None
     blood_group: str | None = None
     aadhar_number: str | None = None
+    nationality: str | None = None
     nativity: str | None = None
     personal_email: str | None = None
     religion: str | None = None
     denomination: str | None = None
     mother_tongue: str | None = None
-    community_caste: str | None = None
+    community: str | None = None
+    caste: str | None = None
     preferred_communication: str | None = None
     department: str
     programme: str
@@ -397,12 +399,14 @@ class StudentPersonalInfoResponse(BaseModel):
     gender: str | None = None
     blood_group: str | None = None
     aadhar_number: str | None = None
+    nationality: str | None = None
     nativity: str | None = None
     personal_email: str | None = None
     religion: str | None = None
     denomination: str | None = None
     mother_tongue: str | None = None
-    community_caste: str | None = None
+    community: str | None = None
+    caste: str | None = None
     preferred_communication: str | None = None
     email: str | None
     google_email: str | None

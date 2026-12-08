@@ -223,12 +223,14 @@ export interface StudentPersonalInfoData {
   gender: string | null;
   blood_group: string | null;
   aadhar_number: string | null;
+  nationality: string | null;
   nativity: string | null;
   personal_email: string | null;
   religion: string | null;
   denomination: string | null;
   mother_tongue: string | null;
-  community_caste: string | null;
+  community: string | null;
+  caste: string | null;
   preferred_communication: string | null;
   email: string | null;
   google_email: string | null;
