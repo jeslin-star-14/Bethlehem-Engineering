@@ -211,28 +211,73 @@ export interface StudentDashboardData {
   upcoming_events?: UpcomingEventItem[];
 }
 
+export interface HostelRoommateItem {
+  name: string;
+  reg_no: string;
+}
+
 export interface StudentPersonalInfoData {
   full_name: string;
   reg_no: string;
   date_of_birth: string;
+  gender: string | null;
+  blood_group: string | null;
+  aadhar_number: string | null;
+  nationality: string | null;
+  nativity: string | null;
+  personal_email: string | null;
+  religion: string | null;
+  denomination: string | null;
+  mother_tongue: string | null;
+  community: string | null;
+  caste: string | null;
+  preferred_communication: string | null;
   email: string | null;
   google_email: string | null;
   student_phone: string | null;
-  photo_url: string | null;
   department: string;
   programme: string;
   semester: number;
-  section: string;
   student_status: string;
+  admission_batch: string | null;
+  admitted_semester: string | null;
+  admission_type: string | null;
+  admission_quota: string | null;
+  entrance_exam_type: string | null;
+  entrance_total_marks: number;
+  entrance_marks_scored: number;
+  entrance_rank: number;
+  date_of_admission: string | null;
+  joined_date: string | null;
+  has_guardian_only: boolean;
+  father_name: string | null;
+  father_phone: string | null;
+  father_email: string | null;
+  father_qualification: string | null;
+  father_occupation: string | null;
+  father_office_address: string | null;
+  father_annual_income: string | null;
+  mother_name: string | null;
+  mother_phone: string | null;
+  mother_email: string | null;
+  mother_qualification: string | null;
+  mother_occupation: string | null;
+  mother_office_address: string | null;
+  mother_annual_income: string | null;
   guardian_name: string | null;
   guardian_phone: string | null;
   guardian_email: string | null;
+  guardian_qualification: string | null;
+  guardian_occupation: string | null;
+  guardian_office_address: string | null;
+  guardian_annual_income: string | null;
   house_address: string | null;
   is_hosteler: boolean;
   residence_type: string;
   hostel_name: string | null;
   hostel_room_no: string | null;
   warden_contact: string | null;
+  roommates: HostelRoommateItem[];
 }
 
 export interface StudentAttendanceData {

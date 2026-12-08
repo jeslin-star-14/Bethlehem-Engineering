@@ -100,12 +100,46 @@ def test_student_personal_info_hosteler_and_day_scholar(client: TestClient):
     )
     assert h_res.status_code == 200, h_res.text
     h = h_res.json()
-    assert h["guardian_name"] == "Thomas Kurian"
+    assert h["blood_group"] == "O+"
+    assert h["aadhar_number"] == "4829 6104 9372"
+    assert h["nationality"] == "Indian"
+    assert h["gender"] == "Male"
+    assert h["nativity"] == "Kerala"
+    assert h["religion"] == "Christian"
+    assert h["denomination"] == "Malankara Orthodox"
+    assert h["mother_tongue"] == "Malayalam"
+    assert h["community"] == "OBC"
+    assert h["caste"] == "Syrian Christian"
+    assert h["preferred_communication"] == "Email & SMS"
+    assert h["personal_email"] == "aarav.thomas.personal@gmail.com"
+    assert h["has_guardian_only"] is False
+    assert h["father_name"] == "Thomas Kurian"
+    assert h["father_email"] == "thomas.kurian@example.com"
+    assert h["father_qualification"] == "B.Tech Civil Engineering"
+    assert h["father_occupation"] == "Civil Engineer"
+    assert h["father_office_address"]
+    assert h["father_annual_income"]
+    assert h["mother_name"] == "Elsa Kurian"
+    assert h["mother_email"] == "elsa.kurian@example.com"
+    assert h["mother_qualification"] == "M.Sc., B.Ed."
+    assert h["mother_occupation"] == "Higher Secondary Teacher"
+    assert h["mother_office_address"]
+    assert h["mother_annual_income"]
+    assert h["admission_batch"] == "2024-25 Admissions"
+    assert h["admitted_semester"] == "Semester 1"
+    assert h["admission_type"] == "Regular"
+    assert h["admission_quota"] == "Government Quota (Counselling)"
+    assert h["entrance_exam_type"] == "KEAM"
+    assert h["date_of_admission"] == "2024-07-08"
+    assert h["joined_date"] == "2024-08-01"
+    assert h["semester"] == 4
     assert "Ernakulam" in (h["house_address"] or "")
     assert h["is_hosteler"] is True
     assert h["residence_type"] == "Hosteler"
     assert h["hostel_name"]
     assert h["hostel_room_no"] == "B-204"
+    assert len(h["roommates"]) == 2
+    assert h["roommates"][0]["reg_no"] == "BET24CS019"
 
     day_token = _login_student(client, "BET24EC014")
     d_res = client.get(
@@ -114,11 +148,17 @@ def test_student_personal_info_hosteler_and_day_scholar(client: TestClient):
     )
     assert d_res.status_code == 200, d_res.text
     day = d_res.json()
+    assert day["blood_group"] == "A+"
+    assert day["has_guardian_only"] is True
+    assert day["father_name"] is None
+    assert day["mother_name"] is None
     assert day["guardian_name"] == "Radha Nair"
+    assert day["guardian_occupation"] == "State Government Officer"
     assert "Kanyakumari" in (day["house_address"] or "")
     assert day["is_hosteler"] is False
     assert day["residence_type"] == "Day Scholar"
     assert day["hostel_room_no"] is None
+    assert day["roommates"] == []
 
 
 def test_exam_results_leave_feedback_and_rbac(client: TestClient):

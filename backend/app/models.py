@@ -57,13 +57,54 @@ class StudentProfile(Base):
     reg_no: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
     # Stored in ISO format YYYY-MM-DD; verified when parent logs in with Reg No + DOB.
     date_of_birth: Mapped[str] = mapped_column(String(10), nullable=False)
+    gender: Mapped[str | None] = mapped_column(String(30), nullable=True)
+    blood_group: Mapped[str | None] = mapped_column(String(12), nullable=True)
+    aadhar_number: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    nationality: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    nativity: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    personal_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    religion: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    denomination: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    mother_tongue: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    community: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    caste: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    preferred_communication: Mapped[str | None] = mapped_column(String(80), nullable=True)
     department: Mapped[str] = mapped_column(String(120), nullable=False)
     programme: Mapped[str] = mapped_column(String(120), nullable=False)
     semester: Mapped[int] = mapped_column(Integer, default=1, nullable=False)
     section: Mapped[str] = mapped_column(String(20), default="A", nullable=False)
+    admission_batch: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    admitted_semester: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    admission_type: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    admission_quota: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    entrance_exam_type: Mapped[str | None] = mapped_column(String(80), nullable=True)
+    entrance_total_marks: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    entrance_marks_scored: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    entrance_rank: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    date_of_admission: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    joined_date: Mapped[str | None] = mapped_column(String(20), nullable=True)
+    has_guardian_only: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
+    father_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    father_phone: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    father_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    father_qualification: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    father_occupation: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    father_office_address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    father_annual_income: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    mother_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
+    mother_phone: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    mother_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    mother_qualification: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    mother_occupation: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    mother_office_address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    mother_annual_income: Mapped[str | None] = mapped_column(String(60), nullable=True)
     guardian_name: Mapped[str | None] = mapped_column(String(200), nullable=True)
     guardian_phone: Mapped[str | None] = mapped_column(String(40), nullable=True)
     guardian_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    guardian_qualification: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    guardian_occupation: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    guardian_office_address: Mapped[str | None] = mapped_column(Text, nullable=True)
+    guardian_annual_income: Mapped[str | None] = mapped_column(String(60), nullable=True)
     student_phone: Mapped[str | None] = mapped_column(String(40), nullable=True)
     house_address: Mapped[str | None] = mapped_column(Text, nullable=True)
     is_hosteler: Mapped[bool] = mapped_column(Boolean, default=False, nullable=False)
@@ -96,6 +137,10 @@ class StudentProfile(Base):
         cascade="all, delete-orphan",
     )
     event_alerts: Mapped[list["StudentEventAlert"]] = relationship(
+        back_populates="student",
+        cascade="all, delete-orphan",
+    )
+    roommates: Mapped[list["HostelRoommate"]] = relationship(
         back_populates="student",
         cascade="all, delete-orphan",
     )
@@ -263,6 +308,22 @@ class StudentEventAlert(Base):
 
     student: Mapped["StudentProfile"] = relationship(back_populates="event_alerts")
     event: Mapped["StudentEvent"] = relationship(back_populates="alerts")
+
+
+class HostelRoommate(Base):
+    """Hostel roommates sharing the same room with a hosteler student."""
+
+    __tablename__ = "student_hostel_roommates"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    student_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("student_profiles.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    roommate_name: Mapped[str] = mapped_column(String(200), nullable=False)
+    roommate_reg_no: Mapped[str] = mapped_column(String(64), nullable=False)
+
+    student: Mapped["StudentProfile"] = relationship(back_populates="roommates")
+
 
 
 

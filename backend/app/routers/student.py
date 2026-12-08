@@ -12,6 +12,7 @@ from app.database import get_db
 from app.models import (
     AttendanceRecord,
     ExamResult,
+    HostelRoommate,
     LeaveApplication,
     StudentEvent,
     StudentEventAlert,
@@ -23,6 +24,7 @@ from app.schemas import (
     AttendanceRecordOut,
     EventBellToggleOut,
     ExamResultOut,
+    HostelRoommateOut,
     LeaveApplicationCreate,
     LeaveApplicationOut,
     StudentAttendanceResponse,
@@ -404,31 +406,86 @@ def toggle_event_bell_alert(
 @router.get("/personal-info", response_model=StudentPersonalInfoResponse)
 def get_personal_info(
     ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
+    db: Session = Depends(get_db),
 ) -> StudentPersonalInfoResponse:
-    """Return student personal details, parent info, house address, and hosteler status."""
+    """Return student personal details, family/guardian records, residence, and roommates."""
     user, sp = ctx
+    roommates: list[HostelRoommateOut] = []
+    if sp.is_hosteler:
+        rm_rows = list(
+            db.scalars(
+                select(HostelRoommate)
+                .where(HostelRoommate.student_id == sp.id)
+                .order_by(HostelRoommate.id.asc())
+            ).all()
+        )
+        roommates = [
+            HostelRoommateOut(name=rm.roommate_name, reg_no=rm.roommate_reg_no)
+            for rm in rm_rows
+        ]
+
     return StudentPersonalInfoResponse(
         full_name=user.full_name,
         reg_no=sp.reg_no,
         date_of_birth=sp.date_of_birth,
+        gender=sp.gender,
+        blood_group=sp.blood_group,
+        aadhar_number=sp.aadhar_number,
+        nationality=sp.nationality,
+        nativity=sp.nativity,
+        personal_email=sp.personal_email,
+        religion=sp.religion,
+        denomination=sp.denomination,
+        mother_tongue=sp.mother_tongue,
+        community=sp.community,
+        caste=sp.caste,
+        preferred_communication=sp.preferred_communication,
         email=user.email,
         google_email=user.google_email,
         student_phone=sp.student_phone,
-        photo_url=sp.photo_url,
         department=sp.department,
         programme=sp.programme,
         semester=sp.semester,
-        section=sp.section,
         student_status=sp.student_status,
+        admission_batch=sp.admission_batch,
+        admitted_semester=sp.admitted_semester,
+        admission_type=sp.admission_type,
+        admission_quota=sp.admission_quota,
+        entrance_exam_type=sp.entrance_exam_type,
+        entrance_total_marks=sp.entrance_total_marks,
+        entrance_marks_scored=sp.entrance_marks_scored,
+        entrance_rank=sp.entrance_rank,
+        date_of_admission=sp.date_of_admission,
+        joined_date=sp.joined_date,
+        has_guardian_only=sp.has_guardian_only,
+        father_name=None if sp.has_guardian_only else sp.father_name,
+        father_phone=None if sp.has_guardian_only else sp.father_phone,
+        father_email=None if sp.has_guardian_only else sp.father_email,
+        father_qualification=None if sp.has_guardian_only else sp.father_qualification,
+        father_occupation=None if sp.has_guardian_only else sp.father_occupation,
+        father_office_address=None if sp.has_guardian_only else sp.father_office_address,
+        father_annual_income=None if sp.has_guardian_only else sp.father_annual_income,
+        mother_name=None if sp.has_guardian_only else sp.mother_name,
+        mother_phone=None if sp.has_guardian_only else sp.mother_phone,
+        mother_email=None if sp.has_guardian_only else sp.mother_email,
+        mother_qualification=None if sp.has_guardian_only else sp.mother_qualification,
+        mother_occupation=None if sp.has_guardian_only else sp.mother_occupation,
+        mother_office_address=None if sp.has_guardian_only else sp.mother_office_address,
+        mother_annual_income=None if sp.has_guardian_only else sp.mother_annual_income,
         guardian_name=sp.guardian_name,
         guardian_phone=sp.guardian_phone,
         guardian_email=sp.guardian_email,
+        guardian_qualification=sp.guardian_qualification,
+        guardian_occupation=sp.guardian_occupation,
+        guardian_office_address=sp.guardian_office_address,
+        guardian_annual_income=sp.guardian_annual_income,
         house_address=sp.house_address,
         is_hosteler=sp.is_hosteler,
         residence_type="Hosteler" if sp.is_hosteler else "Day Scholar",
         hostel_name=sp.hostel_name if sp.is_hosteler else None,
         hostel_room_no=sp.hostel_room_no if sp.is_hosteler else None,
         warden_contact=sp.warden_contact if sp.is_hosteler else None,
+        roommates=roommates,
     )
 
 

@@ -80,13 +80,54 @@ class StudentProfileOut(BaseModel):
 
     reg_no: str
     date_of_birth: str
+    gender: str | None = None
+    blood_group: str | None = None
+    aadhar_number: str | None = None
+    nationality: str | None = None
+    nativity: str | None = None
+    personal_email: str | None = None
+    religion: str | None = None
+    denomination: str | None = None
+    mother_tongue: str | None = None
+    community: str | None = None
+    caste: str | None = None
+    preferred_communication: str | None = None
     department: str
     programme: str
     semester: int
     section: str
+    admission_batch: str | None = None
+    admitted_semester: str | None = None
+    admission_type: str | None = None
+    admission_quota: str | None = None
+    entrance_exam_type: str | None = None
+    entrance_total_marks: int = 0
+    entrance_marks_scored: int = 0
+    entrance_rank: int = 0
+    date_of_admission: str | None = None
+    joined_date: str | None = None
+    has_guardian_only: bool = False
+    father_name: str | None = None
+    father_phone: str | None = None
+    father_email: str | None = None
+    father_qualification: str | None = None
+    father_occupation: str | None = None
+    father_office_address: str | None = None
+    father_annual_income: str | None = None
+    mother_name: str | None = None
+    mother_phone: str | None = None
+    mother_email: str | None = None
+    mother_qualification: str | None = None
+    mother_occupation: str | None = None
+    mother_office_address: str | None = None
+    mother_annual_income: str | None = None
     guardian_name: str | None
     guardian_phone: str | None
     guardian_email: str | None
+    guardian_qualification: str | None = None
+    guardian_occupation: str | None = None
+    guardian_office_address: str | None = None
+    guardian_annual_income: str | None = None
     student_phone: str | None = None
     house_address: str | None = None
     is_hosteler: bool = False
@@ -346,28 +387,73 @@ class StudentDashboardResponse(BaseModel):
     upcoming_events: list[UpcomingEventOut] = Field(default_factory=list)
 
 
+class HostelRoommateOut(BaseModel):
+    name: str
+    reg_no: str
+
+
 class StudentPersonalInfoResponse(BaseModel):
     full_name: str
     reg_no: str
     date_of_birth: str
+    gender: str | None = None
+    blood_group: str | None = None
+    aadhar_number: str | None = None
+    nationality: str | None = None
+    nativity: str | None = None
+    personal_email: str | None = None
+    religion: str | None = None
+    denomination: str | None = None
+    mother_tongue: str | None = None
+    community: str | None = None
+    caste: str | None = None
+    preferred_communication: str | None = None
     email: str | None
     google_email: str | None
     student_phone: str | None
-    photo_url: str | None = None
     department: str
     programme: str
     semester: int
-    section: str
     student_status: str
+    admission_batch: str | None = None
+    admitted_semester: str | None = None
+    admission_type: str | None = None
+    admission_quota: str | None = None
+    entrance_exam_type: str | None = None
+    entrance_total_marks: int = 0
+    entrance_marks_scored: int = 0
+    entrance_rank: int = 0
+    date_of_admission: str | None = None
+    joined_date: str | None = None
+    has_guardian_only: bool = False
+    father_name: str | None = None
+    father_phone: str | None = None
+    father_email: str | None = None
+    father_qualification: str | None = None
+    father_occupation: str | None = None
+    father_office_address: str | None = None
+    father_annual_income: str | None = None
+    mother_name: str | None = None
+    mother_phone: str | None = None
+    mother_email: str | None = None
+    mother_qualification: str | None = None
+    mother_occupation: str | None = None
+    mother_office_address: str | None = None
+    mother_annual_income: str | None = None
     guardian_name: str | None
     guardian_phone: str | None
     guardian_email: str | None
+    guardian_qualification: str | None = None
+    guardian_occupation: str | None = None
+    guardian_office_address: str | None = None
+    guardian_annual_income: str | None = None
     house_address: str | None
     is_hosteler: bool
     residence_type: str
     hostel_name: str | None
     hostel_room_no: str | None
     warden_contact: str | None
+    roommates: list[HostelRoommateOut] = Field(default_factory=list)
 
 
 class StudentAttendanceResponse(BaseModel):

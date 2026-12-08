@@ -1518,6 +1518,73 @@ code {
 }
 
 /* Shared Student Portal Panels & Tables */
+.sp-subnav {
+  display: flex;
+  gap: 20px;
+  border-bottom: 1px solid #d5dbe3;
+  overflow-x: auto;
+}
+
+.sp-subnav-btn {
+  border: none;
+  background: transparent;
+  padding: 9px 2px;
+  border-bottom: 2px solid transparent;
+  margin-bottom: -1px;
+  font-family: inherit;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: #6b7280;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sp-subnav-btn:hover {
+  color: #111827;
+}
+
+.sp-subnav-btn.active {
+  color: var(--accent-navy);
+  font-weight: 600;
+  border-bottom-color: var(--accent-navy);
+}
+
+.sp-inline-kv-list {
+  display: flex;
+  flex-direction: column;
+}
+
+.sp-inline-kv-row {
+  display: grid;
+  grid-template-columns: 175px 14px minmax(0, 1fr);
+  align-items: baseline;
+  padding: 9px 0;
+  border-bottom: 1px solid #edf0f5;
+  font-size: 14px;
+  line-height: 1.45;
+}
+
+.sp-inline-kv-row:last-child {
+  border-bottom: none;
+  padding-bottom: 0;
+}
+
+.sp-inline-kv-label {
+  color: #4b5563;
+  font-weight: 500;
+}
+
+.sp-inline-kv-colon {
+  color: #6b7280;
+  font-weight: 500;
+}
+
+.sp-inline-kv-value {
+  color: #111827;
+  font-weight: 600;
+  word-break: break-word;
+}
+
 .sp-panel {
   background: #ffffff;
   border: 1px solid #d5dbe3;
@@ -2249,5 +2316,10 @@ code {
   .sp-form-grid,
   .sp-stepper-grid {
     grid-template-columns: 1fr;
+  }
+
+  .sp-inline-kv-row {
+    grid-template-columns: 132px 12px minmax(0, 1fr);
+    font-size: 13.5px;
   }
 }
