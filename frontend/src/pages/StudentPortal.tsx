@@ -542,12 +542,24 @@ function PersonalInfoSection({ token }: { token: string }) {
               { label: 'Name', value: info.full_name },
               { label: 'Register Number', value: info.reg_no },
               { label: 'Date of Birth', value: info.date_of_birth },
+              { label: 'Gender', value: info.gender || 'Not recorded' },
               { label: 'Blood Group', value: info.blood_group || 'Not recorded' },
+              { label: 'Hosteller / Day Scholar', value: info.residence_type },
+              { label: 'Nativity', value: info.nativity || 'Not recorded' },
+              { label: 'Religion', value: info.religion || 'Not recorded' },
+              { label: 'Denomination', value: info.denomination || 'Not recorded' },
+              { label: 'Community / Caste', value: info.community_caste || 'Not recorded' },
+              { label: 'Mother Tongue', value: info.mother_tongue || 'Not recorded' },
               { label: 'Department', value: info.department },
               { label: 'Programme', value: `${info.programme} · Sem ${info.semester}` },
               { label: 'House Address', value: info.house_address || 'Not updated' },
+              { label: 'Personal Email', value: info.personal_email || 'Not recorded' },
               { label: 'College Email', value: info.google_email || info.email || 'Not linked' },
               { label: 'Mobile Number', value: info.student_phone || 'Not updated' },
+              {
+                label: 'Preferred Communication',
+                value: info.preferred_communication || 'Not recorded',
+              },
             ]}
           />
         </div>

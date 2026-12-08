@@ -22,7 +22,15 @@ from app.security import hash_password, record_audit_log
 def ensure_sqlite_columns(engine: Engine) -> None:
     """Safely add newly introduced columns to existing SQLite tables if missing."""
     required_columns = {
+        "gender": "VARCHAR(30)",
         "blood_group": "VARCHAR(12)",
+        "nativity": "VARCHAR(120)",
+        "personal_email": "VARCHAR(255)",
+        "religion": "VARCHAR(80)",
+        "denomination": "VARCHAR(120)",
+        "mother_tongue": "VARCHAR(80)",
+        "community_caste": "VARCHAR(120)",
+        "preferred_communication": "VARCHAR(80)",
         "has_guardian_only": "BOOLEAN NOT NULL DEFAULT 0",
         "father_name": "VARCHAR(200)",
         "father_phone": "VARCHAR(40)",
@@ -60,6 +68,15 @@ def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hostel
             profile.warden_contact = "Mr. Benny Varghese (+91-94470-22190)"
         if not profile.blood_group:
             profile.blood_group = "O+"
+        if not profile.gender:
+            profile.gender = "Male"
+            profile.nativity = "Kerala"
+            profile.personal_email = "aarav.thomas.personal@gmail.com"
+            profile.religion = "Christian"
+            profile.denomination = "Malankara Orthodox"
+            profile.mother_tongue = "Malayalam"
+            profile.community_caste = "OBC"
+            profile.preferred_communication = "Email & SMS"
         if not profile.father_name:
             profile.has_guardian_only = False
             profile.father_name = "Thomas Kurian"
@@ -96,6 +113,15 @@ def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hostel
             profile.is_hosteler = False
         if not profile.blood_group:
             profile.blood_group = "A+"
+        if not profile.gender:
+            profile.gender = "Female"
+            profile.nativity = "Tamil Nadu"
+            profile.personal_email = "meera.nair06@gmail.com"
+            profile.religion = "Hindu"
+            profile.denomination = "Not Applicable"
+            profile.mother_tongue = "Tamil"
+            profile.community_caste = "OC"
+            profile.preferred_communication = "SMS & Phone Call"
         if not profile.guardian_occupation:
             profile.has_guardian_only = True
             profile.guardian_occupation = "State Government Officer"

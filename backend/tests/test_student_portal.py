@@ -101,6 +101,14 @@ def test_student_personal_info_hosteler_and_day_scholar(client: TestClient):
     assert h_res.status_code == 200, h_res.text
     h = h_res.json()
     assert h["blood_group"] == "O+"
+    assert h["gender"] == "Male"
+    assert h["nativity"] == "Kerala"
+    assert h["religion"] == "Christian"
+    assert h["denomination"] == "Malankara Orthodox"
+    assert h["mother_tongue"] == "Malayalam"
+    assert h["community_caste"] == "OBC"
+    assert h["preferred_communication"] == "Email & SMS"
+    assert h["personal_email"] == "aarav.thomas.personal@gmail.com"
     assert h["has_guardian_only"] is False
     assert h["father_name"] == "Thomas Kurian"
     assert h["father_occupation"] == "Civil Engineer"

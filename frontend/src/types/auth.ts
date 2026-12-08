@@ -220,7 +220,15 @@ export interface StudentPersonalInfoData {
   full_name: string;
   reg_no: string;
   date_of_birth: string;
+  gender: string | null;
   blood_group: string | null;
+  nativity: string | null;
+  personal_email: string | null;
+  religion: string | null;
+  denomination: string | null;
+  mother_tongue: string | null;
+  community_caste: string | null;
+  preferred_communication: string | null;
   email: string | null;
   google_email: string | null;
   student_phone: string | null;

@@ -80,7 +80,15 @@ class StudentProfileOut(BaseModel):
 
     reg_no: str
     date_of_birth: str
+    gender: str | None = None
     blood_group: str | None = None
+    nativity: str | None = None
+    personal_email: str | None = None
+    religion: str | None = None
+    denomination: str | None = None
+    mother_tongue: str | None = None
+    community_caste: str | None = None
+    preferred_communication: str | None = None
     department: str
     programme: str
     semester: int
@@ -364,7 +372,15 @@ class StudentPersonalInfoResponse(BaseModel):
     full_name: str
     reg_no: str
     date_of_birth: str
+    gender: str | None = None
     blood_group: str | None = None
+    nativity: str | None = None
+    personal_email: str | None = None
+    religion: str | None = None
+    denomination: str | None = None
+    mother_tongue: str | None = None
+    community_caste: str | None = None
+    preferred_communication: str | None = None
     email: str | None
     google_email: str | None
     student_phone: str | None
