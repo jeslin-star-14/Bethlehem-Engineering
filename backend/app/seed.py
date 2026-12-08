@@ -35,6 +35,7 @@ def ensure_sqlite_columns(engine: Engine) -> None:
         "admission_batch": "VARCHAR(60)",
         "admitted_semester": "VARCHAR(40)",
         "admission_type": "VARCHAR(60)",
+        "admission_quota": "VARCHAR(120)",
         "entrance_exam_type": "VARCHAR(80)",
         "entrance_total_marks": "INTEGER NOT NULL DEFAULT 0",
         "entrance_marks_scored": "INTEGER NOT NULL DEFAULT 0",
@@ -127,6 +128,8 @@ def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hostel
             profile.entrance_rank = 1428
             profile.date_of_admission = "2024-07-08"
             profile.joined_date = "2024-08-01"
+        if not profile.admission_quota:
+            profile.admission_quota = "Government Quota (Counselling)"
 
         has_roommates = db.scalar(
             select(HostelRoommate.id).where(HostelRoommate.student_id == profile.id).limit(1)
@@ -183,6 +186,8 @@ def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hostel
             profile.entrance_rank = 3120
             profile.date_of_admission = "2025-07-08"
             profile.joined_date = "2025-08-04"
+        if not profile.admission_quota:
+            profile.admission_quota = "Management Quota"
 
     has_attendance = db.scalar(
         select(AttendanceRecord.id).where(AttendanceRecord.student_id == profile.id).limit(1)

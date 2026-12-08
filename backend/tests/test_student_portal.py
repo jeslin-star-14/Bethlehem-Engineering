@@ -126,6 +126,7 @@ def test_student_personal_info_hosteler_and_day_scholar(client: TestClient):
     assert h["admission_batch"] == "2024-25 Admissions"
     assert h["admitted_semester"] == "Semester 1"
     assert h["admission_type"] == "Regular"
+    assert h["admission_quota"] == "Government Quota (Counselling)"
     assert h["entrance_exam_type"] == "KEAM"
     assert h["date_of_admission"] == "2024-07-08"
     assert h["joined_date"] == "2024-08-01"

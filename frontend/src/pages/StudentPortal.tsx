@@ -664,6 +664,7 @@ function PersonalInfoSection({ token }: { token: string }) {
               rows={[
                 { label: 'Programme', value: info.programme },
                 { label: 'Current Semester', value: `Semester ${info.semester}` },
+                { label: 'Admission Quota', value: info.admission_quota || 'Not recorded' },
                 {
                   label: 'Entrance Exam Type',
                   value: info.entrance_exam_type || 'Not recorded',

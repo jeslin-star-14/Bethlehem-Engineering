@@ -74,6 +74,7 @@ class StudentProfile(Base):
     admission_batch: Mapped[str | None] = mapped_column(String(60), nullable=True)
     admitted_semester: Mapped[str | None] = mapped_column(String(40), nullable=True)
     admission_type: Mapped[str | None] = mapped_column(String(60), nullable=True)
+    admission_quota: Mapped[str | None] = mapped_column(String(120), nullable=True)
     entrance_exam_type: Mapped[str | None] = mapped_column(String(80), nullable=True)
     entrance_total_marks: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
     entrance_marks_scored: Mapped[int] = mapped_column(Integer, default=0, nullable=False)

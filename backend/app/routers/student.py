@@ -448,6 +448,7 @@ def get_personal_info(
         admission_batch=sp.admission_batch,
         admitted_semester=sp.admitted_semester,
         admission_type=sp.admission_type,
+        admission_quota=sp.admission_quota,
         entrance_exam_type=sp.entrance_exam_type,
         entrance_total_marks=sp.entrance_total_marks,
         entrance_marks_scored=sp.entrance_marks_scored,

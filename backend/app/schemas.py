@@ -97,6 +97,7 @@ class StudentProfileOut(BaseModel):
     admission_batch: str | None = None
     admitted_semester: str | None = None
     admission_type: str | None = None
+    admission_quota: str | None = None
     entrance_exam_type: str | None = None
     entrance_total_marks: int = 0
     entrance_marks_scored: int = 0
@@ -413,6 +414,7 @@ class StudentPersonalInfoResponse(BaseModel):
     admission_batch: str | None = None
     admitted_semester: str | None = None
     admission_type: str | None = None
+    admission_quota: str | None = None
     entrance_exam_type: str | None = None
     entrance_total_marks: int = 0
     entrance_marks_scored: int = 0

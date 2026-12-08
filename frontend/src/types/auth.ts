@@ -240,6 +240,7 @@ export interface StudentPersonalInfoData {
   admission_batch: string | null;
   admitted_semester: string | null;
   admission_type: string | null;
+  admission_quota: string | null;
   entrance_exam_type: string | null;
   entrance_total_marks: number;
   entrance_marks_scored: number;
