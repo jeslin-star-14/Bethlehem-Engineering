@@ -26,6 +26,7 @@ from app.schemas import (
     StudentExamResultsResponse,
     StudentFeedbackCreate,
     StudentFeedbackOut,
+    StudentFeesResponse,
     StudentOtherServicesResponse,
     StudentPersonalInfoResponse,
     SubjectAttendanceSummary,
@@ -362,6 +363,38 @@ def apply_leave(
     db.commit()
     db.refresh(leave)
     return LeaveApplicationOut.model_validate(leave)
+
+
+@router.get("/fees", response_model=StudentFeesResponse)
+def get_student_fees(
+    ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
+) -> StudentFeesResponse:
+    """Return semester fee summary and particulars for the student."""
+    _user, sp = ctx
+    tuition_inr = 38500
+    exam_lab_inr = 10000
+    total_inr = tuition_inr + exam_lab_inr
+    paid_inr = 35000
+    balance_inr = total_inr - paid_inr
+
+    return StudentFeesResponse(
+        semester=sp.semester,
+        academic_year="2026-2027",
+        tuition_and_exam_fee_inr=total_inr,
+        paid_inr=paid_inr,
+        balance_due_inr=balance_inr,
+        due_date="2026-12-31",
+        hostel_fee_status=(
+            f"Included in Semester {sp.semester} Hostel Ledger"
+            if sp.is_hosteler
+            else "Not Applicable (Day Scholar)"
+        ),
+        payment_status="Partially Paid" if balance_inr > 0 else "Paid",
+        line_items=[
+            {"particular": f"Semester {sp.semester} Tuition Fee", "amount_inr": tuition_inr, "status": "Paid ₹35,000"},
+            {"particular": "Laboratory & University Exam Fee", "amount_inr": exam_lab_inr, "status": "Due"},
+        ],
+    )
 
 
 @router.get("/other-services", response_model=StudentOtherServicesResponse)

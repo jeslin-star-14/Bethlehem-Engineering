@@ -416,6 +416,18 @@ class StudentOtherServicesResponse(BaseModel):
     notices: list[dict[str, str]]
 
 
+class StudentFeesResponse(BaseModel):
+    semester: int
+    academic_year: str
+    tuition_and_exam_fee_inr: int
+    paid_inr: int
+    balance_due_inr: int
+    due_date: str
+    hostel_fee_status: str
+    payment_status: str
+    line_items: list[dict[str, int | str]]
+
+
 class StudentFeedbackCreate(BaseModel):
     category: str = Field(..., min_length=2, max_length=60)
     subject: str = Field(..., min_length=3, max_length=180)

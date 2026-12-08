@@ -131,7 +131,13 @@ def test_exam_results_leave_feedback_and_rbac(client: TestClient):
     other = client.get("/api/v1/student/other-services", headers=headers)
     assert other.status_code == 200, other.text
     assert "hall_ticket" in other.json()
-    assert "fee_summary" in other.json()
+    assert "academic_mentor" in other.json()
+
+    fees = client.get("/api/v1/student/fees", headers=headers)
+    assert fees.status_code == 200, fees.text
+    fdata = fees.json()
+    assert fdata["tuition_and_exam_fee_inr"] == 48500
+    assert fdata["balance_due_inr"] == 13500
 
     leave_res = client.post(
         "/api/v1/student/leaves",

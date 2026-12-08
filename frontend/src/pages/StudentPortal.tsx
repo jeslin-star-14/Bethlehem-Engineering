@@ -3,6 +3,7 @@ import {
   Award,
   CalendarCheck,
   CalendarPlus,
+  CreditCard,
   FolderKanban,
   LayoutDashboard,
   MessageSquare,
@@ -18,6 +19,7 @@ import type {
   StudentDashboardData,
   StudentExamResultsData,
   StudentFeedbackItem,
+  StudentFeesData,
   StudentOtherServicesData,
   StudentPersonalInfoData,
 } from '../types/auth';
@@ -27,6 +29,7 @@ type StudentSectionKey =
   | 'personal'
   | 'attendance'
   | 'results'
+  | 'fees'
   | 'leave'
   | 'other'
   | 'feedback';
@@ -42,6 +45,7 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   { key: 'personal', label: 'Personal Information', icon: <UserRound size={16} /> },
   { key: 'attendance', label: 'Class Attendance', icon: <CalendarCheck size={16} /> },
   { key: 'results', label: 'Exam Result', icon: <Award size={16} /> },
+  { key: 'fees', label: 'Fees', icon: <CreditCard size={16} /> },
   { key: 'leave', label: 'Apply Leave', icon: <CalendarPlus size={16} /> },
   { key: 'other', label: 'Other', icon: <FolderKanban size={16} /> },
   { key: 'feedback', label: 'Feedback', icon: <MessageSquare size={16} /> },
@@ -132,6 +136,7 @@ export function StudentPortalView({
         {activeTab === 'personal' && <PersonalInfoSection token={token} />}
         {activeTab === 'attendance' && <ClassAttendanceSection token={token} />}
         {activeTab === 'results' && <ExamResultSection token={token} />}
+        {activeTab === 'fees' && <FeesSection token={token} />}
         {activeTab === 'leave' && <ApplyLeaveSection token={token} />}
         {activeTab === 'other' && <OtherServicesSection token={token} />}
         {activeTab === 'feedback' && <FeedbackSection token={token} />}
@@ -799,6 +804,87 @@ function ApplyLeaveSection({ token }: { token: string }) {
   );
 }
 
+function FeesSection({ token }: { token: string }) {
+  const [data, setData] = useState<StudentFeesData | null>(null);
+  const [error, setError] = useState<string | null>(null);
+
+  useEffect(() => {
+    studentApi
+      .getFees(token)
+      .then(setData)
+      .catch((err) => setError(err instanceof ApiError ? err.message : 'Unable to load fees details.'));
+  }, [token]);
+
+  if (error) return <div className="form-error">{error}</div>;
+  if (!data) return <div className="sp-panel">Loading fee ledger...</div>;
+
+  return (
+    <div className="sp-section-stack">
+      <div className="sp-section-header">
+        <div>
+          <h1 className="sp-page-title">Fees</h1>
+          <p className="sp-page-subtitle">
+            Academic Year {data.academic_year} · Semester {data.semester} fee ledger and payment status.
+          </p>
+        </div>
+        <span className="sp-residence-tag">{data.payment_status}</span>
+      </div>
+
+      <div className="sp-panel">
+        <h2 className="sp-panel-title">Semester {data.semester} Fee Summary</h2>
+        <div className="sp-detail-list">
+          <div className="sp-detail-row">
+            <span>Total Semester Fee</span>
+            <strong>₹{data.tuition_and_exam_fee_inr.toLocaleString('en-IN')}</strong>
+          </div>
+          <div className="sp-detail-row">
+            <span>Amount Paid</span>
+            <strong>₹{data.paid_inr.toLocaleString('en-IN')}</strong>
+          </div>
+          <div className="sp-detail-row">
+            <span>Balance Due</span>
+            <strong>₹{data.balance_due_inr.toLocaleString('en-IN')}</strong>
+          </div>
+          <div className="sp-detail-row">
+            <span>Payment Due Date</span>
+            <strong>{data.due_date}</strong>
+          </div>
+          <div className="sp-detail-row">
+            <span>Hostel Fee Ledger</span>
+            <strong>{data.hostel_fee_status}</strong>
+          </div>
+        </div>
+      </div>
+
+      <div className="sp-panel">
+        <h2 className="sp-panel-title">Fee Particulars</h2>
+        <div className="table-wrap">
+          <table className="sp-table">
+            <thead>
+              <tr>
+                <th>Particular</th>
+                <th>Amount</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              {data.line_items.map((item) => (
+                <tr key={item.particular}>
+                  <td>{item.particular}</td>
+                  <td className="sp-num">₹{item.amount_inr.toLocaleString('en-IN')}</td>
+                  <td>
+                    <StatusText value={item.status} />
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function OtherServicesSection({ token }: { token: string }) {
   const [data, setData] = useState<StudentOtherServicesData | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -821,7 +907,7 @@ function OtherServicesSection({ token }: { token: string }) {
         <div>
           <h1 className="sp-page-title">Other Services &amp; Notices</h1>
           <p className="sp-page-subtitle">
-            Hall ticket status, semester fee ledger, class mentor contact, and campus notices.
+            Hall ticket status, class mentor contact, and campus notices.
           </p>
         </div>
       </div>
@@ -852,46 +938,24 @@ function OtherServicesSection({ token }: { token: string }) {
         </div>
 
         <div className="sp-panel">
-          <h2 className="sp-panel-title">Semester Fee Summary</h2>
+          <h2 className="sp-panel-title">Assigned Class Mentor</h2>
           <div className="sp-detail-list">
             <div className="sp-detail-row">
-              <span>Semester {data.fee_summary.semester} Fee</span>
-              <strong>₹{data.fee_summary.tuition_and_exam_fee_inr.toLocaleString('en-IN')}</strong>
+              <span>Mentor Name</span>
+              <strong>{data.academic_mentor.mentor_name}</strong>
             </div>
             <div className="sp-detail-row">
-              <span>Amount Paid</span>
-              <strong>₹{data.fee_summary.paid_inr.toLocaleString('en-IN')}</strong>
+              <span>Designation</span>
+              <strong>{data.academic_mentor.designation}</strong>
             </div>
             <div className="sp-detail-row">
-              <span>Balance Due</span>
-              <strong>₹{data.fee_summary.balance_due_inr.toLocaleString('en-IN')}</strong>
+              <span>Email</span>
+              <strong>{data.academic_mentor.email}</strong>
             </div>
             <div className="sp-detail-row">
-              <span>Hostel Fee Ledger</span>
-              <strong>{data.fee_summary.hostel_fee_status}</strong>
+              <span>Consultation Hours</span>
+              <strong>{data.academic_mentor.office_hours}</strong>
             </div>
-          </div>
-        </div>
-      </div>
-
-      <div className="sp-panel">
-        <h2 className="sp-panel-title">Assigned Class Mentor</h2>
-        <div className="sp-kv-grid">
-          <div>
-            <span>Mentor Name</span>
-            <strong>{data.academic_mentor.mentor_name}</strong>
-          </div>
-          <div>
-            <span>Designation</span>
-            <strong>{data.academic_mentor.designation}</strong>
-          </div>
-          <div>
-            <span>Email</span>
-            <strong>{data.academic_mentor.email}</strong>
-          </div>
-          <div>
-            <span>Consultation Hours</span>
-            <strong>{data.academic_mentor.office_hours}</strong>
           </div>
         </div>
       </div>

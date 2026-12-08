@@ -9,6 +9,7 @@ import type {
   StudentDashboardData,
   StudentExamResultsData,
   StudentFeedbackItem,
+  StudentFeesData,
   StudentOtherServicesData,
   StudentPersonalInfoData,
   UserSummary,
@@ -222,6 +223,10 @@ export const studentApi = {
 
   getOtherServices(token: string): Promise<StudentOtherServicesData> {
     return request<StudentOtherServicesData>('/student/other-services', { method: 'GET' }, token);
+  },
+
+  getFees(token: string): Promise<StudentFeesData> {
+    return request<StudentFeesData>('/student/fees', { method: 'GET' }, token);
   },
 
   listFeedback(token: string): Promise<StudentFeedbackItem[]> {

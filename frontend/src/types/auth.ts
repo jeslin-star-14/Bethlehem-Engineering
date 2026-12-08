@@ -297,3 +297,19 @@ export interface StudentFeedbackItem {
   status: string;
   created_at: string;
 }
+
+export interface StudentFeesData {
+  semester: number;
+  academic_year: string;
+  tuition_and_exam_fee_inr: number;
+  paid_inr: number;
+  balance_due_inr: number;
+  due_date: string;
+  hostel_fee_status: string;
+  payment_status: string;
+  line_items: Array<{
+    particular: string;
+    amount_inr: number;
+    status: string;
+  }>;
+}
