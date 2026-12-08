@@ -192,12 +192,6 @@ function StatusText({ value }: { value: string }) {
   return <span className="sp-status warn">{value}</span>;
 }
 
-function _defaultWeekDay(): string {
-  const dayIndex = new Date().getDay();
-  const names = ['Mon', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Mon'];
-  return names[dayIndex] || 'Mon';
-}
-
 function _formatDaysLabel(days: number): string {
   if (days === 0) return 'Today';
   if (days === 1) return 'Tomorrow';
@@ -207,7 +201,6 @@ function _formatDaysLabel(days: number): string {
 function DashboardSection({ token }: { token: string }) {
   const [data, setData] = useState<StudentDashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [selectedDay, setSelectedDay] = useState<string>(_defaultWeekDay);
 
   const [events, setEvents] = useState<UpcomingEventItem[]>([]);
   const [popupEvents, setPopupEvents] = useState<UpcomingEventItem[] | null>(null);
@@ -246,9 +239,6 @@ function DashboardSection({ token }: { token: string }) {
 
   if (error) return <div className="form-error">{error}</div>;
   if (!data) return <div className="sp-panel">Loading student summary...</div>;
-
-  const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-  const daySlots = data.timetable?.[selectedDay] || [];
 
   const handleToggleBell = async (eventId: number) => {
     setBellError(null);
@@ -375,57 +365,6 @@ function DashboardSection({ token }: { token: string }) {
               <strong className="sp-metric-value">{data.total_arrears}</strong>
             </div>
           </div>
-        </div>
-      </div>
-
-      <div className="sp-panel">
-        <div className="sp-panel-head-row">
-          <h2 className="sp-panel-title">Class Timetable</h2>
-          <div className="sp-day-tabs" role="tablist" aria-label="Weekday timetable">
-            {weekDays.map((day) => (
-              <button
-                key={day}
-                type="button"
-                role="tab"
-                aria-selected={selectedDay === day}
-                className={`sp-day-btn ${selectedDay === day ? 'active' : ''}`}
-                onClick={() => setSelectedDay(day)}
-              >
-                {day}
-              </button>
-            ))}
-          </div>
-        </div>
-
-        <div className="table-wrap">
-          <table className="sp-table">
-            <thead>
-              <tr>
-                <th>Time</th>
-                <th>Subject</th>
-                <th>Room</th>
-              </tr>
-            </thead>
-            <tbody>
-              {daySlots.length === 0 ? (
-                <tr>
-                  <td colSpan={3} className="sp-empty-cell">
-                    No scheduled periods for {selectedDay}.
-                  </td>
-                </tr>
-              ) : (
-                daySlots.map((slot) => (
-                  <tr key={`${slot.period}-${slot.subject_code}`}>
-                    <td className="sp-num sp-time-col">{slot.time_slot}</td>
-                    <td>
-                      <span className="sp-mono">{slot.subject_code}</span> · {slot.subject_name}
-                    </td>
-                    <td>{slot.room}</td>
-                  </tr>
-                ))
-              )}
-            </tbody>
-          </table>
         </div>
       </div>
 
