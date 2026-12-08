@@ -1911,23 +1911,38 @@ code {
   gap: 8px;
 }
 
-.sp-del-btn {
-  background: #ffffff;
-  border: 1px solid #d5dbe3;
-  border-radius: 4px;
-  color: #6b7280;
-  width: 28px;
-  height: 28px;
+.sp-bell-btn {
   display: inline-flex;
   align-items: center;
-  justify-content: center;
+  gap: 6px;
+  background: #ffffff;
+  color: #4b5563;
+  border: 1px solid #cbd5e1;
+  border-radius: 4px;
+  padding: 5px 10px;
+  font-family: inherit;
+  font-size: 12.5px;
+  font-weight: 500;
   cursor: pointer;
+  white-space: nowrap;
 }
 
-.sp-del-btn:hover {
-  color: #991b1b;
-  border-color: #fecaca;
-  background: #fef2f2;
+.sp-bell-btn:hover {
+  border-color: var(--accent-navy);
+  color: var(--accent-navy);
+  background: #f8fafc;
+}
+
+.sp-bell-btn.active {
+  background: var(--accent-navy);
+  border-color: var(--accent-navy);
+  color: #ffffff;
+  font-weight: 600;
+}
+
+.sp-bell-btn:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
 }
 
 .sp-modal-backdrop {

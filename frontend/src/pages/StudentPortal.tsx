@@ -1,15 +1,14 @@
-import React, { useCallback, useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
   Award,
   Bell,
+  BellRing,
   CalendarCheck,
   CalendarPlus,
   CreditCard,
   FolderKanban,
   LayoutDashboard,
   MessageSquare,
-  Plus,
-  Trash2,
   UserRound,
   X,
 } from 'lucide-react';
@@ -209,21 +208,12 @@ function DashboardSection({ token }: { token: string }) {
   const [data, setData] = useState<StudentDashboardData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [selectedDay, setSelectedDay] = useState<string>(_defaultWeekDay);
-  const [planAttend, setPlanAttend] = useState(0);
-  const [planMiss, setPlanMiss] = useState(0);
 
-  // Upcoming events & auto pop-up reminder state
   const [events, setEvents] = useState<UpcomingEventItem[]>([]);
   const [popupEvents, setPopupEvents] = useState<UpcomingEventItem[] | null>(null);
-  const [showAddEvent, setShowAddEvent] = useState(false);
-  const [evTitle, setEvTitle] = useState('');
-  const [evDate, setEvDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [evTime, setEvTime] = useState('10:00 AM');
-  const [evVenue, setEvVenue] = useState('');
-  const [evCategory, setEvCategory] = useState('Academic');
-  const [evDesc, setEvDesc] = useState('');
-  const [evSaving, setEvSaving] = useState(false);
-  const [evError, setEvError] = useState<string | null>(null);
+  const [bellPendingId, setBellPendingId] = useState<number | null>(null);
+  const [bellError, setBellError] = useState<string | null>(null);
+  const checkedOnAppOpenRef = useRef(false);
 
   useEffect(() => {
     studentApi
@@ -232,12 +222,11 @@ function DashboardSection({ token }: { token: string }) {
         setData(res);
         const list = res.upcoming_events || [];
         setEvents(list);
-        const near = list.filter((item) => item.is_near);
-        if (near.length > 0) {
-          const seenKey = `sp_event_popup_${res.reg_no}_${near.map((e) => e.id).join('_')}`;
-          if (!sessionStorage.getItem(seenKey)) {
-            setPopupEvents(near);
-            sessionStorage.setItem(seenKey, 'shown');
+        if (!checkedOnAppOpenRef.current) {
+          checkedOnAppOpenRef.current = true;
+          const belledNear = list.filter((item) => item.alert_enabled && item.is_near);
+          if (belledNear.length > 0) {
+            setPopupEvents(belledNear);
           }
         }
       })
@@ -258,66 +247,23 @@ function DashboardSection({ token }: { token: string }) {
   if (error) return <div className="form-error">{error}</div>;
   if (!data) return <div className="sp-panel">Loading student summary...</div>;
 
-  const minPct = data.minimum_required_percentage || 75;
-  const threshold = minPct / 100;
-  const currentAttended = data.attended_classes;
-  const currentTotal = data.total_classes;
-  const maxSafeSkips =
-    currentTotal > 0 && currentAttended / currentTotal >= threshold
-      ? Math.max(0, Math.floor(currentAttended / threshold - currentTotal))
-      : 0;
-  const classesToRecover =
-    currentTotal > 0 && currentAttended / currentTotal < threshold
-      ? Math.max(1, Math.ceil((threshold * currentTotal - currentAttended) / (1 - threshold)))
-      : 0;
-
-  const simAttended = currentAttended + planAttend;
-  const simTotal = currentTotal + planAttend + planMiss;
-  const simPct = simTotal > 0 ? Number(((simAttended / simTotal) * 100).toFixed(1)) : 100;
-  const simSafe = simPct >= minPct;
-
   const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
   const daySlots = data.timetable?.[selectedDay] || [];
-  const nearEvents = events.filter((e) => e.is_near);
 
-  const handleAddEvent = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setEvError(null);
-    setEvSaving(true);
+  const handleToggleBell = async (eventId: number) => {
+    setBellError(null);
+    setBellPendingId(eventId);
     try {
-      const created = await studentApi.createEvent(token, {
-        title: evTitle,
-        event_date: evDate,
-        event_time: evTime || '09:30 AM',
-        venue: evVenue || 'Main Campus',
-        category: evCategory,
-        description: evDesc,
-      });
-      const updated = [...events, created].sort((a, b) =>
-        a.event_date.localeCompare(b.event_date)
+      const res = await studentApi.toggleEventBell(token, eventId);
+      setEvents((prev) =>
+        prev.map((ev) =>
+          ev.id === res.event_id ? { ...ev, alert_enabled: res.alert_enabled } : ev
+        )
       );
-      setEvents(updated);
-      setEvTitle('');
-      setEvVenue('');
-      setEvDesc('');
-      setShowAddEvent(false);
-      if (created.is_near) {
-        setPopupEvents([created]);
-      }
     } catch (err) {
-      setEvError(err instanceof ApiError ? err.message : 'Unable to save upcoming event.');
+      setBellError(err instanceof ApiError ? err.message : 'Unable to update event alert.');
     } finally {
-      setEvSaving(false);
-    }
-  };
-
-  const handleDeleteEvent = async (eventId: number) => {
-    setEvError(null);
-    try {
-      await studentApi.deleteEvent(token, eventId);
-      setEvents((prev) => prev.filter((item) => item.id !== eventId));
-    } catch (err) {
-      setEvError(err instanceof ApiError ? err.message : 'Unable to delete event.');
+      setBellPendingId(null);
     }
   };
 
@@ -336,8 +282,8 @@ function DashboardSection({ token }: { token: string }) {
           <div className="sp-modal-box">
             <div className="sp-modal-header">
               <div className="sp-modal-title-wrap">
-                <Bell size={17} />
-                <h2 id="sp-event-popup-title">Upcoming Event Alert</h2>
+                <BellRing size={17} />
+                <h2 id="sp-event-popup-title">Event Reminder</h2>
               </div>
               <button
                 type="button"
@@ -352,8 +298,8 @@ function DashboardSection({ token }: { token: string }) {
             <div className="sp-modal-body">
               <p className="sp-modal-lead">
                 {popupEvents.length === 1
-                  ? 'You have an event scheduled within the next 3 days:'
-                  : `You have ${popupEvents.length} events scheduled within the next 3 days:`}
+                  ? 'An event you marked with a bell alert is scheduled soon:'
+                  : `${popupEvents.length} events you marked with a bell alert are scheduled soon:`}
               </p>
 
               <div className="sp-modal-event-list">
@@ -378,7 +324,7 @@ function DashboardSection({ token }: { token: string }) {
                 className="btn-admin-dark sp-btn"
                 onClick={() => setPopupEvents(null)}
               >
-                Acknowledge &amp; Close
+                Close
               </button>
             </div>
           </div>
@@ -387,16 +333,6 @@ function DashboardSection({ token }: { token: string }) {
 
       <div className="sp-section-header">
         <h1 className="sp-page-title">Student Dashboard</h1>
-        {nearEvents.length > 0 && (
-          <button
-            type="button"
-            className="btn-ghost-sm sp-alert-trigger"
-            onClick={() => setPopupEvents(nearEvents)}
-          >
-            <Bell size={14} />
-            <span>{nearEvents.length} Upcoming Alert</span>
-          </button>
-        )}
       </div>
 
       <div className="sp-dashboard-card">
@@ -442,151 +378,54 @@ function DashboardSection({ token }: { token: string }) {
         </div>
       </div>
 
-      <div className="sp-two-col">
-        <div className="sp-panel">
-          <div className="sp-panel-head-row">
-            <h2 className="sp-panel-title">Class Timetable</h2>
-            <div className="sp-day-tabs" role="tablist" aria-label="Weekday timetable">
-              {weekDays.map((day) => (
-                <button
-                  key={day}
-                  type="button"
-                  role="tab"
-                  aria-selected={selectedDay === day}
-                  className={`sp-day-btn ${selectedDay === day ? 'active' : ''}`}
-                  onClick={() => setSelectedDay(day)}
-                >
-                  {day}
-                </button>
-              ))}
-            </div>
-          </div>
-
-          <div className="table-wrap">
-            <table className="sp-table">
-              <thead>
-                <tr>
-                  <th>Time</th>
-                  <th>Subject</th>
-                  <th>Room</th>
-                </tr>
-              </thead>
-              <tbody>
-                {daySlots.length === 0 ? (
-                  <tr>
-                    <td colSpan={3} className="sp-empty-cell">
-                      No scheduled periods for {selectedDay}.
-                    </td>
-                  </tr>
-                ) : (
-                  daySlots.map((slot) => (
-                    <tr key={`${slot.period}-${slot.subject_code}`}>
-                      <td className="sp-num sp-time-col">{slot.time_slot}</td>
-                      <td>
-                        <span className="sp-mono">{slot.subject_code}</span> · {slot.subject_name}
-                      </td>
-                      <td>{slot.room}</td>
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
+      <div className="sp-panel">
+        <div className="sp-panel-head-row">
+          <h2 className="sp-panel-title">Class Timetable</h2>
+          <div className="sp-day-tabs" role="tablist" aria-label="Weekday timetable">
+            {weekDays.map((day) => (
+              <button
+                key={day}
+                type="button"
+                role="tab"
+                aria-selected={selectedDay === day}
+                className={`sp-day-btn ${selectedDay === day ? 'active' : ''}`}
+                onClick={() => setSelectedDay(day)}
+              >
+                {day}
+              </button>
+            ))}
           </div>
         </div>
 
-        <div className="sp-panel">
-          <div className="sp-panel-head-row">
-            <h2 className="sp-panel-title">75% Attendance Planner</h2>
-            {(planAttend > 0 || planMiss > 0) && (
-              <button
-                type="button"
-                className="sp-reset-link"
-                onClick={() => {
-                  setPlanAttend(0);
-                  setPlanMiss(0);
-                }}
-              >
-                Reset
-              </button>
-            )}
-          </div>
-
-          <div className="sp-planner-summary">
-            {classesToRecover > 0 ? (
-              <p className="sp-planner-note">
-                Attend the next <strong>{classesToRecover}</strong> consecutive classes to reach{' '}
-                {minPct}%.
-              </p>
-            ) : (
-              <p className="sp-planner-note">
-                Safe margin: you can miss up to <strong>{maxSafeSkips}</strong>{' '}
-                {maxSafeSkips === 1 ? 'class' : 'classes'} and remain at or above {minPct}%.
-              </p>
-            )}
-          </div>
-
-          <div className="sp-stepper-grid">
-            <div className="sp-stepper-box">
-              <span className="sp-stepper-label">Upcoming classes attended</span>
-              <div className="sp-stepper-controls">
-                <button
-                  type="button"
-                  className="sp-step-btn"
-                  onClick={() => setPlanAttend((v) => Math.max(0, v - 1))}
-                  aria-label="Decrease planned attended classes"
-                >
-                  −
-                </button>
-                <strong className="sp-step-val">+{planAttend}</strong>
-                <button
-                  type="button"
-                  className="sp-step-btn"
-                  onClick={() => setPlanAttend((v) => v + 1)}
-                  aria-label="Increase planned attended classes"
-                >
-                  +
-                </button>
-              </div>
-            </div>
-
-            <div className="sp-stepper-box">
-              <span className="sp-stepper-label">Upcoming classes missed</span>
-              <div className="sp-stepper-controls">
-                <button
-                  type="button"
-                  className="sp-step-btn"
-                  onClick={() => setPlanMiss((v) => Math.max(0, v - 1))}
-                  aria-label="Decrease planned missed classes"
-                >
-                  −
-                </button>
-                <strong className="sp-step-val">+{planMiss}</strong>
-                <button
-                  type="button"
-                  className="sp-step-btn"
-                  onClick={() => setPlanMiss((v) => v + 1)}
-                  aria-label="Increase planned missed classes"
-                >
-                  +
-                </button>
-              </div>
-            </div>
-          </div>
-
-          <div className="sp-planner-result">
-            <div>
-              <span className="sp-metric-label">Projected Attendance</span>
-              <div className="sp-metric-main">
-                <strong className="sp-planner-pct">{simPct}%</strong>
-                <span className="sp-metric-count">
-                  ({simAttended} / {simTotal})
-                </span>
-              </div>
-            </div>
-            <span className={`sp-status ${simSafe ? 'ok' : 'bad'}`}>
-              {simSafe ? 'Eligible (>= 75%)' : 'Below 75%'}
-            </span>
-          </div>
+        <div className="table-wrap">
+          <table className="sp-table">
+            <thead>
+              <tr>
+                <th>Time</th>
+                <th>Subject</th>
+                <th>Room</th>
+              </tr>
+            </thead>
+            <tbody>
+              {daySlots.length === 0 ? (
+                <tr>
+                  <td colSpan={3} className="sp-empty-cell">
+                    No scheduled periods for {selectedDay}.
+                  </td>
+                </tr>
+              ) : (
+                daySlots.map((slot) => (
+                  <tr key={`${slot.period}-${slot.subject_code}`}>
+                    <td className="sp-num sp-time-col">{slot.time_slot}</td>
+                    <td>
+                      <span className="sp-mono">{slot.subject_code}</span> · {slot.subject_name}
+                    </td>
+                    <td>{slot.room}</td>
+                  </tr>
+                ))
+              )}
+            </tbody>
+          </table>
         </div>
       </div>
 
@@ -595,112 +434,12 @@ function DashboardSection({ token }: { token: string }) {
           <div>
             <h2 className="sp-panel-title">Upcoming Events</h2>
             <p className="sp-page-subtitle">
-              Events within the next 3 days trigger an automatic reminder pop-up on sign-in.
+              Press the bell button on an event to receive a reminder alert when opening the portal near the event date.
             </p>
           </div>
-          <button
-            type="button"
-            className="btn-ghost-sm sp-alert-trigger"
-            onClick={() => {
-              setEvError(null);
-              setShowAddEvent((prev) => !prev);
-            }}
-          >
-            <Plus size={14} />
-            <span>{showAddEvent ? 'Cancel' : 'Add Event'}</span>
-          </button>
         </div>
 
-        {evError && <div className="form-error">{evError}</div>}
-
-        {showAddEvent && (
-          <form className="sp-event-form" onSubmit={handleAddEvent}>
-            <div className="sp-form-grid">
-              <div className="field-group">
-                <label htmlFor="ev-title">Event Title</label>
-                <input
-                  id="ev-title"
-                  className="plain-input sp-input"
-                  placeholder="e.g. Project Review / Club Meetup"
-                  value={evTitle}
-                  onChange={(e) => setEvTitle(e.target.value)}
-                  required
-                  minLength={3}
-                />
-              </div>
-
-              <div className="field-group">
-                <label htmlFor="ev-date">Event Date</label>
-                <input
-                  id="ev-date"
-                  type="date"
-                  className="plain-input sp-input"
-                  min={new Date().toISOString().slice(0, 10)}
-                  value={evDate}
-                  onChange={(e) => setEvDate(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="field-group">
-                <label htmlFor="ev-time">Time</label>
-                <input
-                  id="ev-time"
-                  className="plain-input sp-input"
-                  placeholder="10:00 AM"
-                  value={evTime}
-                  onChange={(e) => setEvTime(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="field-group">
-                <label htmlFor="ev-venue">Venue</label>
-                <input
-                  id="ev-venue"
-                  className="plain-input sp-input"
-                  placeholder="Seminar Hall / Auditorium"
-                  value={evVenue}
-                  onChange={(e) => setEvVenue(e.target.value)}
-                  required
-                />
-              </div>
-
-              <div className="field-group">
-                <label htmlFor="ev-category">Category</label>
-                <select
-                  id="ev-category"
-                  className="plain-input sp-input"
-                  value={evCategory}
-                  onChange={(e) => setEvCategory(e.target.value)}
-                >
-                  <option value="Academic">Academic</option>
-                  <option value="Technical">Technical</option>
-                  <option value="Placement">Placement</option>
-                  <option value="Examination">Examination</option>
-                  <option value="Personal">Personal Reminder</option>
-                </select>
-              </div>
-
-              <div className="field-group">
-                <label htmlFor="ev-desc">Note (optional)</label>
-                <input
-                  id="ev-desc"
-                  className="plain-input sp-input"
-                  placeholder="Short event note"
-                  value={evDesc}
-                  onChange={(e) => setEvDesc(e.target.value)}
-                />
-              </div>
-            </div>
-
-            <div>
-              <button type="submit" className="btn-admin-dark sp-btn" disabled={evSaving}>
-                {evSaving ? 'Saving...' : 'Save Upcoming Event'}
-              </button>
-            </div>
-          </form>
-        )}
+        {bellError && <div className="form-error">{bellError}</div>}
 
         <div className="table-wrap">
           <table className="sp-table">
@@ -711,7 +450,7 @@ function DashboardSection({ token }: { token: string }) {
                 <th>Event</th>
                 <th>Venue</th>
                 <th>Category</th>
-                <th>Action</th>
+                <th>Alert</th>
               </tr>
             </thead>
             <tbody>
@@ -740,27 +479,21 @@ function DashboardSection({ token }: { token: string }) {
                     <td>{ev.venue}</td>
                     <td>{ev.category}</td>
                     <td>
-                      <div className="sp-event-actions">
-                        {ev.is_near && (
-                          <button
-                            type="button"
-                            className="btn-ghost-sm"
-                            onClick={() => setPopupEvents([ev])}
-                          >
-                            View Alert
-                          </button>
-                        )}
-                        {ev.is_personal && (
-                          <button
-                            type="button"
-                            className="sp-del-btn"
-                            onClick={() => handleDeleteEvent(ev.id)}
-                            aria-label={`Delete ${ev.title}`}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        )}
-                      </div>
+                      <button
+                        type="button"
+                        className={`sp-bell-btn ${ev.alert_enabled ? 'active' : ''}`}
+                        onClick={() => handleToggleBell(ev.id)}
+                        disabled={bellPendingId === ev.id}
+                        aria-pressed={ev.alert_enabled}
+                        title={
+                          ev.alert_enabled
+                            ? 'Bell alert enabled (click to turn off)'
+                            : 'Click to get alert when opening the portal near this event'
+                        }
+                      >
+                        {ev.alert_enabled ? <BellRing size={14} /> : <Bell size={14} />}
+                        <span>{ev.alert_enabled ? 'Alert On' : 'Alert'}</span>
+                      </button>
                     </td>
                   </tr>
                 ))

@@ -1,7 +1,7 @@
 """SQLite ORM models for authentication, students, faculty punching access, and audit logs."""
 
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text
+from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -92,6 +92,10 @@ class StudentProfile(Base):
         cascade="all, delete-orphan",
     )
     events: Mapped[list["StudentEvent"]] = relationship(
+        back_populates="student",
+        cascade="all, delete-orphan",
+    )
+    event_alerts: Mapped[list["StudentEventAlert"]] = relationship(
         back_populates="student",
         cascade="all, delete-orphan",
     )
@@ -234,5 +238,31 @@ class StudentEvent(Base):
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
 
     student: Mapped["StudentProfile | None"] = relationship(back_populates="events")
+    alerts: Mapped[list["StudentEventAlert"]] = relationship(
+        back_populates="event",
+        cascade="all, delete-orphan",
+    )
+
+
+class StudentEventAlert(Base):
+    """Per-student bell alert subscription for upcoming campus events."""
+
+    __tablename__ = "student_event_alerts"
+    __table_args__ = (
+        UniqueConstraint("student_id", "event_id", name="uq_student_event_alert"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    student_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("student_profiles.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    event_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("student_events.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_utcnow, nullable=False)
+
+    student: Mapped["StudentProfile"] = relationship(back_populates="event_alerts")
+    event: Mapped["StudentEvent"] = relationship(back_populates="alerts")
+
 
 

@@ -14,18 +14,19 @@ from app.models import (
     ExamResult,
     LeaveApplication,
     StudentEvent,
+    StudentEventAlert,
     StudentFeedback,
     StudentProfile,
     User,
 )
 from app.schemas import (
     AttendanceRecordOut,
+    EventBellToggleOut,
     ExamResultOut,
     LeaveApplicationCreate,
     LeaveApplicationOut,
     StudentAttendanceResponse,
     StudentDashboardResponse,
-    StudentEventCreate,
     StudentExamResultsResponse,
     StudentFeedbackCreate,
     StudentFeedbackOut,
@@ -228,8 +229,12 @@ def _department_timetable(department: str) -> dict[str, list[TimetableSlotOut]]:
     }
 
 
-def _to_upcoming_event_out(ev: StudentEvent, today: date) -> UpcomingEventOut | None:
-    """Convert StudentEvent to UpcomingEventOut and mark near-date popups (0..3 days)."""
+def _to_upcoming_event_out(
+    ev: StudentEvent,
+    today: date,
+    alerted_event_ids: set[int],
+) -> UpcomingEventOut | None:
+    """Convert StudentEvent to UpcomingEventOut and mark near-date alerts (0..3 days)."""
     try:
         ev_date = date.fromisoformat(ev.event_date)
     except ValueError:
@@ -247,22 +252,29 @@ def _to_upcoming_event_out(ev: StudentEvent, today: date) -> UpcomingEventOut | 
         description=ev.description,
         days_remaining=days_remaining,
         is_near=days_remaining <= NEAR_EVENT_DAYS,
-        is_personal=ev.student_id is not None,
+        alert_enabled=ev.id in alerted_event_ids,
     )
 
 
 def _list_upcoming_events(db: Session, student_id: int) -> list[UpcomingEventOut]:
     today = date.today()
+    alerted_ids = set(
+        db.scalars(
+            select(StudentEventAlert.event_id).where(
+                StudentEventAlert.student_id == student_id
+            )
+        ).all()
+    )
     rows = list(
         db.scalars(
             select(StudentEvent)
-            .where(or_(StudentEvent.student_id.is_(None), StudentEvent.student_id == student_id))
+            .where(StudentEvent.student_id.is_(None))
             .order_by(StudentEvent.event_date.asc(), StudentEvent.id.asc())
         ).all()
     )
     items: list[UpcomingEventOut] = []
     for row in rows:
-        converted = _to_upcoming_event_out(row, today)
+        converted = _to_upcoming_event_out(row, today, alerted_ids)
         if converted is not None:
             items.append(converted)
     return items
@@ -337,84 +349,56 @@ def list_student_events(
     ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
     db: Session = Depends(get_db),
 ) -> list[UpcomingEventOut]:
-    """Return upcoming campus and student events sorted by date."""
+    """Return upcoming campus events sorted by date along with student bell state."""
     _user, sp = ctx
     return _list_upcoming_events(db, sp.id)
 
 
-@router.post("/events", response_model=UpcomingEventOut, status_code=status.HTTP_201_CREATED)
-def create_student_event(
-    payload: StudentEventCreate,
-    ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
-    db: Session = Depends(get_db),
-) -> UpcomingEventOut:
-    """Create an upcoming event reminder for the signed-in student."""
-    user, sp = ctx
-    today = date.today()
-    try:
-        ev_date = date.fromisoformat(payload.event_date)
-    except ValueError as exc:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Invalid event date.",
-        ) from exc
-
-    if ev_date < today:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Event date cannot be in the past.",
-        )
-
-    ev = StudentEvent(
-        student_id=sp.id,
-        title=payload.title.strip(),
-        event_date=payload.event_date,
-        event_time=payload.event_time.strip(),
-        venue=payload.venue.strip(),
-        category=payload.category.strip(),
-        description=payload.description.strip(),
+@router.post("/events", status_code=status.HTTP_403_FORBIDDEN)
+def reject_student_event_mutation(
+    _ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
+) -> None:
+    """Students are restricted from adding or modifying institutional events."""
+    raise HTTPException(
+        status_code=status.HTTP_403_FORBIDDEN,
+        detail="Students cannot add or edit institutional events.",
     )
-    db.add(ev)
-    db.flush()
-
-    record_audit_log(
-        db,
-        actor_user_id=user.id,
-        actor_role="STUDENT",
-        action="STUDENT_ADD_EVENT",
-        target_type="STUDENT_EVENT",
-        target_id=str(ev.id),
-        detail=f"{sp.reg_no} added upcoming event '{ev.title}' on {ev.event_date}.",
-    )
-    db.commit()
-    db.refresh(ev)
-    out = _to_upcoming_event_out(ev, today)
-    assert out is not None
-    return out
 
 
-@router.delete("/events/{event_id}")
-def delete_student_event(
+@router.post("/events/{event_id}/bell", response_model=EventBellToggleOut)
+def toggle_event_bell_alert(
     event_id: int,
     ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
     db: Session = Depends(get_db),
-) -> dict[str, str]:
-    """Delete a student-added event reminder."""
+) -> EventBellToggleOut:
+    """Toggle bell reminder alert for an upcoming campus event for the signed-in student."""
     _user, sp = ctx
     ev = db.scalar(
         select(StudentEvent).where(
             StudentEvent.id == event_id,
-            StudentEvent.student_id == sp.id,
+            StudentEvent.student_id.is_(None),
         )
     )
     if not ev:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
-            detail="Personal event not found.",
+            detail="Event not found.",
         )
-    db.delete(ev)
+
+    existing = db.scalar(
+        select(StudentEventAlert).where(
+            StudentEventAlert.student_id == sp.id,
+            StudentEventAlert.event_id == event_id,
+        )
+    )
+    if existing:
+        db.delete(existing)
+        db.commit()
+        return EventBellToggleOut(event_id=event_id, alert_enabled=False)
+
+    db.add(StudentEventAlert(student_id=sp.id, event_id=event_id))
     db.commit()
-    return {"status": "deleted"}
+    return EventBellToggleOut(event_id=event_id, alert_enabled=True)
 
 
 @router.get("/personal-info", response_model=StudentPersonalInfoResponse)

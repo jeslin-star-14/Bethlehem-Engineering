@@ -183,7 +183,7 @@ export interface UpcomingEventItem {
   description: string;
   days_remaining: number;
   is_near: boolean;
-  is_personal: boolean;
+  alert_enabled: boolean;
 }
 
 export interface StudentDashboardData {

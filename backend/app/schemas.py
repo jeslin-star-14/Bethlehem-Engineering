@@ -313,24 +313,12 @@ class UpcomingEventOut(BaseModel):
     description: str
     days_remaining: int
     is_near: bool
-    is_personal: bool
+    alert_enabled: bool = False
 
 
-class StudentEventCreate(BaseModel):
-    title: str = Field(..., min_length=3, max_length=180)
-    event_date: str = Field(..., description="YYYY-MM-DD")
-    event_time: str = Field(default="09:30 AM", min_length=2, max_length=40)
-    venue: str = Field(default="Main Campus", min_length=2, max_length=160)
-    category: str = Field(default="Academic", min_length=2, max_length=60)
-    description: str = Field(default="", max_length=1000)
-
-    @field_validator("event_date")
-    @classmethod
-    def validate_event_date(cls, value: str) -> str:
-        cleaned = value.strip()
-        if not DOB_REGEX.match(cleaned):
-            raise ValueError("event_date must be in YYYY-MM-DD format.")
-        return cleaned
+class EventBellToggleOut(BaseModel):
+    event_id: int
+    alert_enabled: bool
 
 
 class StudentDashboardResponse(BaseModel):
