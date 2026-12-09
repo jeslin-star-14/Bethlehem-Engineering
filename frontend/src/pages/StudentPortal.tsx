@@ -802,7 +802,7 @@ function _formatHourLabel(hr24: number): string {
   return `${hr24}am`;
 }
 
-function _slotCalendarHour(slot: StudentAttendanceData['records'] extends never ? never : {
+function _slotCalendarHour(slot: {
   start_hour?: number;
   hour_number?: number;
   period: string;
@@ -810,6 +810,18 @@ function _slotCalendarHour(slot: StudentAttendanceData['records'] extends never 
   if (typeof slot.start_hour === 'number') return slot.start_hour;
   const hrNum = slot.hour_number || _periodHourNumber(slot.period);
   return hrNum ? hrNum + 7 : null;
+}
+
+const CALENDAR_SHORT_MONTHS = [
+  'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun',
+  'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec',
+];
+
+function _formatCalendarDayHeader(d: Date): string {
+  const shortDays = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const day = String(d.getDate()).padStart(2, '0');
+  const mon = CALENDAR_SHORT_MONTHS[d.getMonth()];
+  return `${shortDays[d.getDay()]} ${day} ${mon}`;
 }
 
 function ClassAttendanceSection({ token }: { token: string }) {
@@ -821,10 +833,15 @@ function ClassAttendanceSection({ token }: { token: string }) {
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
-    const timerId = window.setInterval(() => {
-      setNow(new Date());
-    }, 30000);
-    return () => window.clearInterval(timerId);
+    const syncClock = () => setNow(new Date());
+    const timerId = window.setInterval(syncClock, 1000);
+    window.addEventListener('focus', syncClock);
+    document.addEventListener('visibilitychange', syncClock);
+    return () => {
+      window.clearInterval(timerId);
+      window.removeEventListener('focus', syncClock);
+      document.removeEventListener('visibilitychange', syncClock);
+    };
   }, []);
 
   useEffect(() => {
@@ -873,27 +890,26 @@ function ClassAttendanceSection({ token }: { token: string }) {
       d.getDate() === now.getDate();
     return {
       dayKey,
-      header: `${dayKey} ${d.getMonth() + 1}/${d.getDate()}`,
+      header: _formatCalendarDayHeader(d),
       isToday,
       dateObj: d,
     };
   });
-  const weekRangeLabel = `${weekDays[0].dateObj.toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-  })} – ${weekDays[6].dateObj.toLocaleDateString(undefined, {
-    month: 'short',
-    day: 'numeric',
-    year: 'numeric',
-  })}`;
-  const liveClockLabel = `${now.toLocaleDateString(undefined, {
-    weekday: 'short',
-    month: 'short',
-    day: 'numeric',
-  })} · ${now.toLocaleTimeString(undefined, {
-    hour: '2-digit',
-    minute: '2-digit',
-  })}`;
+  const startDay = weekDays[0].dateObj;
+  const endDay = weekDays[6].dateObj;
+  const weekRangeLabel = `${String(startDay.getDate()).padStart(2, '0')} ${
+    CALENDAR_SHORT_MONTHS[startDay.getMonth()]
+  } – ${String(endDay.getDate()).padStart(2, '0')} ${
+    CALENDAR_SHORT_MONTHS[endDay.getMonth()]
+  } ${endDay.getFullYear()}`;
+  const liveClockLabel = `${_formatCalendarDayHeader(now)} ${now.getFullYear()} · ${now.toLocaleTimeString(
+    [],
+    {
+      hour: '2-digit',
+      minute: '2-digit',
+      second: '2-digit',
+    }
+  )}`;
   const calendarHours = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
 
   // Hour-wise Class Attendance Matrix (DATE x ASSEMBLY, HOUR 2..HOUR 10)
