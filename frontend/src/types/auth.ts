@@ -163,7 +163,7 @@ export interface AttendanceRecordItem {
   period: string;
   subject_code: string;
   subject_name: string;
-  status: 'PRESENT' | 'ABSENT' | 'OD' | string;
+  status: 'PRESENT' | 'ABSENT' | 'OD' | 'MEDICAL' | string;
   marked_by: string;
 }
 

@@ -1742,6 +1742,25 @@ code {
   color: #92400e;
 }
 
+.sp-status.info {
+  color: #1d4ed8;
+}
+
+.sp-att-legend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 14px;
+  margin-top: 10px;
+  font-size: 12px;
+  color: #4b5563;
+}
+
+.sp-att-legend-item {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+}
+
 .sp-filter-bar {
   display: flex;
   flex-wrap: wrap;

@@ -784,6 +784,23 @@ function _periodHourNumber(period: string): number | null {
   return num >= 1 && num <= 10 ? num : null;
 }
 
+function _attendanceMarkAndTone(status: string): {
+  mark: 'P' | 'O' | 'M' | 'U';
+  tone: 'ok' | 'warn' | 'info' | 'bad';
+} {
+  const upper = status.trim().toUpperCase();
+  if (upper === 'PRESENT' || upper === 'P') {
+    return { mark: 'P', tone: 'ok' };
+  }
+  if (upper === 'OD' || upper === 'O' || upper === 'ON DUTY') {
+    return { mark: 'O', tone: 'warn' };
+  }
+  if (upper === 'MEDICAL' || upper === 'ML' || upper === 'M' || upper === 'MEDICAL LEAVE') {
+    return { mark: 'M', tone: 'info' };
+  }
+  return { mark: 'U', tone: 'bad' };
+}
+
 function _formatDateDDMMYYYY(isoDate: string): string {
   const parts = isoDate.split('-');
   if (parts.length !== 3) return isoDate;
@@ -1204,18 +1221,7 @@ function ClassAttendanceSection({ token }: { token: string }) {
                               </td>
                             );
                           }
-                          const mark =
-                            cell.status === 'PRESENT'
-                              ? 'P'
-                              : cell.status === 'OD'
-                                ? 'OD'
-                                : 'U';
-                          const tone =
-                            cell.status === 'PRESENT'
-                              ? 'ok'
-                              : cell.status === 'OD'
-                                ? 'warn'
-                                : 'bad';
+                          const { mark, tone } = _attendanceMarkAndTone(cell.status);
                           return (
                             <td
                               key={hr}
@@ -1231,6 +1237,21 @@ function ClassAttendanceSection({ token }: { token: string }) {
                   )}
                 </tbody>
               </table>
+            </div>
+
+            <div className="sp-att-legend" aria-label="Attendance Marking Key">
+              <span className="sp-att-legend-item">
+                <span className="sp-status ok">P</span> Present
+              </span>
+              <span className="sp-att-legend-item">
+                <span className="sp-status warn">O</span> On Duty (OD)
+              </span>
+              <span className="sp-att-legend-item">
+                <span className="sp-status info">M</span> Medical
+              </span>
+              <span className="sp-att-legend-item">
+                <span className="sp-status bad">U</span> Unattended / Absent
+              </span>
             </div>
           </div>
         </div>
