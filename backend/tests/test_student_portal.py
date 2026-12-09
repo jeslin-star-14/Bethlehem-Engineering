@@ -262,3 +262,110 @@ def test_student_upcoming_events_restricted_and_bell_toggle(client: TestClient):
     assert toggle_off.json()["alert_enabled"] is False
 
 
+def test_hod_can_fill_empty_timetable_hour_and_student_sees_it(client: TestClient):
+    student_token = _login_student(client, "BET24CS001")
+    student_headers = {"Authorization": f"Bearer {student_token}"}
+
+    # Verify Mon Hour 5 starts empty
+    initial = client.get("/api/v1/student/attendance", headers=student_headers).json()
+    mon_hours = [slot["hour_number"] for slot in initial["timetable"]["Mon"]]
+    assert 5 not in mon_hours
+
+    # Student and regular non-HOD faculty are forbidden from editing timetable slots
+    forbidden_student = client.put(
+        "/api/v1/timetable/slots",
+        headers=student_headers,
+        json={
+            "department": "Computer Science & Engineering",
+            "semester": 4,
+            "day_of_week": "Mon",
+            "hour_number": 5,
+            "subject_code": "CS409",
+            "subject_name": "Full Stack Development",
+            "room": "CSE-205",
+        },
+    )
+    assert forbidden_student.status_code == 403
+
+    fac_login = client.post(
+        "/api/v1/auth/faculty/login",
+        json={"username": "FAC101", "password": "faculty123"},
+    )
+    assert fac_login.status_code == 200
+    forbidden_fac = client.put(
+        "/api/v1/timetable/slots",
+        headers={"Authorization": f"Bearer {fac_login.json()['access_token']}"},
+        json={
+            "department": "Computer Science & Engineering",
+            "semester": 4,
+            "day_of_week": "Mon",
+            "hour_number": 5,
+            "subject_code": "CS409",
+            "subject_name": "Full Stack Development",
+            "room": "CSE-205",
+        },
+    )
+    assert forbidden_fac.status_code == 403
+
+    # HOD_CSE fills empty Mon Hour 5
+    hod_login = client.post(
+        "/api/v1/auth/faculty/login",
+        json={"username": "HOD_CSE", "password": "faculty123"},
+    )
+    assert hod_login.status_code == 200, hod_login.text
+    hod_headers = {"Authorization": f"Bearer {hod_login.json()['access_token']}"}
+
+    fill_res = client.put(
+        "/api/v1/timetable/slots",
+        headers=hod_headers,
+        json={
+            "department": "Computer Science & Engineering",
+            "semester": 4,
+            "day_of_week": "Mon",
+            "hour_number": 5,
+            "subject_code": "CS409",
+            "subject_name": "Full Stack Development",
+            "room": "CSE-205",
+        },
+    )
+    assert fill_res.status_code == 200, fill_res.text
+    assert fill_res.json()["subject_code"] == "CS409"
+
+    # Student immediately sees the newly filled hour
+    updated = client.get("/api/v1/student/attendance", headers=student_headers).json()
+    mon_slot_5 = [s for s in updated["timetable"]["Mon"] if s["hour_number"] == 5]
+    assert len(mon_slot_5) == 1
+    assert mon_slot_5[0]["subject_code"] == "CS409"
+    assert mon_slot_5[0]["room"] == "CSE-205"
+
+    # HOD cannot edit a different department
+    cross_dept = client.put(
+        "/api/v1/timetable/slots",
+        headers=hod_headers,
+        json={
+            "department": "Electronics & Communication",
+            "semester": 2,
+            "day_of_week": "Mon",
+            "hour_number": 5,
+            "subject_code": "EC299",
+            "subject_name": "VLSI Design",
+            "room": "ECE-104",
+        },
+    )
+    assert cross_dept.status_code == 403
+
+    # Clearing the slot makes it empty again
+    clear_res = client.delete(
+        "/api/v1/timetable/slots",
+        headers=hod_headers,
+        params={
+            "department": "Computer Science & Engineering",
+            "semester": 4,
+            "day_of_week": "Mon",
+            "hour_number": 5,
+        },
+    )
+    assert clear_res.status_code == 200
+
+
+

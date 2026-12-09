@@ -5,7 +5,7 @@ from datetime import date
 from typing import Any
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
-from sqlalchemy import or_, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.database import get_db
@@ -18,6 +18,7 @@ from app.models import (
     StudentEventAlert,
     StudentFeedback,
     StudentProfile,
+    TimetableSlot,
     User,
 )
 from app.schemas import (
@@ -157,113 +158,41 @@ def _compute_gpa(rows: list[ExamResult]) -> float:
 NEAR_EVENT_DAYS = 3
 
 
-def _department_timetable(department: str) -> dict[str, list[TimetableSlotOut]]:
-    """Return a Mon-Fri 9-hour class timetable grid (Hour 1 Assembly .. Hour 9) tailored by department."""
-    if department.startswith("Computer Science"):
-        raw = {
-            "Mon": [
-                (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
-                (2, 9, "Hour 2", "09:10 - 10:00", "CS402", "Database Management Systems", "CSE-201"),
-                (3, 10, "Hour 3", "10:05 - 10:55", "CS402", "Database Management Systems", "CSE-201"),
-                (4, 11, "Hour 4", "11:00 - 11:50", "CS402", "Database Management Systems", "CSE-201"),
-                (7, 14, "Hour 7", "02:00 - 02:50", "CS404", "Design & Analysis of Algorithms", "CSE-203"),
-                (8, 15, "Hour 8", "02:55 - 03:45", "CS404", "Design & Analysis of Algorithms", "CSE-203"),
-                (9, 16, "Hour 9", "03:50 - 04:40", "CS404", "Design & Analysis of Algorithms", "CSE-203"),
-            ],
-            "Tue": [
-                (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
-                (2, 9, "Hour 2", "09:10 - 10:00", "CS403", "Computer Networks", "CSE-205"),
-                (3, 10, "Hour 3", "10:05 - 10:55", "CS403", "Computer Networks", "CSE-205"),
-                (4, 11, "Hour 4", "11:00 - 11:50", "CS403", "Computer Networks", "CSE-205"),
-                (5, 12, "Hour 5", "11:55 - 12:45", "MENT", "Mentor Hour", "Lecture Hall I"),
-                (7, 14, "Hour 7", "02:00 - 02:50", "CS401", "Operating Systems", "CSE-205"),
-                (8, 15, "Hour 8", "02:55 - 03:45", "CS401", "Operating Systems", "CSE-205"),
-            ],
-            "Wed": [
-                (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
-                (2, 9, "Hour 2", "09:10 - 10:00", "CS401", "Operating Systems", "CSE-202"),
-                (3, 10, "Hour 3", "10:05 - 10:55", "CS401", "Operating Systems", "CSE-202"),
-                (4, 11, "Hour 4", "11:00 - 11:50", "CS401", "Operating Systems", "CSE-202"),
-                (7, 14, "Hour 7", "02:00 - 02:50", "CS405", "Software Engineering", "CSE-205"),
-                (8, 15, "Hour 8", "02:55 - 03:45", "CS405", "Software Engineering", "CSE-205"),
-                (9, 16, "Hour 9", "03:50 - 04:40", "CS405", "Software Engineering", "CSE-205"),
-            ],
-            "Thu": [
-                (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
-                (2, 9, "Hour 2", "09:10 - 10:00", "CS401L", "Operating Systems Lab", "Lab Block B"),
-                (3, 10, "Hour 3", "10:05 - 10:55", "CS401L", "Operating Systems Lab", "Lab Block B"),
-                (4, 11, "Hour 4", "11:00 - 11:50", "CS404L", "Algorithms Lab", "Lab Block A"),
-                (5, 12, "Hour 5", "11:55 - 12:45", "CS404L", "Algorithms Lab", "Lab Block A"),
-                (7, 14, "Hour 7", "02:00 - 02:50", "CS402", "Database Management Systems", "CSE-205"),
-                (8, 15, "Hour 8", "02:55 - 03:45", "CS402", "Database Management Systems", "CSE-205"),
-                (9, 16, "Hour 9", "03:50 - 04:40", "CS402", "Database Management Systems", "CSE-205"),
-            ],
-            "Fri": [
-                (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
-                (2, 9, "Hour 2", "09:10 - 10:00", "CS405L", "Software Engineering Lab", "Lab Block B"),
-                (3, 10, "Hour 3", "10:05 - 10:55", "CS405L", "Software Engineering Lab", "Lab Block B"),
-                (4, 11, "Hour 4", "11:00 - 11:50", "CS402L", "DBMS Lab", "Lab Block A"),
-                (5, 12, "Hour 5", "11:55 - 12:45", "CS402L", "DBMS Lab", "Lab Block A"),
-                (7, 14, "Hour 7", "02:00 - 02:50", "CS403L", "Computer Networks Lab", "Lab Block A"),
-                (8, 15, "Hour 8", "02:55 - 03:45", "CS403L", "Computer Networks Lab", "Lab Block A"),
-            ],
-        }
-    else:
-        raw = {
-            "Mon": [
-                (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
-                (2, 9, "Hour 2", "09:10 - 10:00", "EC201", "Electronic Circuits", "ECE-104"),
-                (3, 10, "Hour 3", "10:05 - 10:55", "EC202", "Signals & Systems", "ECE-104"),
-                (4, 11, "Hour 4", "11:00 - 11:50", "EC203", "Digital Logic Design", "ECE-104"),
-                (7, 14, "Hour 7", "02:00 - 02:50", "EC211", "Analog Electronics Lab", "ECE Lab 2"),
-                (8, 15, "Hour 8", "02:55 - 03:45", "EC211", "Analog Electronics Lab", "ECE Lab 2"),
-            ],
-            "Tue": [
-                (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
-                (2, 9, "Hour 2", "09:10 - 10:00", "EC202", "Signals & Systems", "ECE-104"),
-                (3, 10, "Hour 3", "10:05 - 10:55", "EC203", "Digital Logic Design", "ECE-104"),
-                (4, 11, "Hour 4", "11:00 - 11:50", "EC201", "Electronic Circuits", "ECE-104"),
-                (5, 12, "Hour 5", "11:55 - 12:45", "MA202", "Engineering Mathematics II", "ECE-104"),
-            ],
-            "Wed": [
-                (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
-                (2, 9, "Hour 2", "09:10 - 10:00", "EC203", "Digital Logic Design", "ECE-104"),
-                (3, 10, "Hour 3", "10:05 - 10:55", "EC201", "Electronic Circuits", "ECE-104"),
-                (4, 11, "Hour 4", "11:00 - 11:50", "MA202", "Engineering Mathematics II", "ECE-104"),
-                (7, 14, "Hour 7", "02:00 - 02:50", "EC212", "Digital Design Lab", "ECE Lab 1"),
-                (8, 15, "Hour 8", "02:55 - 03:45", "EC212", "Digital Design Lab", "ECE Lab 1"),
-            ],
-            "Thu": [
-                (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
-                (2, 9, "Hour 2", "09:10 - 10:00", "EC201", "Electronic Circuits", "ECE-104"),
-                (3, 10, "Hour 3", "10:05 - 10:55", "EC202", "Signals & Systems", "ECE-104"),
-                (4, 11, "Hour 4", "11:00 - 11:50", "EC203", "Digital Logic Design", "ECE-104"),
-                (7, 14, "Hour 7", "02:00 - 02:50", "MENT", "Mentor Hour", "ECE-104"),
-            ],
-            "Fri": [
-                (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
-                (2, 9, "Hour 2", "09:10 - 10:00", "MA202", "Engineering Mathematics II", "ECE-104"),
-                (3, 10, "Hour 3", "10:05 - 10:55", "EC202", "Signals & Systems", "ECE-104"),
-                (4, 11, "Hour 4", "11:00 - 11:50", "EC201", "Electronic Circuits", "ECE-104"),
-                (5, 12, "Hour 5", "11:55 - 12:45", "EC203", "Digital Logic Design", "ECE-104"),
-            ],
-        }
-
-    return {
-        day: [
-            TimetableSlotOut(
-                hour_number=hr,
-                start_hour=sh,
-                period=p,
-                time_slot=t,
-                subject_code=c,
-                subject_name=n,
-                room=r,
+def _load_student_timetable(
+    db: Session, department: str, semester: int
+) -> dict[str, list[TimetableSlotOut]]:
+    """Load the live SQLite timetable slots for a student's department and semester."""
+    rows = list(
+        db.scalars(
+            select(TimetableSlot)
+            .where(
+                func.lower(TimetableSlot.department) == department.strip().lower(),
+                TimetableSlot.semester == semester,
             )
-            for hr, sh, p, t, c, n, r in slots
-        ]
-        for day, slots in raw.items()
+            .order_by(TimetableSlot.hour_number.asc())
+        ).all()
+    )
+    grouped: dict[str, list[TimetableSlotOut]] = {
+        "Mon": [],
+        "Tue": [],
+        "Wed": [],
+        "Thu": [],
+        "Fri": [],
     }
+    for slot in rows:
+        day_list = grouped.setdefault(slot.day_of_week, [])
+        day_list.append(
+            TimetableSlotOut(
+                hour_number=slot.hour_number,
+                start_hour=slot.start_hour,
+                period=slot.period_label,
+                time_slot=slot.time_slot,
+                subject_code=slot.subject_code,
+                subject_name=slot.subject_name,
+                room=slot.room,
+            )
+        )
+    return grouped
 
 
 def _to_upcoming_event_out(
@@ -378,7 +307,7 @@ def get_student_dashboard(
         recent_classes=[AttendanceRecordOut.model_validate(r) for r in records[:6]],
         pending_leaves_count=pending_leaves,
         latest_cgpa=_compute_gpa(all_results),
-        timetable=_department_timetable(sp.department),
+        timetable=_load_student_timetable(db, sp.department, sp.semester),
         upcoming_events=_list_upcoming_events(db, sp.id),
     )
 
@@ -574,7 +503,7 @@ def get_class_attendance(
         subjects=subjects,
         subject_summary=summaries,
         records=[AttendanceRecordOut.model_validate(r) for r in filtered],
-        timetable=_department_timetable(sp.department),
+        timetable=_load_student_timetable(db, sp.department, sp.semester),
     )
 
 

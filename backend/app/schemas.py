@@ -348,6 +348,43 @@ class TimetableSlotOut(BaseModel):
     room: str
 
 
+class TimetableSlotUpsertRequest(BaseModel):
+    """Payload for HOD / higher management to fill or update a timetable hour slot."""
+
+    department: str = Field(..., min_length=2, max_length=120)
+    semester: int = Field(..., ge=1, le=12)
+    day_of_week: str = Field(..., description="Mon, Tue, Wed, Thu, or Fri")
+    hour_number: int = Field(..., ge=1, le=9)
+    subject_code: str = Field(..., min_length=2, max_length=30)
+    subject_name: str = Field(..., min_length=2, max_length=160)
+    room: str = Field(..., min_length=2, max_length=80)
+    time_slot: str | None = Field(default=None, max_length=40)
+
+    @field_validator("day_of_week")
+    @classmethod
+    def validate_day(cls, value: str) -> str:
+        cleaned = value.strip().capitalize()[:3]
+        if cleaned not in {"Mon", "Tue", "Wed", "Thu", "Fri"}:
+            raise ValueError("day_of_week must be one of Mon, Tue, Wed, Thu, Fri.")
+        return cleaned
+
+
+class TimetableSlotRecordOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    department: str
+    semester: int
+    day_of_week: str
+    hour_number: int
+    start_hour: int
+    period_label: str
+    time_slot: str
+    subject_code: str
+    subject_name: str
+    room: str
+
+
 class UpcomingEventOut(BaseModel):
     id: int
     title: str

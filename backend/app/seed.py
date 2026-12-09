@@ -14,6 +14,7 @@ from app.models import (
     StudentEvent,
     StudentFeedback,
     StudentProfile,
+    TimetableSlot,
     User,
 )
 from app.security import hash_password, record_audit_log
@@ -369,6 +370,123 @@ def _seed_campus_events(db: Session) -> None:
         )
 
 
+def _seed_timetable_slots(db: Session) -> None:
+    """Seed initial department/semester timetable hours while leaving unscheduled hours empty."""
+    has_slots = db.scalar(select(TimetableSlot.id).limit(1))
+    if has_slots:
+        return
+
+    cse_sem4 = {
+        "Mon": [
+            (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
+            (2, 9, "Hour 2", "09:10 - 10:00", "CS402", "Database Management Systems", "CSE-201"),
+            (3, 10, "Hour 3", "10:05 - 10:55", "CS402", "Database Management Systems", "CSE-201"),
+            (4, 11, "Hour 4", "11:00 - 11:50", "CS402", "Database Management Systems", "CSE-201"),
+            (7, 14, "Hour 7", "02:00 - 02:50", "CS404", "Design & Analysis of Algorithms", "CSE-203"),
+            (8, 15, "Hour 8", "02:55 - 03:45", "CS404", "Design & Analysis of Algorithms", "CSE-203"),
+            (9, 16, "Hour 9", "03:50 - 04:40", "CS404", "Design & Analysis of Algorithms", "CSE-203"),
+        ],
+        "Tue": [
+            (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
+            (2, 9, "Hour 2", "09:10 - 10:00", "CS403", "Computer Networks", "CSE-205"),
+            (3, 10, "Hour 3", "10:05 - 10:55", "CS403", "Computer Networks", "CSE-205"),
+            (4, 11, "Hour 4", "11:00 - 11:50", "CS403", "Computer Networks", "CSE-205"),
+            (5, 12, "Hour 5", "11:55 - 12:45", "MENT", "Mentor Hour", "Lecture Hall I"),
+            (7, 14, "Hour 7", "02:00 - 02:50", "CS401", "Operating Systems", "CSE-205"),
+            (8, 15, "Hour 8", "02:55 - 03:45", "CS401", "Operating Systems", "CSE-205"),
+        ],
+        "Wed": [
+            (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
+            (2, 9, "Hour 2", "09:10 - 10:00", "CS401", "Operating Systems", "CSE-202"),
+            (3, 10, "Hour 3", "10:05 - 10:55", "CS401", "Operating Systems", "CSE-202"),
+            (4, 11, "Hour 4", "11:00 - 11:50", "CS401", "Operating Systems", "CSE-202"),
+            (7, 14, "Hour 7", "02:00 - 02:50", "CS405", "Software Engineering", "CSE-205"),
+            (8, 15, "Hour 8", "02:55 - 03:45", "CS405", "Software Engineering", "CSE-205"),
+            (9, 16, "Hour 9", "03:50 - 04:40", "CS405", "Software Engineering", "CSE-205"),
+        ],
+        "Thu": [
+            (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
+            (2, 9, "Hour 2", "09:10 - 10:00", "CS401L", "Operating Systems Lab", "Lab Block B"),
+            (3, 10, "Hour 3", "10:05 - 10:55", "CS401L", "Operating Systems Lab", "Lab Block B"),
+            (4, 11, "Hour 4", "11:00 - 11:50", "CS404L", "Algorithms Lab", "Lab Block A"),
+            (5, 12, "Hour 5", "11:55 - 12:45", "CS404L", "Algorithms Lab", "Lab Block A"),
+            (7, 14, "Hour 7", "02:00 - 02:50", "CS402", "Database Management Systems", "CSE-205"),
+            (8, 15, "Hour 8", "02:55 - 03:45", "CS402", "Database Management Systems", "CSE-205"),
+            (9, 16, "Hour 9", "03:50 - 04:40", "CS402", "Database Management Systems", "CSE-205"),
+        ],
+        "Fri": [
+            (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
+            (2, 9, "Hour 2", "09:10 - 10:00", "CS405L", "Software Engineering Lab", "Lab Block B"),
+            (3, 10, "Hour 3", "10:05 - 10:55", "CS405L", "Software Engineering Lab", "Lab Block B"),
+            (4, 11, "Hour 4", "11:00 - 11:50", "CS402L", "DBMS Lab", "Lab Block A"),
+            (5, 12, "Hour 5", "11:55 - 12:45", "CS402L", "DBMS Lab", "Lab Block A"),
+            (7, 14, "Hour 7", "02:00 - 02:50", "CS403L", "Computer Networks Lab", "Lab Block A"),
+            (8, 15, "Hour 8", "02:55 - 03:45", "CS403L", "Computer Networks Lab", "Lab Block A"),
+        ],
+    }
+
+    ece_sem2 = {
+        "Mon": [
+            (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
+            (2, 9, "Hour 2", "09:10 - 10:00", "EC201", "Electronic Circuits", "ECE-104"),
+            (3, 10, "Hour 3", "10:05 - 10:55", "EC202", "Signals & Systems", "ECE-104"),
+            (4, 11, "Hour 4", "11:00 - 11:50", "EC203", "Digital Logic Design", "ECE-104"),
+            (7, 14, "Hour 7", "02:00 - 02:50", "EC211", "Analog Electronics Lab", "ECE Lab 2"),
+            (8, 15, "Hour 8", "02:55 - 03:45", "EC211", "Analog Electronics Lab", "ECE Lab 2"),
+        ],
+        "Tue": [
+            (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
+            (2, 9, "Hour 2", "09:10 - 10:00", "EC202", "Signals & Systems", "ECE-104"),
+            (3, 10, "Hour 3", "10:05 - 10:55", "EC203", "Digital Logic Design", "ECE-104"),
+            (4, 11, "Hour 4", "11:00 - 11:50", "EC201", "Electronic Circuits", "ECE-104"),
+            (5, 12, "Hour 5", "11:55 - 12:45", "MA202", "Engineering Mathematics II", "ECE-104"),
+        ],
+        "Wed": [
+            (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
+            (2, 9, "Hour 2", "09:10 - 10:00", "EC203", "Digital Logic Design", "ECE-104"),
+            (3, 10, "Hour 3", "10:05 - 10:55", "EC201", "Electronic Circuits", "ECE-104"),
+            (4, 11, "Hour 4", "11:00 - 11:50", "MA202", "Engineering Mathematics II", "ECE-104"),
+            (7, 14, "Hour 7", "02:00 - 02:50", "EC212", "Digital Design Lab", "ECE Lab 1"),
+            (8, 15, "Hour 8", "02:55 - 03:45", "EC212", "Digital Design Lab", "ECE Lab 1"),
+        ],
+        "Thu": [
+            (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
+            (2, 9, "Hour 2", "09:10 - 10:00", "EC201", "Electronic Circuits", "ECE-104"),
+            (3, 10, "Hour 3", "10:05 - 10:55", "EC202", "Signals & Systems", "ECE-104"),
+            (4, 11, "Hour 4", "11:00 - 11:50", "EC203", "Digital Logic Design", "ECE-104"),
+            (7, 14, "Hour 7", "02:00 - 02:50", "MENT", "Mentor Hour", "ECE-104"),
+        ],
+        "Fri": [
+            (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
+            (2, 9, "Hour 2", "09:10 - 10:00", "MA202", "Engineering Mathematics II", "ECE-104"),
+            (3, 10, "Hour 3", "10:05 - 10:55", "EC202", "Signals & Systems", "ECE-104"),
+            (4, 11, "Hour 4", "11:00 - 11:50", "EC201", "Electronic Circuits", "ECE-104"),
+            (5, 12, "Hour 5", "11:55 - 12:45", "EC203", "Digital Logic Design", "ECE-104"),
+        ],
+    }
+
+    for dept, sem, schedule in [
+        ("Computer Science & Engineering", 4, cse_sem4),
+        ("Electronics & Communication", 2, ece_sem2),
+    ]:
+        for day, slots in schedule.items():
+            for hr, sh, label, time_slot, code, name, room in slots:
+                db.add(
+                    TimetableSlot(
+                        department=dept,
+                        semester=sem,
+                        day_of_week=day,
+                        hour_number=hr,
+                        start_hour=sh,
+                        period_label=label,
+                        time_slot=time_slot,
+                        subject_code=code,
+                        subject_name=name,
+                        room=room,
+                    )
+                )
+
+
 def seed_initial_data(db: Session) -> None:
     """Seed initial Student Affairs admin, sample students, faculty, and student portal records."""
     existing_admin = db.scalar(select(User).where(User.username == "student.affairs"))
@@ -517,4 +635,5 @@ def seed_initial_data(db: Session) -> None:
         _seed_student_portal_records(db, seeded_sp2, hosteler=False)
 
     _seed_campus_events(db)
+    _seed_timetable_slots(db)
     db.commit()

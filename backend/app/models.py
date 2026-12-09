@@ -325,5 +325,39 @@ class HostelRoommate(Base):
     student: Mapped["StudentProfile"] = relationship(back_populates="roommates")
 
 
+class TimetableSlot(Base):
+    """Department & semester class timetable hour managed by HOD or higher managers."""
+
+    __tablename__ = "timetable_slots"
+    __table_args__ = (
+        UniqueConstraint(
+            "department",
+            "semester",
+            "day_of_week",
+            "hour_number",
+            name="uq_timetable_dept_sem_day_hr",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    department: Mapped[str] = mapped_column(String(120), index=True, nullable=False)
+    semester: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
+    day_of_week: Mapped[str] = mapped_column(String(10), index=True, nullable=False)
+    hour_number: Mapped[int] = mapped_column(Integer, nullable=False)
+    start_hour: Mapped[int] = mapped_column(Integer, nullable=False)
+    period_label: Mapped[str] = mapped_column(String(30), nullable=False)
+    time_slot: Mapped[str] = mapped_column(String(40), nullable=False)
+    subject_code: Mapped[str] = mapped_column(String(30), nullable=False)
+    subject_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    room: Mapped[str] = mapped_column(String(80), nullable=False)
+    assigned_by_user_id: Mapped[int | None] = mapped_column(
+        Integer, ForeignKey("users.id", ondelete="SET NULL"), nullable=True
+    )
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )
+
+
+
 
 
