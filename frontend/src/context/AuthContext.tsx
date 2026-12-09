@@ -1,5 +1,5 @@
 import React, { createContext, useContext, useEffect, useState } from 'react';
-import { authApi } from '../api/client';
+import { ApiError, authApi } from '../api/client';
 import type { AuthResponse, PortalKind, UserSummary } from '../types/auth';
 
 interface AuthSession {
@@ -17,8 +17,19 @@ interface AuthContextValue {
 }
 
 const STORAGE_KEY = 'bethlehem_eduserve_session_v1';
+const TAB_KEYS = [
+  'bethlehem_student_tab',
+  'bethlehem_student_att_subtab',
+  'bethlehem_faculty_tab',
+];
 
 const AuthContext = createContext<AuthContextValue | undefined>(undefined);
+
+function clearSavedTabs() {
+  for (const key of TAB_KEYS) {
+    sessionStorage.removeItem(key);
+  }
+}
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null);
@@ -31,6 +42,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       return;
     }
 
+    let cancelled = false;
     try {
       const parsed = JSON.parse(raw) as AuthSession;
       if (!parsed?.token) {
@@ -39,28 +51,43 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      authApi
-        .getMe(parsed.token)
-        .then((me) => {
+      const validateSession = async () => {
+        try {
+          const me = await authApi.getMe(parsed.token);
+          if (cancelled) return;
           setSession({
             token: parsed.token,
             portal: (me.portal as PortalKind) || parsed.portal,
             user: me.user,
             notice: parsed.notice,
           });
-        })
-        .catch(() => {
-          localStorage.removeItem(STORAGE_KEY);
-          setSession(null);
-        })
-        .finally(() => setLoading(false));
+        } catch (err) {
+          if (cancelled) return;
+          if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+            localStorage.removeItem(STORAGE_KEY);
+            clearSavedTabs();
+            setSession(null);
+          } else {
+            // Preserve valid cached session across brief backend reload / network hiccup
+            setSession(parsed);
+          }
+        } finally {
+          if (!cancelled) setLoading(false);
+        }
+      };
+
+      void validateSession();
     } catch {
       localStorage.removeItem(STORAGE_KEY);
       setLoading(false);
     }
+    return () => {
+      cancelled = true;
+    };
   }, []);
 
   const setAuthSession = (auth: AuthResponse) => {
+    clearSavedTabs();
     const next: AuthSession = {
       token: auth.access_token,
       portal: auth.portal,
@@ -80,6 +107,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
     localStorage.removeItem(STORAGE_KEY);
+    clearSavedTabs();
     setSession(null);
   };
 

@@ -81,7 +81,12 @@ export function FacultyPortalView({
   const token = session?.token || '';
   const fp = session?.user.faculty_profile;
 
-  const [section, setSection] = useState<FacultySectionKey>('attendance');
+  const [section, setSection] = useState<FacultySectionKey>(() => {
+    const saved = sessionStorage.getItem('bethlehem_faculty_tab');
+    return saved === 'attendance' || saved === 'timetable' || saved === 'overview'
+      ? saved
+      : 'attendance';
+  });
   const [workspace, setWorkspace] = useState<FacultyWorkspaceData | null>(null);
   const [department, setDepartment] = useState<string>(fp?.department || 'Computer Science & Engineering');
   const [semester, setSemester] = useState<number>(4);
@@ -308,6 +313,7 @@ export function FacultyPortalView({
   };
 
   const handleNavClick = (key: FacultySectionKey) => {
+    sessionStorage.setItem('bethlehem_faculty_tab', key);
     setSection(key);
     onCloseMobile?.();
   };

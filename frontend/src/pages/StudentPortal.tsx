@@ -67,7 +67,12 @@ export function StudentPortalView({
   onCloseMobile?: () => void;
 }) {
   const { session } = useAuth();
-  const [activeTab, setActiveTab] = useState<StudentSectionKey>('dashboard');
+  const [activeTab, setActiveTab] = useState<StudentSectionKey>(() => {
+    const saved = sessionStorage.getItem('bethlehem_student_tab');
+    return SIDEBAR_ITEMS.some((i) => i.key === saved)
+      ? (saved as StudentSectionKey)
+      : 'dashboard';
+  });
   const sp = session?.user.student_profile;
 
   useEffect(() => {
@@ -82,6 +87,7 @@ export function StudentPortalView({
   }, [mobileOpen, onCloseMobile]);
 
   const handleSelectTab = (key: StudentSectionKey) => {
+    sessionStorage.setItem('bethlehem_student_tab', key);
     setActiveTab(key);
     onCloseMobile?.();
   };
@@ -843,11 +849,22 @@ function _formatCalendarDayHeader(d: Date): string {
 
 function ClassAttendanceSection({ token }: { token: string }) {
   const [data, setData] = useState<StudentAttendanceData | null>(null);
-  const [subTab, setSubTab] = useState<AttendanceSubTab>('timetable');
+  const [subTab, setSubTab] = useState<AttendanceSubTab>(() => {
+    const saved = sessionStorage.getItem('bethlehem_student_att_subtab');
+    return saved === 'timetable' || saved === 'calendar' || saved === 'hourwise' || saved === 'coursewise'
+      ? saved
+      : 'timetable';
+  });
   const [selectedTerm, setSelectedTerm] = useState<string>('');
+  const [requestedTerm, setRequestedTerm] = useState<string | undefined>(undefined);
   const [weekOffset, setWeekOffset] = useState<number>(0);
   const [now, setNow] = useState<Date>(() => new Date());
   const [error, setError] = useState<string | null>(null);
+
+  const handleSelectSubTab = (next: AttendanceSubTab) => {
+    sessionStorage.setItem('bethlehem_student_att_subtab', next);
+    setSubTab(next);
+  };
 
   useEffect(() => {
     const syncClock = () => setNow(new Date());
@@ -864,12 +881,12 @@ function ClassAttendanceSection({ token }: { token: string }) {
   useEffect(() => {
     let active = true;
     studentApi
-      .getAttendance(token, undefined, undefined, selectedTerm || undefined)
+      .getAttendance(token, undefined, undefined, requestedTerm)
       .then((res) => {
         if (!active) return;
         setError(null);
         setData(res);
-        setSelectedTerm((prev) => prev || res.selected_term || res.academic_terms?.[0] || '2026-27 Even Semester');
+        setSelectedTerm(res.selected_term || res.academic_terms?.[0] || '2026-27 Even Semester');
       })
       .catch((err) => {
         if (!active) return;
@@ -878,7 +895,7 @@ function ClassAttendanceSection({ token }: { token: string }) {
     return () => {
       active = false;
     };
-  }, [token, subTab, selectedTerm]);
+  }, [token, subTab, requestedTerm]);
 
   if (error) return <div className="form-error">{error}</div>;
   if (!data) return <div className="sp-panel">Loading class attendance records...</div>;
@@ -959,28 +976,28 @@ function ClassAttendanceSection({ token }: { token: string }) {
         <button
           type="button"
           className={`sp-subnav-btn ${subTab === 'timetable' ? 'active' : ''}`}
-          onClick={() => setSubTab('timetable')}
+          onClick={() => handleSelectSubTab('timetable')}
         >
           Time Table
         </button>
         <button
           type="button"
           className={`sp-subnav-btn ${subTab === 'calendar' ? 'active' : ''}`}
-          onClick={() => setSubTab('calendar')}
+          onClick={() => handleSelectSubTab('calendar')}
         >
           Class Timetable Calendar
         </button>
         <button
           type="button"
           className={`sp-subnav-btn ${subTab === 'hourwise' ? 'active' : ''}`}
-          onClick={() => setSubTab('hourwise')}
+          onClick={() => handleSelectSubTab('hourwise')}
         >
           Class Attendance
         </button>
         <button
           type="button"
           className={`sp-subnav-btn ${subTab === 'coursewise' ? 'active' : ''}`}
-          onClick={() => setSubTab('coursewise')}
+          onClick={() => handleSelectSubTab('coursewise')}
         >
           Course-wise Attendance
         </button>
@@ -1152,7 +1169,10 @@ function ClassAttendanceSection({ token }: { token: string }) {
                   id="att-term-hourwise"
                   className="plain-input sp-select-compact"
                   value={selectedTerm}
-                  onChange={(e) => setSelectedTerm(e.target.value)}
+                  onChange={(e) => {
+                    setSelectedTerm(e.target.value);
+                    setRequestedTerm(e.target.value);
+                  }}
                 >
                   {terms.map((t) => (
                     <option key={t} value={t}>

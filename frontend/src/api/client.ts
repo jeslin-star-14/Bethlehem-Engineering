@@ -44,10 +44,38 @@ async function request<T>(
     headers.set('Authorization', `Bearer ${token}`);
   }
 
-  const response = await fetch(`${API_BASE}${path}`, {
-    ...options,
-    headers,
-  });
+  const method = (options.method || 'GET').toUpperCase();
+  const maxAttempts = method === 'GET' ? 2 : 1;
+  let response: Response | null = null;
+  let lastNetErr: unknown = null;
+
+  for (let attempt = 0; attempt < maxAttempts; attempt++) {
+    try {
+      response = await fetch(`${API_BASE}${path}`, {
+        ...options,
+        headers,
+      });
+      if (
+        attempt + 1 < maxAttempts &&
+        (response.status === 502 || response.status === 503 || response.status === 504)
+      ) {
+        await new Promise((r) => window.setTimeout(r, 300));
+        continue;
+      }
+      lastNetErr = null;
+      break;
+    } catch (err) {
+      lastNetErr = err;
+      if (attempt + 1 < maxAttempts) {
+        await new Promise((r) => window.setTimeout(r, 300));
+        continue;
+      }
+    }
+  }
+
+  if (lastNetErr || !response) {
+    throw new ApiError('Unable to connect to the server. Please verify the backend is running.', 0);
+  }
 
   if (!response.ok) {
     let detail = `Request failed (${response.status})`;
