@@ -1840,6 +1840,45 @@ code {
   padding: 22px 12px;
 }
 
+.sp-calendar-controls {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+}
+
+.sp-hour-empty {
+  color: #9ca3af;
+}
+
+.sp-hour-cell {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 7px;
+  border-radius: 3px;
+  font-size: 12px;
+  border: 1px solid transparent;
+}
+
+.sp-hour-cell.present {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+  color: #166534;
+}
+
+.sp-hour-cell.absent {
+  background: #fef2f2;
+  border-color: #fecaca;
+  color: #991b1b;
+}
+
+.sp-hour-cell.od {
+  background: #fffbeb;
+  border-color: #fde68a;
+  color: #92400e;
+}
+
 .sp-day-tabs {
   display: inline-flex;
   border: 1px solid #d5dbe3;

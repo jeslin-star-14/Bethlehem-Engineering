@@ -465,6 +465,7 @@ class StudentAttendanceResponse(BaseModel):
     subjects: list[dict[str, str]]
     subject_summary: list[SubjectAttendanceSummary]
     records: list[AttendanceRecordOut]
+    timetable: dict[str, list[TimetableSlotOut]] = Field(default_factory=dict)
 
 
 class ExamResultOut(BaseModel):

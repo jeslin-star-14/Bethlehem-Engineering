@@ -529,6 +529,7 @@ def get_class_attendance(
         subjects=subjects,
         subject_summary=summaries,
         records=[AttendanceRecordOut.model_validate(r) for r in filtered],
+        timetable=_department_timetable(sp.department),
     )
 
 

@@ -90,6 +90,7 @@ def test_student_dashboard_and_class_attendance(client: TestClient):
     assert att.status_code == 200, att.text
     adata = att.json()
     assert all(r["subject_code"] == "CS401" and r["status"] == "ABSENT" for r in adata["records"])
+    assert "Mon" in adata["timetable"]
 
 
 def test_student_personal_info_hosteler_and_day_scholar(client: TestClient):

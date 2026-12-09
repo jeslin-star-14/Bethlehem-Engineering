@@ -289,6 +289,7 @@ export interface StudentAttendanceData {
   subjects: Array<{ subject_code: string; subject_name: string }>;
   subject_summary: SubjectAttendanceSummary[];
   records: AttendanceRecordItem[];
+  timetable?: Record<string, TimetableSlotItem[]>;
 }
 
 export interface ExamResultItem {
