@@ -83,7 +83,9 @@ def _require_student_session(
     return loaded, loaded.student_profile
 
 
-def _summarize_attendance(records: list[AttendanceRecord]) -> tuple[int, int, int, int, float, list[SubjectAttendanceSummary]]:
+def _summarize_attendance(
+    records: list[AttendanceRecord],
+) -> tuple[int, int, int, int, int, float, float, list[SubjectAttendanceSummary]]:
     """Compute overall and subject-wise attendance figures from raw period rows."""
     by_subject: dict[tuple[str, str], dict[str, int]] = defaultdict(
         lambda: {"present": 0, "od": 0, "absent": 0, "total": 0}
@@ -107,28 +109,41 @@ def _summarize_attendance(records: list[AttendanceRecord]) -> tuple[int, int, in
 
     total_classes = len(records)
     attended_classes = present_total + od_total
-    overall_pct = round((attended_classes / total_classes) * 100, 1) if total_classes > 0 else 100.0
+    actual_pct = round((present_total / total_classes) * 100, 2) if total_classes > 0 else 100.0
+    overall_pct = round((attended_classes / total_classes) * 100, 2) if total_classes > 0 else 100.0
 
     summaries: list[SubjectAttendanceSummary] = []
     for (code, name), counts in sorted(by_subject.items(), key=lambda item: item[0][0]):
         subj_attended = counts["present"] + counts["od"]
         subj_total = counts["total"]
-        pct = round((subj_attended / subj_total) * 100, 1) if subj_total > 0 else 100.0
+        present_pct = round((counts["present"] / subj_total) * 100, 2) if subj_total > 0 else 100.0
+        pct = round((subj_attended / subj_total) * 100, 2) if subj_total > 0 else 100.0
         subj_status = "Eligible" if pct >= MIN_REQUIRED_ATTENDANCE else "Low Attendance"
         summaries.append(
             SubjectAttendanceSummary(
                 subject_code=code,
                 subject_name=name,
+                present_classes=counts["present"],
                 attended_classes=subj_attended,
                 od_classes=counts["od"],
                 absent_classes=counts["absent"],
                 total_classes=subj_total,
+                present_percentage=present_pct,
                 percentage=pct,
                 status=subj_status,
             )
         )
 
-    return attended_classes, od_total, absent_total, total_classes, overall_pct, summaries
+    return (
+        present_total,
+        attended_classes,
+        od_total,
+        absent_total,
+        total_classes,
+        actual_pct,
+        overall_pct,
+        summaries,
+    )
 
 
 def _compute_gpa(rows: list[ExamResult]) -> float:
@@ -143,89 +158,109 @@ NEAR_EVENT_DAYS = 3
 
 
 def _department_timetable(department: str) -> dict[str, list[TimetableSlotOut]]:
-    """Return a clean Mon-Fri class timetable tailored to the student's department."""
+    """Return a Mon-Fri 9-hour class timetable grid (Hour 1 Assembly .. Hour 9) tailored by department."""
     if department.startswith("Computer Science"):
         raw = {
             "Mon": [
-                ("P1", "09:00 – 09:50", "CS401", "Operating Systems", "CSE-201"),
-                ("P2", "09:55 – 10:45", "CS402", "Database Management Systems", "CSE-201"),
-                ("P3", "11:00 – 11:50", "CS403", "Computer Networks", "CSE-201"),
-                ("P4", "11:55 – 12:45", "CS404", "Design & Analysis of Algorithms", "CSE-201"),
-                ("P5", "01:45 – 03:25", "CS411", "DBMS & OS Lab", "Lab Block B"),
+                (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
+                (2, 9, "Hour 2", "09:10 - 10:00", "CS402", "Database Management Systems", "CSE-201"),
+                (3, 10, "Hour 3", "10:05 - 10:55", "CS402", "Database Management Systems", "CSE-201"),
+                (4, 11, "Hour 4", "11:00 - 11:50", "CS402", "Database Management Systems", "CSE-201"),
+                (7, 14, "Hour 7", "02:00 - 02:50", "CS404", "Design & Analysis of Algorithms", "CSE-203"),
+                (8, 15, "Hour 8", "02:55 - 03:45", "CS404", "Design & Analysis of Algorithms", "CSE-203"),
+                (9, 16, "Hour 9", "03:50 - 04:40", "CS404", "Design & Analysis of Algorithms", "CSE-203"),
             ],
             "Tue": [
-                ("P1", "09:00 – 09:50", "CS404", "Design & Analysis of Algorithms", "CSE-201"),
-                ("P2", "09:55 – 10:45", "CS405", "Software Engineering", "CSE-201"),
-                ("P3", "11:00 – 11:50", "CS401", "Operating Systems", "CSE-201"),
-                ("P4", "11:55 – 12:45", "CS402", "Database Management Systems", "CSE-201"),
-                ("P5", "01:45 – 02:35", "CS403", "Computer Networks", "CSE-201"),
+                (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
+                (2, 9, "Hour 2", "09:10 - 10:00", "CS403", "Computer Networks", "CSE-205"),
+                (3, 10, "Hour 3", "10:05 - 10:55", "CS403", "Computer Networks", "CSE-205"),
+                (4, 11, "Hour 4", "11:00 - 11:50", "CS403", "Computer Networks", "CSE-205"),
+                (5, 12, "Hour 5", "11:55 - 12:45", "MENT", "Mentor Hour", "Lecture Hall I"),
+                (7, 14, "Hour 7", "02:00 - 02:50", "CS401", "Operating Systems", "CSE-205"),
+                (8, 15, "Hour 8", "02:55 - 03:45", "CS401", "Operating Systems", "CSE-205"),
             ],
             "Wed": [
-                ("P1", "09:00 – 09:50", "CS403", "Computer Networks", "CSE-201"),
-                ("P2", "09:55 – 10:45", "CS401", "Operating Systems", "CSE-201"),
-                ("P3", "11:00 – 11:50", "CS405", "Software Engineering", "CSE-201"),
-                ("P4", "11:55 – 12:45", "CS404", "Design & Analysis of Algorithms", "CSE-201"),
-                ("P5", "01:45 – 03:25", "CS412", "Networks Lab", "Lab Block A"),
+                (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
+                (2, 9, "Hour 2", "09:10 - 10:00", "CS401", "Operating Systems", "CSE-202"),
+                (3, 10, "Hour 3", "10:05 - 10:55", "CS401", "Operating Systems", "CSE-202"),
+                (4, 11, "Hour 4", "11:00 - 11:50", "CS401", "Operating Systems", "CSE-202"),
+                (7, 14, "Hour 7", "02:00 - 02:50", "CS405", "Software Engineering", "CSE-205"),
+                (8, 15, "Hour 8", "02:55 - 03:45", "CS405", "Software Engineering", "CSE-205"),
+                (9, 16, "Hour 9", "03:50 - 04:40", "CS405", "Software Engineering", "CSE-205"),
             ],
             "Thu": [
-                ("P1", "09:00 – 09:50", "CS402", "Database Management Systems", "CSE-201"),
-                ("P2", "09:55 – 10:45", "CS404", "Design & Analysis of Algorithms", "CSE-201"),
-                ("P3", "11:00 – 11:50", "CS401", "Operating Systems", "CSE-201"),
-                ("P4", "11:55 – 12:45", "CS405", "Software Engineering", "CSE-201"),
-                ("P5", "01:45 – 02:35", "MENT", "Mentor Hour", "CSE-201"),
+                (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
+                (2, 9, "Hour 2", "09:10 - 10:00", "CS401L", "Operating Systems Lab", "Lab Block B"),
+                (3, 10, "Hour 3", "10:05 - 10:55", "CS401L", "Operating Systems Lab", "Lab Block B"),
+                (4, 11, "Hour 4", "11:00 - 11:50", "CS404L", "Algorithms Lab", "Lab Block A"),
+                (5, 12, "Hour 5", "11:55 - 12:45", "CS404L", "Algorithms Lab", "Lab Block A"),
+                (7, 14, "Hour 7", "02:00 - 02:50", "CS402", "Database Management Systems", "CSE-205"),
+                (8, 15, "Hour 8", "02:55 - 03:45", "CS402", "Database Management Systems", "CSE-205"),
+                (9, 16, "Hour 9", "03:50 - 04:40", "CS402", "Database Management Systems", "CSE-205"),
             ],
             "Fri": [
-                ("P1", "09:00 – 09:50", "CS401", "Operating Systems", "CSE-201"),
-                ("P2", "09:55 – 10:45", "CS402", "Database Management Systems", "CSE-201"),
-                ("P3", "11:00 – 11:50", "CS403", "Computer Networks", "CSE-201"),
-                ("P4", "11:55 – 12:45", "CS404", "Design & Analysis of Algorithms", "CSE-201"),
-                ("P5", "01:45 – 02:35", "CS405", "Software Engineering", "CSE-201"),
+                (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
+                (2, 9, "Hour 2", "09:10 - 10:00", "CS405L", "Software Engineering Lab", "Lab Block B"),
+                (3, 10, "Hour 3", "10:05 - 10:55", "CS405L", "Software Engineering Lab", "Lab Block B"),
+                (4, 11, "Hour 4", "11:00 - 11:50", "CS402L", "DBMS Lab", "Lab Block A"),
+                (5, 12, "Hour 5", "11:55 - 12:45", "CS402L", "DBMS Lab", "Lab Block A"),
+                (7, 14, "Hour 7", "02:00 - 02:50", "CS403L", "Computer Networks Lab", "Lab Block A"),
+                (8, 15, "Hour 8", "02:55 - 03:45", "CS403L", "Computer Networks Lab", "Lab Block A"),
             ],
         }
     else:
         raw = {
             "Mon": [
-                ("P1", "09:00 – 09:50", "EC201", "Electronic Circuits", "ECE-104"),
-                ("P2", "09:55 – 10:45", "EC202", "Signals & Systems", "ECE-104"),
-                ("P3", "11:00 – 11:50", "EC203", "Digital Logic Design", "ECE-104"),
-                ("P4", "01:45 – 03:25", "EC211", "Analog Electronics Lab", "ECE Lab 2"),
+                (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
+                (2, 9, "Hour 2", "09:10 - 10:00", "EC201", "Electronic Circuits", "ECE-104"),
+                (3, 10, "Hour 3", "10:05 - 10:55", "EC202", "Signals & Systems", "ECE-104"),
+                (4, 11, "Hour 4", "11:00 - 11:50", "EC203", "Digital Logic Design", "ECE-104"),
+                (7, 14, "Hour 7", "02:00 - 02:50", "EC211", "Analog Electronics Lab", "ECE Lab 2"),
+                (8, 15, "Hour 8", "02:55 - 03:45", "EC211", "Analog Electronics Lab", "ECE Lab 2"),
             ],
             "Tue": [
-                ("P1", "09:00 – 09:50", "EC202", "Signals & Systems", "ECE-104"),
-                ("P2", "09:55 – 10:45", "EC203", "Digital Logic Design", "ECE-104"),
-                ("P3", "11:00 – 11:50", "EC201", "Electronic Circuits", "ECE-104"),
-                ("P4", "11:55 – 12:45", "MA202", "Engineering Mathematics II", "ECE-104"),
+                (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
+                (2, 9, "Hour 2", "09:10 - 10:00", "EC202", "Signals & Systems", "ECE-104"),
+                (3, 10, "Hour 3", "10:05 - 10:55", "EC203", "Digital Logic Design", "ECE-104"),
+                (4, 11, "Hour 4", "11:00 - 11:50", "EC201", "Electronic Circuits", "ECE-104"),
+                (5, 12, "Hour 5", "11:55 - 12:45", "MA202", "Engineering Mathematics II", "ECE-104"),
             ],
             "Wed": [
-                ("P1", "09:00 – 09:50", "EC203", "Digital Logic Design", "ECE-104"),
-                ("P2", "09:55 – 10:45", "EC201", "Electronic Circuits", "ECE-104"),
-                ("P3", "11:00 – 11:50", "MA202", "Engineering Mathematics II", "ECE-104"),
-                ("P4", "01:45 – 03:25", "EC212", "Digital Design Lab", "ECE Lab 1"),
+                (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
+                (2, 9, "Hour 2", "09:10 - 10:00", "EC203", "Digital Logic Design", "ECE-104"),
+                (3, 10, "Hour 3", "10:05 - 10:55", "EC201", "Electronic Circuits", "ECE-104"),
+                (4, 11, "Hour 4", "11:00 - 11:50", "MA202", "Engineering Mathematics II", "ECE-104"),
+                (7, 14, "Hour 7", "02:00 - 02:50", "EC212", "Digital Design Lab", "ECE Lab 1"),
+                (8, 15, "Hour 8", "02:55 - 03:45", "EC212", "Digital Design Lab", "ECE Lab 1"),
             ],
             "Thu": [
-                ("P1", "09:00 – 09:50", "EC201", "Electronic Circuits", "ECE-104"),
-                ("P2", "09:55 – 10:45", "EC202", "Signals & Systems", "ECE-104"),
-                ("P3", "11:00 – 11:50", "EC203", "Digital Logic Design", "ECE-104"),
-                ("P4", "01:45 – 02:35", "MENT", "Mentor Hour", "ECE-104"),
+                (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
+                (2, 9, "Hour 2", "09:10 - 10:00", "EC201", "Electronic Circuits", "ECE-104"),
+                (3, 10, "Hour 3", "10:05 - 10:55", "EC202", "Signals & Systems", "ECE-104"),
+                (4, 11, "Hour 4", "11:00 - 11:50", "EC203", "Digital Logic Design", "ECE-104"),
+                (7, 14, "Hour 7", "02:00 - 02:50", "MENT", "Mentor Hour", "ECE-104"),
             ],
             "Fri": [
-                ("P1", "09:00 – 09:50", "MA202", "Engineering Mathematics II", "ECE-104"),
-                ("P2", "09:55 – 10:45", "EC202", "Signals & Systems", "ECE-104"),
-                ("P3", "11:00 – 11:50", "EC201", "Electronic Circuits", "ECE-104"),
-                ("P4", "11:55 – 12:45", "EC203", "Digital Logic Design", "ECE-104"),
+                (1, 8, "Assembly", "08:30 - 09:00", "ASM", "Assembly", "Main Quad"),
+                (2, 9, "Hour 2", "09:10 - 10:00", "MA202", "Engineering Mathematics II", "ECE-104"),
+                (3, 10, "Hour 3", "10:05 - 10:55", "EC202", "Signals & Systems", "ECE-104"),
+                (4, 11, "Hour 4", "11:00 - 11:50", "EC201", "Electronic Circuits", "ECE-104"),
+                (5, 12, "Hour 5", "11:55 - 12:45", "EC203", "Digital Logic Design", "ECE-104"),
             ],
         }
 
     return {
         day: [
             TimetableSlotOut(
+                hour_number=hr,
+                start_hour=sh,
                 period=p,
                 time_slot=t,
                 subject_code=c,
                 subject_name=n,
                 room=r,
             )
-            for p, t, c, n, r in slots
+            for hr, sh, p, t, c, n, r in slots
         ]
         for day, slots in raw.items()
     }
@@ -296,7 +331,9 @@ def get_student_dashboard(
             .order_by(AttendanceRecord.attendance_date.desc(), AttendanceRecord.id.desc())
         ).all()
     )
-    attended, od_count, absent_count, total, pct, summaries = _summarize_attendance(records)
+    present_total, attended, od_count, absent_count, total, _actual_pct, pct, summaries = (
+        _summarize_attendance(records)
+    )
 
     pending_leaves = len(
         list(
@@ -505,7 +542,9 @@ def get_class_attendance(
             .order_by(AttendanceRecord.attendance_date.desc(), AttendanceRecord.id.desc())
         ).all()
     )
-    attended, od_count, absent_count, total, pct, summaries = _summarize_attendance(all_records)
+    present_total, attended, od_count, absent_count, total, actual_pct, pct, summaries = (
+        _summarize_attendance(all_records)
+    )
 
     subjects = [
         {"subject_code": item.subject_code, "subject_name": item.subject_name}
@@ -520,12 +559,18 @@ def get_class_attendance(
         status_clean = attendance_status.strip().upper()
         filtered = [r for r in filtered if r.status.upper() == status_clean]
 
+    current_term = f"2026-27 {'Even' if sp.semester % 2 == 0 else 'Odd'} Semester"
     return StudentAttendanceResponse(
         overall_percentage=pct,
+        actual_percentage=actual_pct,
+        od_corrected_percentage=pct,
+        present_classes=present_total,
         attended_classes=attended,
         od_classes=od_count,
         absent_classes=absent_count,
         total_classes=total,
+        academic_terms=[current_term, "2025-26 Odd Semester"],
+        selected_term=current_term,
         subjects=subjects,
         subject_summary=summaries,
         records=[AttendanceRecordOut.model_validate(r) for r in filtered],
@@ -673,7 +718,7 @@ def get_other_services(
     records = list(
         db.scalars(select(AttendanceRecord).where(AttendanceRecord.student_id == sp.id)).all()
     )
-    _att, _od, _abs, _tot, pct, _sum = _summarize_attendance(records)
+    _present, _att, _od, _abs, _tot, _actual_pct, pct, _sum = _summarize_attendance(records)
     eligible = pct >= MIN_REQUIRED_ATTENDANCE
 
     return StudentOtherServicesResponse(

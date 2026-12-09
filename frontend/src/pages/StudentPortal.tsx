@@ -777,29 +777,36 @@ function HostelSection({ token }: { token: string }) {
 type AttendanceSubTab = 'timetable' | 'calendar' | 'hourwise' | 'coursewise';
 
 function _periodHourNumber(period: string): number | null {
+  if (/assembly/i.test(period)) return 1;
   const match = period.match(/(\d+)/);
   if (!match) return null;
   const num = Number(match[1]);
-  return num >= 1 && num <= 6 ? num : null;
+  return num >= 1 && num <= 10 ? num : null;
 }
 
-function _weekdayFromDateStr(dateStr: string): string {
-  const parsed = new Date(`${dateStr}T00:00:00`);
-  if (Number.isNaN(parsed.getTime())) return 'Mon';
-  const dayNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
-  return dayNames[parsed.getDay()] || 'Mon';
+function _formatDateDDMMYYYY(isoDate: string): string {
+  const parts = isoDate.split('-');
+  if (parts.length !== 3) return isoDate;
+  return `${parts[2]}/${parts[1]}/${parts[0]}`;
+}
+
+function _startOfWeekSunday(baseDate: Date): Date {
+  const d = new Date(baseDate.getFullYear(), baseDate.getMonth(), baseDate.getDate());
+  d.setDate(d.getDate() - d.getDay());
+  return d;
+}
+
+function _formatHourLabel(hr24: number): string {
+  if (hr24 === 12) return '12pm';
+  if (hr24 > 12) return `${hr24 - 12}pm`;
+  return `${hr24}am`;
 }
 
 function ClassAttendanceSection({ token }: { token: string }) {
   const [data, setData] = useState<StudentAttendanceData | null>(null);
   const [subTab, setSubTab] = useState<AttendanceSubTab>('timetable');
-  const [subjectFilter, setSubjectFilter] = useState('ALL');
-  const [statusFilter, setStatusFilter] = useState('ALL');
-  const [selectedDate, setSelectedDate] = useState(() => new Date().toISOString().slice(0, 10));
-  const [selectedDay, setSelectedDay] = useState(() => {
-    const names = ['Mon', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Mon'];
-    return names[new Date().getDay()] || 'Mon';
-  });
+  const [selectedTerm, setSelectedTerm] = useState<string>('');
+  const [weekOffset, setWeekOffset] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
@@ -808,6 +815,7 @@ function ClassAttendanceSection({ token }: { token: string }) {
       .then((res) => {
         setError(null);
         setData(res);
+        setSelectedTerm(res.selected_term || res.academic_terms?.[0] || '2026-27 Even Semester');
       })
       .catch((err) =>
         setError(err instanceof ApiError ? err.message : 'Unable to load class attendance.')
@@ -817,13 +825,45 @@ function ClassAttendanceSection({ token }: { token: string }) {
   if (error) return <div className="form-error">{error}</div>;
   if (!data) return <div className="sp-panel">Loading class attendance records...</div>;
 
-  const filteredList = data.records.filter((row) => {
-    if (subjectFilter !== 'ALL' && row.subject_code !== subjectFilter) return false;
-    if (statusFilter !== 'ALL' && row.status.toUpperCase() !== statusFilter) return false;
-    return true;
-  });
+  const terms = data.academic_terms?.length
+    ? data.academic_terms
+    : ['2026-27 Even Semester', '2025-26 Odd Semester'];
 
-  // Group records by date into Hour 1..5 for Hour-wise Class Attendance
+  // Weekly Timetable Matrix (MON..FRI x HOUR 1..HOUR 9)
+  const timetableDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
+  const timetableHours = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+
+  // Calendar Week Grid (Sun..Sat x 8am..5pm)
+  const today = new Date();
+  const weekStart = _startOfWeekSunday(today);
+  weekStart.setDate(weekStart.getDate() + weekOffset * 7);
+  const weekDays = Array.from({ length: 7 }, (_, idx) => {
+    const d = new Date(weekStart);
+    d.setDate(weekStart.getDate() + idx);
+    const shortNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const dayKey = shortNames[d.getDay()];
+    const isToday =
+      d.getFullYear() === today.getFullYear() &&
+      d.getMonth() === today.getMonth() &&
+      d.getDate() === today.getDate();
+    return {
+      dayKey,
+      header: `${dayKey} ${d.getMonth() + 1}/${d.getDate()}`,
+      isToday,
+      dateObj: d,
+    };
+  });
+  const weekRangeLabel = `${weekDays[0].dateObj.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+  })} – ${weekDays[6].dateObj.toLocaleDateString(undefined, {
+    month: 'short',
+    day: 'numeric',
+    year: 'numeric',
+  })}`;
+  const calendarHours = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
+
+  // Hour-wise Class Attendance Matrix (DATE x ASSEMBLY, HOUR 2..HOUR 10)
   const dateHoursMap = new Map<string, Record<number, typeof data.records[number]>>();
   for (const row of data.records) {
     const hr = _periodHourNumber(row.period);
@@ -834,30 +874,19 @@ function ClassAttendanceSection({ token }: { token: string }) {
     dateHoursMap.get(row.attendance_date)![hr] = row;
   }
   const hourWiseDates = Array.from(dateHoursMap.entries()).sort((a, b) => b[0].localeCompare(a[0]));
-  const hours = [1, 2, 3, 4, 5];
+  const attendanceCols = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
-  const weekDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
-  const calendarWeekday = _weekdayFromDateStr(selectedDate);
-  const isWeekend = calendarWeekday === 'Sat' || calendarWeekday === 'Sun';
-  const activeDaySlots = data.timetable?.[selectedDay] || [];
-
-  const handleDateChange = (nextDate: string) => {
-    setSelectedDate(nextDate);
-    const wd = _weekdayFromDateStr(nextDate);
-    if (weekDays.includes(wd)) {
-      setSelectedDay(wd);
-    }
-  };
+  const presentHours = data.present_classes ?? Math.max(0, data.attended_classes - data.od_classes);
+  const actualPct = data.actual_percentage ?? data.overall_percentage;
+  const odCorrectedPct = data.od_corrected_percentage ?? data.overall_percentage;
+  const actualRisk = getAttendanceRisk(actualPct);
+  const odRisk = getAttendanceRisk(odCorrectedPct);
 
   return (
     <div className="sp-section-stack">
       <div className="sp-section-header">
         <div>
           <h1 className="sp-page-title">Class Attendance</h1>
-          <p className="sp-page-subtitle">
-            Overall: {data.overall_percentage}% ({data.attended_classes} / {data.total_classes}{' '}
-            classes · {data.absent_classes} absent · {data.od_classes} OD)
-          </p>
         </div>
       </div>
 
@@ -894,70 +923,51 @@ function ClassAttendanceSection({ token }: { token: string }) {
 
       {subTab === 'timetable' && (
         <div className="sp-panel">
-          <div className="sp-panel-head-row">
-            <h2 className="sp-panel-title">Attendance List</h2>
-            <div className="sp-filter-bar">
-              <select
-                aria-label="Filter by subject"
-                className="plain-input sp-select-compact"
-                value={subjectFilter}
-                onChange={(e) => setSubjectFilter(e.target.value)}
-              >
-                <option value="ALL">All Courses</option>
-                {data.subjects.map((s) => (
-                  <option key={s.subject_code} value={s.subject_code}>
-                    {s.subject_code} — {s.subject_name}
-                  </option>
-                ))}
-              </select>
-
-              <select
-                aria-label="Filter by status"
-                className="plain-input sp-select-compact"
-                value={statusFilter}
-                onChange={(e) => setStatusFilter(e.target.value)}
-              >
-                <option value="ALL">All Statuses</option>
-                <option value="PRESENT">Present</option>
-                <option value="ABSENT">Absent</option>
-                <option value="OD">On Duty (OD)</option>
-              </select>
-            </div>
-          </div>
-
+          <h2 className="sp-panel-title">Weekly Time Table</h2>
           <div className="table-wrap">
-            <table className="sp-table">
+            <table className="sp-table sp-tt-grid-table">
               <thead>
                 <tr>
-                  <th>Date</th>
-                  <th>Hour / Period</th>
-                  <th>Code</th>
-                  <th>Course</th>
-                  <th>Faculty</th>
-                  <th>Status</th>
+                  <th>DAY</th>
+                  {timetableHours.map((hr) => (
+                    <th key={hr}>HOUR {hr}</th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
-                {filteredList.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="sp-empty-cell">
-                      No attendance entries match the selected filters.
-                    </td>
-                  </tr>
-                ) : (
-                  filteredList.map((row) => (
-                    <tr key={row.id}>
-                      <td className="sp-num">{row.attendance_date}</td>
-                      <td>{row.period}</td>
-                      <td className="sp-mono">{row.subject_code}</td>
-                      <td>{row.subject_name}</td>
-                      <td>{row.marked_by}</td>
-                      <td>
-                        <StatusText value={row.status} />
-                      </td>
+                {timetableDays.map((day) => {
+                  const slots = data.timetable?.[day] || [];
+                  const slotByHour = new Map<number, (typeof slots)[number]>();
+                  slots.forEach((s, idx) => {
+                    const hr = s.hour_number || _periodHourNumber(s.period) || idx + 1;
+                    slotByHour.set(hr, s);
+                  });
+                  return (
+                    <tr key={day}>
+                      <td className="sp-tt-day-cell">{day.toUpperCase()}</td>
+                      {timetableHours.map((hr) => {
+                        const slot = slotByHour.get(hr);
+                        if (!slot) {
+                          return <td key={hr} className="sp-tt-empty-cell" />;
+                        }
+                        if (slot.subject_code === 'ASM') {
+                          return (
+                            <td key={hr} className="sp-tt-cell">
+                              <span className="sp-tt-asm">Assembly</span>
+                            </td>
+                          );
+                        }
+                        return (
+                          <td key={hr} className="sp-tt-cell">
+                            <div className="sp-tt-code">{slot.subject_code}</div>
+                            <div className="sp-tt-name">{slot.subject_name}</div>
+                            <div className="sp-tt-room">{slot.room}</div>
+                          </td>
+                        );
+                      })}
                     </tr>
-                  ))
-                )}
+                  );
+                })}
               </tbody>
             </table>
           </div>
@@ -969,77 +979,73 @@ function ClassAttendanceSection({ token }: { token: string }) {
           <div className="sp-panel-head-row">
             <div>
               <h2 className="sp-panel-title">Class Timetable Calendar</h2>
-              <p className="sp-page-subtitle">
-                Select a date or weekday to view which hour each class runs.
-              </p>
+              <p className="sp-page-subtitle">{weekRangeLabel}</p>
             </div>
-            <div className="sp-calendar-controls">
-              <input
-                type="date"
-                aria-label="Select calendar date"
-                className="plain-input sp-select-compact"
-                value={selectedDate}
-                onChange={(e) => handleDateChange(e.target.value)}
-              />
-              <div className="sp-day-tabs" role="tablist" aria-label="Weekday selector">
-                {weekDays.map((day) => (
-                  <button
-                    key={day}
-                    type="button"
-                    role="tab"
-                    aria-selected={selectedDay === day && !isWeekend}
-                    className={`sp-day-btn ${selectedDay === day && !isWeekend ? 'active' : ''}`}
-                    onClick={() => {
-                      setSelectedDay(day);
-                      if (isWeekend) {
-                        setSelectedDate('2026-12-07');
-                      }
-                    }}
-                  >
-                    {day}
-                  </button>
-                ))}
-              </div>
+            <div className="sp-day-tabs" role="group" aria-label="Calendar Week Controls">
+              <button
+                type="button"
+                className="sp-day-btn"
+                onClick={() => setWeekOffset((w) => w - 1)}
+              >
+                Prev
+              </button>
+              <button
+                type="button"
+                className={`sp-day-btn ${weekOffset === 0 ? 'active' : ''}`}
+                onClick={() => setWeekOffset(0)}
+              >
+                Today
+              </button>
+              <button
+                type="button"
+                className="sp-day-btn"
+                onClick={() => setWeekOffset((w) => w + 1)}
+              >
+                Next
+              </button>
             </div>
           </div>
 
           <div className="table-wrap">
-            <table className="sp-table">
+            <table className="sp-cal-table">
               <thead>
                 <tr>
-                  <th>Hour</th>
-                  <th>Time</th>
-                  <th>Code</th>
-                  <th>Course</th>
-                  <th>Room</th>
+                  <th className="sp-cal-time-head" />
+                  {weekDays.map((col) => (
+                    <th
+                      key={col.header}
+                      className={col.isToday ? 'sp-cal-today-head' : undefined}
+                    >
+                      {col.header}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
-                {isWeekend ? (
-                  <tr>
-                    <td colSpan={5} className="sp-empty-cell">
-                      {selectedDate} ({calendarWeekday}) — No regular classes scheduled on weekend.
-                    </td>
+                {calendarHours.map((hr24) => (
+                  <tr key={hr24}>
+                    <td className="sp-cal-time-col">{_formatHourLabel(hr24)}</td>
+                    {weekDays.map((col) => {
+                      const daySlots = data.timetable?.[col.dayKey] || [];
+                      const match = daySlots.find((s) => s.start_hour === hr24);
+                      return (
+                        <td
+                          key={`${hr24}-${col.dayKey}`}
+                          className={col.isToday ? 'sp-cal-today-cell' : undefined}
+                        >
+                          {match ? (
+                            <div className="sp-cal-event">
+                              <div className="sp-cal-event-time">{match.time_slot}</div>
+                              <div className="sp-cal-event-name">
+                                {match.subject_code} {match.subject_name}
+                              </div>
+                            </div>
+                          ) : null}
+                        </td>
+                      );
+                    })}
                   </tr>
-                ) : activeDaySlots.length === 0 ? (
-                  <tr>
-                    <td colSpan={5} className="sp-empty-cell">
-                      No classes scheduled for {selectedDay}.
-                    </td>
-                  </tr>
-                ) : (
-                  activeDaySlots.map((slot, idx) => (
-                    <tr key={`${slot.period}-${slot.subject_code}`}>
-                      <td className="sp-num">
-                        <strong>Hour {idx + 1}</strong>
-                      </td>
-                      <td className="sp-num sp-time-col">{slot.time_slot}</td>
-                      <td className="sp-mono">{slot.subject_code}</td>
-                      <td>{slot.subject_name}</td>
-                      <td>{slot.room}</td>
-                    </tr>
-                  ))
-                )}
+                ))}
               </tbody>
             </table>
           </div>
@@ -1047,13 +1053,134 @@ function ClassAttendanceSection({ token }: { token: string }) {
       )}
 
       {subTab === 'hourwise' && (
+        <div className="sp-section-stack">
+          <div className="sp-panel">
+            <div className="sp-panel-head-row">
+              <h2 className="sp-panel-title">Class Attendance</h2>
+              <div className="sp-filter-inline">
+                <label htmlFor="att-term-hourwise">Academic Term</label>
+                <select
+                  id="att-term-hourwise"
+                  className="plain-input sp-select-compact"
+                  value={selectedTerm}
+                  onChange={(e) => setSelectedTerm(e.target.value)}
+                >
+                  {terms.map((t) => (
+                    <option key={t} value={t}>
+                      {t}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            <div className="sp-att-summary-strip">
+              <div className="sp-att-stat-box">
+                <span>Total Hours</span>
+                <strong>{data.total_classes.toFixed(2)} hrs</strong>
+              </div>
+              <div className="sp-att-stat-box">
+                <span>Present Hours</span>
+                <strong>{presentHours.toFixed(2)} hrs</strong>
+              </div>
+              <div className="sp-att-stat-box">
+                <span>Actual</span>
+                <strong className={`sp-att-${actualRisk.tone}`}>
+                  {actualPct.toFixed(2)} %
+                </strong>
+              </div>
+              <div className="sp-att-stat-box">
+                <span>OD Corrected</span>
+                <strong className={`sp-att-${odRisk.tone}`}>
+                  {odCorrectedPct.toFixed(2)} %
+                </strong>
+              </div>
+              <div className="sp-att-stat-box">
+                <span>Unattended/Absent Hours</span>
+                <strong>{data.absent_classes.toFixed(2)} hrs</strong>
+              </div>
+            </div>
+
+            <div className="table-wrap">
+              <table className="sp-table">
+                <thead>
+                  <tr>
+                    <th>DATE</th>
+                    {attendanceCols.map((hr) => (
+                      <th key={hr}>{hr === 1 ? 'ASSEMBLY' : `HOUR ${hr}`}</th>
+                    ))}
+                  </tr>
+                </thead>
+                <tbody>
+                  {hourWiseDates.length === 0 ? (
+                    <tr>
+                      <td colSpan={11} className="sp-empty-cell">
+                        No hour-wise attendance records available.
+                      </td>
+                    </tr>
+                  ) : (
+                    hourWiseDates.map(([attDate, hourMap]) => (
+                      <tr key={attDate}>
+                        <td className="sp-num sp-time-col">{_formatDateDDMMYYYY(attDate)}</td>
+                        {attendanceCols.map((hr) => {
+                          const cell = hourMap[hr];
+                          if (!cell) {
+                            return (
+                              <td key={hr} className="sp-hour-empty">
+                                -
+                              </td>
+                            );
+                          }
+                          const mark =
+                            cell.status === 'PRESENT'
+                              ? 'P'
+                              : cell.status === 'OD'
+                                ? 'OD'
+                                : 'U';
+                          const tone =
+                            cell.status === 'PRESENT'
+                              ? 'ok'
+                              : cell.status === 'OD'
+                                ? 'warn'
+                                : 'bad';
+                          return (
+                            <td
+                              key={hr}
+                              title={`${cell.subject_code} — ${cell.subject_name} (${cell.marked_by})`}
+                              className={`sp-num sp-status ${tone}`}
+                            >
+                              {mark}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {subTab === 'coursewise' && (
         <div className="sp-panel">
           <div className="sp-panel-head-row">
-            <div>
-              <h2 className="sp-panel-title">Hour-wise Class Attendance</h2>
-              <p className="sp-page-subtitle">
-                P = Present · A = Absent · OD = On Duty
-              </p>
+            <h2 className="sp-panel-title">Course-wise Attendance</h2>
+            <div className="sp-filter-inline">
+              <label htmlFor="att-term-coursewise">Academic Term</label>
+              <select
+                id="att-term-coursewise"
+                className="plain-input sp-select-compact"
+                value={selectedTerm}
+                onChange={(e) => setSelectedTerm(e.target.value)}
+              >
+                {terms.map((t) => (
+                  <option key={t} value={t}>
+                    {t}
+                  </option>
+                ))}
+              </select>
             </div>
           </div>
 
@@ -1061,100 +1188,33 @@ function ClassAttendanceSection({ token }: { token: string }) {
             <table className="sp-table">
               <thead>
                 <tr>
-                  <th>Date</th>
-                  {hours.map((hr) => (
-                    <th key={hr}>Hour {hr}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {hourWiseDates.length === 0 ? (
-                  <tr>
-                    <td colSpan={6} className="sp-empty-cell">
-                      No hour-wise attendance records available.
-                    </td>
-                  </tr>
-                ) : (
-                  hourWiseDates.map(([attDate, hourMap]) => (
-                    <tr key={attDate}>
-                      <td className="sp-num sp-time-col">
-                        <strong>{attDate}</strong>
-                      </td>
-                      {hours.map((hr) => {
-                        const cell = hourMap[hr];
-                        if (!cell) {
-                          return (
-                            <td key={hr} className="sp-hour-empty">
-                              —
-                            </td>
-                          );
-                        }
-                        const shortCode =
-                          cell.status === 'PRESENT'
-                            ? 'P'
-                            : cell.status === 'OD'
-                              ? 'OD'
-                              : 'A';
-                        const toneClass =
-                          cell.status === 'PRESENT'
-                            ? 'present'
-                            : cell.status === 'OD'
-                              ? 'od'
-                              : 'absent';
-                        return (
-                          <td
-                            key={hr}
-                            title={`${cell.subject_code} — ${cell.subject_name} (${cell.marked_by})`}
-                          >
-                            <div className={`sp-hour-cell ${toneClass}`}>
-                              <span className="sp-mono">{cell.subject_code}</span>
-                              <strong>{shortCode}</strong>
-                            </div>
-                          </td>
-                        );
-                      })}
-                    </tr>
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-        </div>
-      )}
-
-      {subTab === 'coursewise' && (
-        <div className="sp-panel">
-          <h2 className="sp-panel-title">Course-wise Attendance</h2>
-          <div className="table-wrap">
-            <table className="sp-table">
-              <thead>
-                <tr>
-                  <th>Code</th>
-                  <th>Course</th>
-                  <th>Attended / Total</th>
-                  <th>Absent</th>
-                  <th>OD</th>
-                  <th>Percentage</th>
-                  <th>Status</th>
+                  <th>SUBJECT CODE</th>
+                  <th>SUBJECT NAME</th>
+                  <th>TOTAL HOURS</th>
+                  <th>PRESENT HOURS</th>
+                  <th>ABSENT HOURS</th>
+                  <th>PRESENT %</th>
+                  <th>OD HOURS</th>
+                  <th>ATTENDANCE% (INCLUDING OD)</th>
                 </tr>
               </thead>
               <tbody>
                 {data.subject_summary.map((subj) => {
+                  const presentHrs =
+                    subj.present_classes ?? Math.max(0, subj.attended_classes - subj.od_classes);
+                  const presentPct = subj.present_percentage ?? subj.percentage;
                   const risk = getAttendanceRisk(subj.percentage);
                   return (
                     <tr key={subj.subject_code}>
                       <td className="sp-mono">{subj.subject_code}</td>
                       <td>{subj.subject_name}</td>
-                      <td className="sp-num">
-                        {subj.attended_classes} / {subj.total_classes}
-                      </td>
-                      <td className="sp-num">{subj.absent_classes}</td>
-                      <td className="sp-num">{subj.od_classes}</td>
+                      <td className="sp-num">{subj.total_classes.toFixed(2)}</td>
+                      <td className="sp-num">{presentHrs.toFixed(2)}</td>
+                      <td className="sp-num">{subj.absent_classes.toFixed(2)}</td>
+                      <td className="sp-num">{presentPct.toFixed(2)}</td>
+                      <td className="sp-num">{subj.od_classes.toFixed(2)}</td>
                       <td className={`sp-num sp-att-${risk.tone}`}>
-                        <strong>{subj.percentage}%</strong>
-                      </td>
-                      <td>
-                        <span className={`sp-risk-chip sp-risk-${risk.tone}`}>{risk.label}</span>
+                        <strong>{subj.percentage.toFixed(2)}</strong>
                       </td>
                     </tr>
                   );

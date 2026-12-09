@@ -1851,32 +1851,147 @@ code {
   color: #9ca3af;
 }
 
-.sp-hour-cell {
-  display: inline-flex;
-  align-items: center;
-  gap: 6px;
-  padding: 3px 7px;
-  border-radius: 3px;
+/* Weekly Time Table Matrix */
+.sp-tt-grid-table th,
+.sp-tt-grid-table td {
+  vertical-align: top;
+  min-width: 110px;
+}
+
+.sp-tt-day-cell {
+  font-weight: 600;
+  color: #111827;
+  white-space: nowrap;
+  min-width: 64px !important;
+}
+
+.sp-tt-cell {
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+
+.sp-tt-empty-cell {
+  background: #fafbfc;
+}
+
+.sp-tt-asm {
+  color: #374151;
+  font-weight: 500;
+}
+
+.sp-tt-code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: var(--accent-navy);
+}
+
+.sp-tt-name {
+  color: #111827;
+  font-weight: 500;
+}
+
+.sp-tt-room {
+  font-size: 11.5px;
+  color: #6b7280;
+}
+
+/* Weekly Calendar Grid */
+.sp-cal-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 12.5px;
+  table-layout: fixed;
+  min-width: 780px;
+}
+
+.sp-cal-table th,
+.sp-cal-table td {
+  border: 1px solid #e2e6ee;
+  padding: 5px;
+  vertical-align: top;
+}
+
+.sp-cal-table thead th {
+  background: #f8fafc;
+  color: var(--accent-navy);
   font-size: 12px;
-  border: 1px solid transparent;
+  font-weight: 600;
+  text-align: center;
+  padding: 8px 4px;
 }
 
-.sp-hour-cell.present {
-  background: #f0fdf4;
-  border-color: #bbf7d0;
-  color: #166534;
+.sp-cal-time-head,
+.sp-cal-time-col {
+  width: 58px;
+  text-align: right !important;
+  color: #6b7280;
+  font-size: 11.5px;
+  padding: 6px 8px !important;
+  background: #fafbfc;
+  white-space: nowrap;
 }
 
-.sp-hour-cell.absent {
-  background: #fef2f2;
-  border-color: #fecaca;
-  color: #991b1b;
+.sp-cal-today-head {
+  background: #eef2f7 !important;
+  color: #111827 !important;
 }
 
-.sp-hour-cell.od {
+.sp-cal-today-cell {
   background: #fffbeb;
-  border-color: #fde68a;
-  color: #92400e;
+}
+
+.sp-cal-event {
+  background: var(--accent-navy);
+  color: #ffffff;
+  border-radius: 3px;
+  padding: 5px 6px;
+  font-size: 11.5px;
+  line-height: 1.3;
+}
+
+.sp-cal-event-time {
+  font-size: 10.5px;
+  opacity: 0.88;
+  font-variant-numeric: tabular-nums;
+}
+
+.sp-cal-event-name {
+  font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* Class Attendance Summary Cards */
+.sp-att-summary-strip {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+  gap: 12px;
+}
+
+.sp-att-stat-box {
+  border: 1px solid #d5dbe3;
+  border-radius: 4px;
+  background: #fafbfc;
+  padding: 12px 14px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  gap: 4px;
+}
+
+.sp-att-stat-box span {
+  font-size: 12px;
+  font-weight: 600;
+  color: #4b5563;
+}
+
+.sp-att-stat-box strong {
+  font-size: 18px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
 
 .sp-day-tabs {

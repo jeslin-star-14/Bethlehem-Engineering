@@ -147,10 +147,12 @@ export interface AdminCreateFacultyPayload {
 export interface SubjectAttendanceSummary {
   subject_code: string;
   subject_name: string;
+  present_classes?: number;
   attended_classes: number;
   od_classes: number;
   absent_classes: number;
   total_classes: number;
+  present_percentage?: number;
   percentage: number;
   status: string;
 }
@@ -166,6 +168,8 @@ export interface AttendanceRecordItem {
 }
 
 export interface TimetableSlotItem {
+  hour_number?: number;
+  start_hour?: number;
   period: string;
   time_slot: string;
   subject_code: string;
@@ -282,10 +286,15 @@ export interface StudentPersonalInfoData {
 
 export interface StudentAttendanceData {
   overall_percentage: number;
+  actual_percentage?: number;
+  od_corrected_percentage?: number;
+  present_classes?: number;
   attended_classes: number;
   od_classes: number;
   absent_classes: number;
   total_classes: number;
+  academic_terms?: string[];
+  selected_term?: string;
   subjects: Array<{ subject_code: string; subject_name: string }>;
   subject_summary: SubjectAttendanceSummary[];
   records: AttendanceRecordItem[];

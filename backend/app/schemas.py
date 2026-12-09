@@ -316,10 +316,12 @@ class ParentPortalPreviewResponse(BaseModel):
 class SubjectAttendanceSummary(BaseModel):
     subject_code: str
     subject_name: str
+    present_classes: int = 0
     attended_classes: int
     od_classes: int
     absent_classes: int
     total_classes: int
+    present_percentage: float = 100.0
     percentage: float
     status: str
 
@@ -337,6 +339,8 @@ class AttendanceRecordOut(BaseModel):
 
 
 class TimetableSlotOut(BaseModel):
+    hour_number: int = 1
+    start_hour: int = 9
     period: str
     time_slot: str
     subject_code: str
@@ -458,10 +462,15 @@ class StudentPersonalInfoResponse(BaseModel):
 
 class StudentAttendanceResponse(BaseModel):
     overall_percentage: float
+    actual_percentage: float = 100.0
+    od_corrected_percentage: float = 100.0
+    present_classes: int = 0
     attended_classes: int
     od_classes: int
     absent_classes: int
     total_classes: int
+    academic_terms: list[str] = Field(default_factory=list)
+    selected_term: str = "2026-27 Even Semester"
     subjects: list[dict[str, str]]
     subject_summary: list[SubjectAttendanceSummary]
     records: list[AttendanceRecordOut]
