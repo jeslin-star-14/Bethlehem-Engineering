@@ -1307,7 +1307,7 @@ code {
 }
 
 .sp-workspace {
-  padding: 26px 32px 44px;
+  padding: 22px 24px 40px;
   min-width: 0;
 }
 
@@ -1315,7 +1315,7 @@ code {
   display: flex;
   flex-direction: column;
   gap: 16px;
-  max-width: 1080px;
+  max-width: 1280px;
 }
 
 .sp-section-header {
@@ -1851,23 +1851,44 @@ code {
   color: #9ca3af;
 }
 
-/* Weekly Time Table Matrix */
+/* Weekly Time Table Matrix — fits cleanly on laptop without horizontal scroll */
+.sp-tt-grid-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
 .sp-tt-grid-table th,
 .sp-tt-grid-table td {
   vertical-align: top;
-  min-width: 110px;
+  padding: 8px 6px;
+  word-break: break-word;
+  overflow-wrap: anywhere;
+}
+
+.sp-tt-grid-table th:nth-child(1),
+.sp-tt-grid-table td:nth-child(1) {
+  width: 52px;
+}
+
+.sp-tt-grid-table th:nth-child(2),
+.sp-tt-grid-table td:nth-child(2) {
+  width: 72px;
+}
+
+.sp-tt-grid-table th:nth-child(7),
+.sp-tt-grid-table td:nth-child(7) {
+  width: 54px;
 }
 
 .sp-tt-day-cell {
   font-weight: 600;
   color: #111827;
   white-space: nowrap;
-  min-width: 64px !important;
 }
 
 .sp-tt-cell {
-  font-size: 12.5px;
-  line-height: 1.4;
+  font-size: 11.5px;
+  line-height: 1.35;
 }
 
 .sp-tt-empty-cell {
@@ -1881,7 +1902,7 @@ code {
 
 .sp-tt-code {
   font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-  font-size: 11.5px;
+  font-size: 11px;
   font-weight: 600;
   color: var(--accent-navy);
 }
@@ -1892,7 +1913,7 @@ code {
 }
 
 .sp-tt-room {
-  font-size: 11.5px;
+  font-size: 11px;
   color: #6b7280;
 }
 
@@ -1900,9 +1921,34 @@ code {
 .sp-cal-table {
   width: 100%;
   border-collapse: collapse;
-  font-size: 12.5px;
+  font-size: 12px;
   table-layout: fixed;
-  min-width: 780px;
+}
+
+/* Hour-wise Class Attendance Matrix & Course-wise Table */
+.sp-att-matrix-table {
+  table-layout: fixed;
+  width: 100%;
+}
+
+.sp-att-matrix-table th,
+.sp-att-matrix-table td {
+  padding: 9px 5px;
+  text-align: center;
+  font-size: 12.5px;
+}
+
+.sp-att-matrix-table th:first-child,
+.sp-att-matrix-table td:first-child {
+  width: 96px;
+  text-align: left;
+  padding-left: 10px;
+}
+
+.sp-course-table th,
+.sp-course-table td {
+  padding: 9px 8px;
+  font-size: 13px;
 }
 
 .sp-cal-table th,
@@ -2470,6 +2516,12 @@ code {
   .sp-form-grid,
   .sp-stepper-grid {
     grid-template-columns: 1fr;
+  }
+
+  .sp-tt-grid-table,
+  .sp-cal-table,
+  .sp-att-matrix-table {
+    min-width: 760px;
   }
 
   .sp-inline-kv-row {

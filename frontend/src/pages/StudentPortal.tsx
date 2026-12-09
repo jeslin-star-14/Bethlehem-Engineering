@@ -1102,7 +1102,7 @@ function ClassAttendanceSection({ token }: { token: string }) {
             </div>
 
             <div className="table-wrap">
-              <table className="sp-table">
+              <table className="sp-table sp-att-matrix-table">
                 <thead>
                   <tr>
                     <th>DATE</th>
@@ -1185,7 +1185,7 @@ function ClassAttendanceSection({ token }: { token: string }) {
           </div>
 
           <div className="table-wrap">
-            <table className="sp-table">
+            <table className="sp-table sp-course-table">
               <thead>
                 <tr>
                   <th>SUBJECT CODE</th>
