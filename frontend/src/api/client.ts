@@ -12,6 +12,7 @@ import type {
   StudentFeesData,
   StudentOtherServicesData,
   StudentPersonalInfoData,
+  SubjectAttendanceSummary,
   UserSummary,
 } from '../types/auth';
 
@@ -188,14 +189,25 @@ export const studentApi = {
   getAttendance(
     token: string,
     subjectCode?: string,
-    statusFilter?: string
+    statusFilter?: string,
+    academicTerm?: string
   ): Promise<StudentAttendanceData> {
     const params = new URLSearchParams();
     if (subjectCode && subjectCode !== 'ALL') params.set('subject_code', subjectCode);
     if (statusFilter && statusFilter !== 'ALL') params.set('status', statusFilter);
+    if (academicTerm) params.set('academic_term', academicTerm);
     const qs = params.toString();
     return request<StudentAttendanceData>(
       `/student/attendance${qs ? `?${qs}` : ''}`,
+      { method: 'GET' },
+      token
+    );
+  },
+
+  getCourseAttendance(token: string, academicTerm?: string): Promise<SubjectAttendanceSummary[]> {
+    const qs = academicTerm ? `?academic_term=${encodeURIComponent(academicTerm)}` : '';
+    return request<SubjectAttendanceSummary[]>(
+      `/student/course-attendance${qs}`,
       { method: 'GET' },
       token
     );

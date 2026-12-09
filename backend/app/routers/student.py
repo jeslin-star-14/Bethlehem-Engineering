@@ -11,6 +11,7 @@ from sqlalchemy.orm import Session, selectinload
 from app.database import get_db
 from app.models import (
     AttendanceRecord,
+    CourseAttendance,
     ExamResult,
     HostelRoommate,
     LeaveApplication,
@@ -165,6 +166,115 @@ def _summarize_attendance(
     )
 
 
+def _current_academic_term(semester: int) -> str:
+    return f"2026-27 {'Even' if semester % 2 == 0 else 'Odd'} Semester"
+
+
+def _course_rows_to_summaries(
+    rows: list[CourseAttendance],
+) -> tuple[int, int, int, int, int, float, float, list[SubjectAttendanceSummary]]:
+    """Convert persisted CourseAttendance ORM rows into overall totals + subject summaries."""
+    present_total = sum(r.present_hours for r in rows)
+    od_total = sum(r.od_hours for r in rows)
+    absent_total = sum(r.absent_hours for r in rows)
+    total_classes = sum(r.total_hours for r in rows)
+    actual_pct = round((present_total / total_classes) * 100, 2) if total_classes > 0 else 100.0
+    od_corrected_pct = (
+        round(((present_total + (od_total * 0.25)) / total_classes) * 100, 2)
+        if total_classes > 0
+        else 100.0
+    )
+    summaries = [
+        SubjectAttendanceSummary(
+            subject_code=r.subject_code,
+            subject_name=r.subject_name,
+            present_classes=r.present_hours,
+            attended_classes=r.present_hours,
+            od_classes=r.od_hours,
+            absent_classes=r.absent_hours,
+            total_classes=r.total_hours,
+            present_percentage=r.present_percentage,
+            percentage=r.od_corrected_percentage,
+            status=r.status,
+        )
+        for r in sorted(rows, key=lambda item: item.subject_code)
+    ]
+    return (
+        present_total,
+        present_total,
+        od_total,
+        absent_total,
+        total_classes,
+        actual_pct,
+        od_corrected_pct,
+        summaries,
+    )
+
+
+def _sync_course_attendance_for_term(
+    db: Session,
+    student_id: int,
+    academic_term: str,
+    summaries: list[SubjectAttendanceSummary],
+) -> list[CourseAttendance]:
+    """Persist computed course-wise attendance summaries into student_course_attendance."""
+    existing_rows = list(
+        db.scalars(
+            select(CourseAttendance).where(
+                CourseAttendance.student_id == student_id,
+                CourseAttendance.academic_term == academic_term,
+            )
+        ).all()
+    )
+    by_code = {row.subject_code: row for row in existing_rows}
+    changed = False
+
+    for s in summaries:
+        row = by_code.get(s.subject_code)
+        if row is None:
+            row = CourseAttendance(
+                student_id=student_id,
+                academic_term=academic_term,
+                subject_code=s.subject_code,
+                subject_name=s.subject_name,
+                total_hours=s.total_classes,
+                present_hours=s.present_classes,
+                od_hours=s.od_classes,
+                absent_hours=s.absent_classes,
+                present_percentage=s.present_percentage,
+                od_corrected_percentage=s.percentage,
+                status=s.status,
+            )
+            db.add(row)
+            by_code[s.subject_code] = row
+            changed = True
+        else:
+            if (
+                row.subject_name != s.subject_name
+                or row.total_hours != s.total_classes
+                or row.present_hours != s.present_classes
+                or row.od_hours != s.od_classes
+                or row.absent_hours != s.absent_classes
+                or row.present_percentage != s.present_percentage
+                or row.od_corrected_percentage != s.percentage
+                or row.status != s.status
+            ):
+                row.subject_name = s.subject_name
+                row.total_hours = s.total_classes
+                row.present_hours = s.present_classes
+                row.od_hours = s.od_classes
+                row.absent_hours = s.absent_classes
+                row.present_percentage = s.present_percentage
+                row.od_corrected_percentage = s.percentage
+                row.status = s.status
+                changed = True
+
+    if changed:
+        db.commit()
+
+    return sorted(by_code.values(), key=lambda item: item.subject_code)
+
+
 def _compute_gpa(rows: list[ExamResult]) -> float:
     total_credits = sum(r.credits for r in rows if r.credits > 0)
     if total_credits == 0:
@@ -271,16 +381,24 @@ def get_student_dashboard(
 ) -> StudentDashboardResponse:
     """Dashboard endpoint focused on live attendance checking and academic overview."""
     user, sp = ctx
+    current_term = _current_academic_term(sp.semester)
     records = list(
         db.scalars(
             select(AttendanceRecord)
-            .where(AttendanceRecord.student_id == sp.id)
+            .where(
+                AttendanceRecord.student_id == sp.id,
+                AttendanceRecord.academic_term == current_term,
+            )
             .order_by(AttendanceRecord.attendance_date.desc(), AttendanceRecord.id.desc())
         ).all()
     )
-    present_total, attended, od_count, absent_count, total, actual_pct, od_corrected_pct, summaries = (
+    present_total, attended, od_count, absent_count, total, actual_pct, _od_corrected_pct, computed_summaries = (
         _summarize_attendance(records)
     )
+    db_course_rows = _sync_course_attendance_for_term(
+        db, sp.id, current_term, computed_summaries
+    )
+    _, _, _, _, _, _, _, summaries = _course_rows_to_summaries(db_course_rows)
 
     pending_leaves = len(
         list(
@@ -477,21 +595,76 @@ def get_personal_info(
 def get_class_attendance(
     subject_code: str | None = Query(default=None),
     attendance_status: str | None = Query(default=None, alias="status"),
+    academic_term: str | None = Query(default=None),
     ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
     db: Session = Depends(get_db),
 ) -> StudentAttendanceResponse:
-    """Return period-wise class attendance log and subject breakdown with optional filters."""
+    """Return period-wise class attendance log and DB-backed course-wise breakdown by term."""
     _user, sp = ctx
+    current_term = _current_academic_term(sp.semester)
+    selected_term = academic_term.strip() if academic_term and academic_term.strip() else current_term
+
+    stored_terms = list(
+        db.scalars(
+            select(CourseAttendance.academic_term)
+            .where(CourseAttendance.student_id == sp.id)
+            .distinct()
+        ).all()
+    )
+    term_options = [current_term] + sorted(
+        {t for t in stored_terms if t != current_term},
+        reverse=True,
+    )
+    if selected_term not in term_options:
+        term_options.append(selected_term)
+
     all_records = list(
         db.scalars(
             select(AttendanceRecord)
-            .where(AttendanceRecord.student_id == sp.id)
+            .where(
+                AttendanceRecord.student_id == sp.id,
+                AttendanceRecord.academic_term == selected_term,
+            )
             .order_by(AttendanceRecord.attendance_date.desc(), AttendanceRecord.id.desc())
         ).all()
     )
-    present_total, attended, od_count, absent_count, total, actual_pct, od_corrected_pct, summaries = (
-        _summarize_attendance(all_records)
-    )
+
+    if all_records:
+        (
+            present_total,
+            attended,
+            od_count,
+            absent_count,
+            total,
+            actual_pct,
+            od_corrected_pct,
+            computed_summaries,
+        ) = _summarize_attendance(all_records)
+        db_course_rows = _sync_course_attendance_for_term(
+            db, sp.id, selected_term, computed_summaries
+        )
+        _, _, _, _, _, _, _, summaries = _course_rows_to_summaries(db_course_rows)
+    else:
+        db_course_rows = list(
+            db.scalars(
+                select(CourseAttendance)
+                .where(
+                    CourseAttendance.student_id == sp.id,
+                    CourseAttendance.academic_term == selected_term,
+                )
+                .order_by(CourseAttendance.subject_code.asc())
+            ).all()
+        )
+        (
+            present_total,
+            attended,
+            od_count,
+            absent_count,
+            total,
+            actual_pct,
+            od_corrected_pct,
+            summaries,
+        ) = _course_rows_to_summaries(db_course_rows)
 
     subjects = [
         {"subject_code": item.subject_code, "subject_name": item.subject_name}
@@ -506,7 +679,6 @@ def get_class_attendance(
         status_clean = attendance_status.strip().upper()
         filtered = [r for r in filtered if r.status.upper() == status_clean]
 
-    current_term = f"2026-27 {'Even' if sp.semester % 2 == 0 else 'Odd'} Semester"
     return StudentAttendanceResponse(
         overall_percentage=actual_pct,
         actual_percentage=actual_pct,
@@ -516,13 +688,40 @@ def get_class_attendance(
         od_classes=od_count,
         absent_classes=absent_count,
         total_classes=total,
-        academic_terms=[current_term, "2025-26 Odd Semester"],
-        selected_term=current_term,
+        academic_terms=term_options,
+        selected_term=selected_term,
         subjects=subjects,
         subject_summary=summaries,
         records=[AttendanceRecordOut.model_validate(r) for r in filtered],
         timetable=_load_student_timetable(db, sp.department, sp.semester),
     )
+
+
+@router.get("/course-attendance", response_model=list[SubjectAttendanceSummary])
+def get_course_wise_attendance(
+    academic_term: str | None = Query(default=None),
+    ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
+    db: Session = Depends(get_db),
+) -> list[SubjectAttendanceSummary]:
+    """Return persisted DB course-wise attendance rows for the selected academic term."""
+    _user, sp = ctx
+    selected_term = (
+        academic_term.strip()
+        if academic_term and academic_term.strip()
+        else _current_academic_term(sp.semester)
+    )
+    rows = list(
+        db.scalars(
+            select(CourseAttendance)
+            .where(
+                CourseAttendance.student_id == sp.id,
+                CourseAttendance.academic_term == selected_term,
+            )
+            .order_by(CourseAttendance.subject_code.asc())
+        ).all()
+    )
+    _, _, _, _, _, _, _, summaries = _course_rows_to_summaries(rows)
+    return summaries
 
 
 @router.get("/exam-results", response_model=StudentExamResultsResponse)

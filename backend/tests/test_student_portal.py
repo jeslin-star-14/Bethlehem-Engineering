@@ -106,6 +106,28 @@ def test_student_dashboard_and_class_attendance(client: TestClient):
     assert cs405["present_percentage"] == 66.67
     assert cs405["percentage"] == 75.0
 
+    # Course-wise attendance is stored in student_course_attendance across academic terms
+    course_curr = client.get("/api/v1/student/course-attendance", headers=headers)
+    assert course_curr.status_code == 200, course_curr.text
+    curr_courses = course_curr.json()
+    assert len(curr_courses) == 5
+    assert any(c["subject_code"] == "CS405" and c["percentage"] == 75.0 for c in curr_courses)
+
+    prev_att = client.get(
+        "/api/v1/student/attendance",
+        params={"academic_term": "2025-26 Odd Semester"},
+        headers=headers,
+    )
+    assert prev_att.status_code == 200, prev_att.text
+    prev_data = prev_att.json()
+    assert prev_data["selected_term"] == "2025-26 Odd Semester"
+    assert len(prev_data["subject_summary"]) == 4
+    cs301 = next(s for s in prev_data["subject_summary"] if s["subject_code"] == "CS301")
+    assert cs301["total_classes"] == 48
+    assert cs301["present_classes"] == 44
+    assert cs301["od_classes"] == 2
+    assert cs301["percentage"] == 92.71
+
 
 def test_student_personal_info_hosteler_and_day_scholar(client: TestClient):
     hosteler_token = _login_student(client, "BET24CS001")

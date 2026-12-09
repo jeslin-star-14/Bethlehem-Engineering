@@ -862,10 +862,9 @@ function ClassAttendanceSection({ token }: { token: string }) {
   }, []);
 
   useEffect(() => {
-    if (data && subTab !== 'timetable' && subTab !== 'calendar') return;
     let active = true;
     studentApi
-      .getAttendance(token)
+      .getAttendance(token, undefined, undefined, selectedTerm || undefined)
       .then((res) => {
         if (!active) return;
         setError(null);
@@ -879,7 +878,7 @@ function ClassAttendanceSection({ token }: { token: string }) {
     return () => {
       active = false;
     };
-  }, [token, subTab]);
+  }, [token, subTab, selectedTerm]);
 
   if (error) return <div className="form-error">{error}</div>;
   if (!data) return <div className="sp-panel">Loading class attendance records...</div>;

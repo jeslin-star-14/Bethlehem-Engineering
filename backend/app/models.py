@@ -1,7 +1,7 @@
 """SQLite ORM models for authentication, students, faculty punching access, and audit logs."""
 
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, DateTime, ForeignKey, Integer, String, Text, UniqueConstraint
+from sqlalchemy import Boolean, DateTime, Float, ForeignKey, Integer, String, Text, UniqueConstraint
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database import Base
@@ -120,6 +120,10 @@ class StudentProfile(Base):
         back_populates="student",
         cascade="all, delete-orphan",
     )
+    course_attendance: Mapped[list["CourseAttendance"]] = relationship(
+        back_populates="student",
+        cascade="all, delete-orphan",
+    )
     exam_results: Mapped[list["ExamResult"]] = relationship(
         back_populates="student",
         cascade="all, delete-orphan",
@@ -191,6 +195,9 @@ class AttendanceRecord(Base):
     id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
     student_id: Mapped[int] = mapped_column(
         Integer, ForeignKey("student_profiles.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    academic_term: Mapped[str] = mapped_column(
+        String(80), default="2026-27 Even Semester", index=True, nullable=False
     )
     attendance_date: Mapped[str] = mapped_column(String(10), index=True, nullable=False)
     period: Mapped[str] = mapped_column(String(40), nullable=False)
@@ -356,6 +363,42 @@ class TimetableSlot(Base):
     updated_at: Mapped[datetime] = mapped_column(
         DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
     )
+
+
+class CourseAttendance(Base):
+    """Persisted course-wise attendance summary per student and academic term."""
+
+    __tablename__ = "student_course_attendance"
+    __table_args__ = (
+        UniqueConstraint(
+            "student_id",
+            "academic_term",
+            "subject_code",
+            name="uq_student_term_subject",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    student_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("student_profiles.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    academic_term: Mapped[str] = mapped_column(
+        String(80), default="2026-27 Even Semester", index=True, nullable=False
+    )
+    subject_code: Mapped[str] = mapped_column(String(30), index=True, nullable=False)
+    subject_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    total_hours: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    present_hours: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    od_hours: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    absent_hours: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    present_percentage: Mapped[float] = mapped_column(Float, default=100.0, nullable=False)
+    od_corrected_percentage: Mapped[float] = mapped_column(Float, default=100.0, nullable=False)
+    status: Mapped[str] = mapped_column(String(30), default="Eligible", nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )
+
+    student: Mapped["StudentProfile"] = relationship(back_populates="course_attendance")
 
 
 

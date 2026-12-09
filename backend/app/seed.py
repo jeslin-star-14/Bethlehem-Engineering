@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 
 from app.models import (
     AttendanceRecord,
+    CourseAttendance,
     ExamResult,
     FacultyProfile,
     HostelRoommate,
@@ -77,6 +78,17 @@ def ensure_sqlite_columns(engine: Engine) -> None:
         for col_name, col_def in required_columns.items():
             if col_name not in cols:
                 conn.execute(text(f"ALTER TABLE student_profiles ADD COLUMN {col_name} {col_def}"))
+
+        att_cols = {
+            row[1] for row in conn.execute(text("PRAGMA table_info(student_attendance_records)"))
+        }
+        if att_cols and "academic_term" not in att_cols:
+            conn.execute(
+                text(
+                    "ALTER TABLE student_attendance_records "
+                    "ADD COLUMN academic_term VARCHAR(80) NOT NULL DEFAULT '2026-27 Even Semester'"
+                )
+            )
 
 
 def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hosteler: bool) -> None:
@@ -232,16 +244,103 @@ def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hostel
                 ("2026-12-02", "Period 1 (09:00)", "EC202", "Signals & Systems", "PRESENT", "Ms. Divya Thomas"),
                 ("2026-12-02", "Period 2 (09:55)", "EC203", "Digital Logic Design", "PRESENT", "Mr. Robin Paul"),
             ]
+        current_term = f"2026-27 {'Even' if profile.semester % 2 == 0 else 'Odd'} Semester"
         for att_date, period, code, name, att_status, faculty in rows:
             db.add(
                 AttendanceRecord(
                     student_id=profile.id,
+                    academic_term=current_term,
                     attendance_date=att_date,
                     period=period,
                     subject_code=code,
                     subject_name=name,
                     status=att_status,
                     marked_by=faculty,
+                )
+            )
+        db.flush()
+
+    has_course_attendance = db.scalar(
+        select(CourseAttendance.id).where(CourseAttendance.student_id == profile.id).limit(1)
+    )
+    if not has_course_attendance:
+        current_term = f"2026-27 {'Even' if profile.semester % 2 == 0 else 'Odd'} Semester"
+        att_rows = list(
+            db.scalars(
+                select(AttendanceRecord).where(
+                    AttendanceRecord.student_id == profile.id,
+                    AttendanceRecord.academic_term == current_term,
+                )
+            ).all()
+        )
+        grouped: dict[tuple[str, str], dict[str, int]] = {}
+        for r in att_rows:
+            bucket = grouped.setdefault(
+                (r.subject_code, r.subject_name),
+                {"present": 0, "od": 0, "absent": 0, "total": 0},
+            )
+            bucket["total"] += 1
+            st = (r.status or "").strip().upper()
+            if st in {"PRESENT", "P"}:
+                bucket["present"] += 1
+            elif st in {"OD", "O", "ON DUTY"}:
+                bucket["od"] += 1
+            else:
+                bucket["absent"] += 1
+
+        for (code, name), counts in sorted(grouped.items()):
+            tot = counts["total"]
+            pres = counts["present"]
+            od_c = counts["od"]
+            ab_c = counts["absent"]
+            p_pct = round((pres / tot) * 100, 2) if tot > 0 else 100.0
+            od_pct = round(((pres + od_c * 0.25) / tot) * 100, 2) if tot > 0 else 100.0
+            db.add(
+                CourseAttendance(
+                    student_id=profile.id,
+                    academic_term=current_term,
+                    subject_code=code,
+                    subject_name=name,
+                    total_hours=tot,
+                    present_hours=pres,
+                    od_hours=od_c,
+                    absent_hours=ab_c,
+                    present_percentage=p_pct,
+                    od_corrected_percentage=od_pct,
+                    status="Eligible" if od_pct >= 75.0 else "Low Attendance",
+                )
+            )
+
+        prev_term = "2025-26 Odd Semester"
+        if profile.department.startswith("Computer Science"):
+            prev_courses = [
+                ("CS301", "Data Structures", 48, 44, 2, 2),
+                ("CS302", "Digital Logic & Computer Design", 42, 37, 0, 5),
+                ("CS303", "Discrete Mathematics", 45, 39, 1, 5),
+                ("CS304", "Object Oriented Programming", 40, 36, 0, 4),
+            ]
+        else:
+            prev_courses = [
+                ("EC101", "Basic Electronics", 44, 39, 1, 4),
+                ("MA101", "Engineering Mathematics I", 46, 42, 0, 4),
+                ("PH101", "Applied Physics", 40, 34, 2, 4),
+            ]
+        for code, name, tot, pres, od_c, ab_c in prev_courses:
+            p_pct = round((pres / tot) * 100, 2) if tot > 0 else 100.0
+            od_pct = round(((pres + od_c * 0.25) / tot) * 100, 2) if tot > 0 else 100.0
+            db.add(
+                CourseAttendance(
+                    student_id=profile.id,
+                    academic_term=prev_term,
+                    subject_code=code,
+                    subject_name=name,
+                    total_hours=tot,
+                    present_hours=pres,
+                    od_hours=od_c,
+                    absent_hours=ab_c,
+                    present_percentage=p_pct,
+                    od_corrected_percentage=od_pct,
+                    status="Eligible" if od_pct >= 75.0 else "Low Attendance",
                 )
             )
 
