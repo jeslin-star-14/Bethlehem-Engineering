@@ -1,0 +1,893 @@
+import React, { useCallback, useEffect, useMemo, useState } from 'react';
+import {
+  CalendarCheck,
+  CalendarPlus,
+  CheckCircle2,
+  Clock,
+  Fingerprint,
+  LayoutDashboard,
+  Users,
+  X,
+} from 'lucide-react';
+import { ApiError, facultyApi, timetableApi } from '../api/client';
+import { PortalBrandLogo } from '../components/BrandLogo';
+import { useAuth } from '../context/AuthContext';
+import type {
+  FacultyMarkedRecord,
+  FacultyRosterStudent,
+  FacultyWorkspaceData,
+  TimetableSlotRecord,
+} from '../types/auth';
+
+type FacultySectionKey = 'overview' | 'attendance' | 'timetable';
+type MarkCode = 'PRESENT' | 'ABSENT' | 'OD' | 'MEDICAL';
+
+const TIMETABLE_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const;
+const TIMETABLE_HOURS = [1, 2, 3, 4, 5, 6, 7, 8, 9] as const;
+
+const DEFAULT_HOUR_TIMES: Record<number, { label: string; time: string }> = {
+  1: { label: 'Assembly', time: '08:30 - 09:00' },
+  2: { label: 'Hour 2', time: '09:10 - 10:00' },
+  3: { label: 'Hour 3', time: '10:05 - 10:55' },
+  4: { label: 'Hour 4', time: '11:00 - 11:50' },
+  5: { label: 'Hour 5', time: '11:55 - 12:45' },
+  6: { label: 'Hour 6', time: '01:00 - 01:50' },
+  7: { label: 'Hour 7', time: '02:00 - 02:50' },
+  8: { label: 'Hour 8', time: '02:55 - 03:45' },
+  9: { label: 'Hour 9', time: '03:50 - 04:40' },
+};
+
+function _todayISO(): string {
+  const now = new Date();
+  const y = now.getFullYear();
+  const m = String(now.getMonth() + 1).padStart(2, '0');
+  const d = String(now.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
+function _weekdayShortFromISO(isoDate: string): string {
+  const parts = isoDate.split('-').map(Number);
+  if (parts.length !== 3 || parts.some(Number.isNaN)) return 'Mon';
+  const d = new Date(parts[0], parts[1] - 1, parts[2]);
+  const names = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+  const name = names[d.getDay()];
+  return TIMETABLE_DAYS.includes(name as (typeof TIMETABLE_DAYS)[number]) ? name : 'Mon';
+}
+
+function _markBadge(status: string): { label: string; cls: string } {
+  const up = status.trim().toUpperCase();
+  if (up === 'PRESENT' || up === 'P') return { label: 'P', cls: 'ok' };
+  if (up === 'OD' || up === 'O') return { label: 'O', cls: 'warn' };
+  if (up === 'MEDICAL' || up === 'ML' || up === 'M') return { label: 'M', cls: 'info' };
+  return { label: 'U', cls: 'bad' };
+}
+
+function _periodHour(period: string): number | null {
+  if (/assembly/i.test(period)) return 1;
+  const m = period.match(/(\d+)/);
+  if (!m) return null;
+  const n = Number(m[1]);
+  return n >= 1 && n <= 9 ? n : null;
+}
+
+export function FacultyPortalView({
+  mobileOpen = false,
+  onCloseMobile,
+}: {
+  mobileOpen?: boolean;
+  onCloseMobile?: () => void;
+}) {
+  const { session } = useAuth();
+  const token = session?.token || '';
+  const fp = session?.user.faculty_profile;
+
+  const [section, setSection] = useState<FacultySectionKey>('attendance');
+  const [workspace, setWorkspace] = useState<FacultyWorkspaceData | null>(null);
+  const [department, setDepartment] = useState<string>(fp?.department || 'Computer Science & Engineering');
+  const [semester, setSemester] = useState<number>(4);
+  const [slots, setSlots] = useState<TimetableSlotRecord[]>([]);
+  const [students, setStudents] = useState<FacultyRosterStudent[]>([]);
+  const [markedRecords, setMarkedRecords] = useState<FacultyMarkedRecord[]>([]);
+  const [loadError, setLoadError] = useState<string | null>(null);
+
+  // Class Attendance Entry state
+  const [attDate, setAttDate] = useState<string>(() => _todayISO());
+  const [attHour, setAttHour] = useState<number>(2);
+  const [subjectCode, setSubjectCode] = useState<string>('');
+  const [subjectName, setSubjectName] = useState<string>('');
+  const [marksByStudent, setMarksByStudent] = useState<Record<number, MarkCode>>({});
+  const [attSaving, setAttSaving] = useState(false);
+  const [attMessage, setAttMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+
+  // HOD Timetable Editor state
+  const [editDay, setEditDay] = useState<string>('Mon');
+  const [editHour, setEditHour] = useState<number>(5);
+  const [editCode, setEditCode] = useState<string>('');
+  const [editName, setEditName] = useState<string>('');
+  const [editRoom, setEditRoom] = useState<string>('');
+  const [editTime, setEditTime] = useState<string>(DEFAULT_HOUR_TIMES[5].time);
+  const [ttSaving, setTtSaving] = useState(false);
+  const [ttMessage, setTtMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+
+  useEffect(() => {
+    if (!token) return;
+    facultyApi
+      .getWorkspace(token)
+      .then((ws) => {
+        setWorkspace(ws);
+        setDepartment(ws.department);
+        const defaultSem = ws.available_semesters.includes(4)
+          ? 4
+          : ws.available_semesters[0] || 4;
+        setSemester(defaultSem);
+      })
+      .catch((err) => {
+        setLoadError(err instanceof ApiError ? err.message : 'Unable to load faculty workspace.');
+      });
+  }, [token]);
+
+  const reloadClassContext = useCallback(async () => {
+    if (!token || !department) return;
+    try {
+      setLoadError(null);
+      const [ttRows, rosterRows, markedRows] = await Promise.all([
+        facultyApi.getTimetable(token, department, semester),
+        facultyApi.listStudents(token, department, semester),
+        facultyApi.listMarkedAttendance(token, department, semester, attDate),
+      ]);
+      setSlots(ttRows);
+      setStudents(rosterRows);
+      setMarkedRecords(markedRows);
+
+      const initialMarks: Record<number, MarkCode> = {};
+      for (const st of rosterRows) {
+        const existingForHour = markedRows.find(
+          (r) => r.student_id === st.student_id && _periodHour(r.period) === attHour
+        );
+        if (existingForHour) {
+          const stUpper = existingForHour.status.toUpperCase();
+          initialMarks[st.student_id] =
+            stUpper === 'OD' || stUpper === 'MEDICAL' || stUpper === 'ABSENT'
+              ? (stUpper as MarkCode)
+              : 'PRESENT';
+        } else {
+          initialMarks[st.student_id] = 'PRESENT';
+        }
+      }
+      setMarksByStudent(initialMarks);
+    } catch (err) {
+      setLoadError(err instanceof ApiError ? err.message : 'Unable to load class data.');
+    }
+  }, [token, department, semester, attDate, attHour]);
+
+  useEffect(() => {
+    reloadClassContext();
+  }, [reloadClassContext]);
+
+  const slotMap = useMemo(() => {
+    const map = new Map<string, TimetableSlotRecord>();
+    for (const s of slots) {
+      map.set(`${s.day_of_week}:${s.hour_number}`, s);
+    }
+    return map;
+  }, [slots]);
+
+  const selectedWeekday = useMemo(() => _weekdayShortFromISO(attDate), [attDate]);
+
+  // Auto-populate subject from HOD's timetable for the chosen weekday + hour
+  useEffect(() => {
+    const existingMarked = markedRecords.find((r) => _periodHour(r.period) === attHour);
+    if (existingMarked) {
+      setSubjectCode(existingMarked.subject_code);
+      setSubjectName(existingMarked.subject_name);
+      return;
+    }
+    const scheduled = slotMap.get(`${selectedWeekday}:${attHour}`);
+    if (scheduled) {
+      setSubjectCode(scheduled.subject_code);
+      setSubjectName(scheduled.subject_name);
+    } else {
+      setSubjectCode('');
+      setSubjectName('');
+    }
+  }, [selectedWeekday, attHour, slotMap, markedRecords]);
+
+  const handleSelectTimetableCell = (day: string, hr: number) => {
+    setEditDay(day);
+    setEditHour(hr);
+    const existing = slotMap.get(`${day}:${hr}`);
+    if (existing) {
+      setEditCode(existing.subject_code);
+      setEditName(existing.subject_name);
+      setEditRoom(existing.room);
+      setEditTime(existing.time_slot);
+    } else {
+      setEditCode('');
+      setEditName('');
+      setEditRoom('');
+      setEditTime(DEFAULT_HOUR_TIMES[hr]?.time || '09:10 - 10:00');
+    }
+    setTtMessage(null);
+  };
+
+  const handleSaveTimetableSlot = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editCode.trim() || !editName.trim() || !editRoom.trim()) {
+      setTtMessage({ kind: 'err', text: 'Subject code, subject name, and room are required.' });
+      return;
+    }
+    try {
+      setTtSaving(true);
+      setTtMessage(null);
+      await timetableApi.upsertSlot(token, {
+        department,
+        semester,
+        day_of_week: editDay,
+        hour_number: editHour,
+        subject_code: editCode.trim().toUpperCase(),
+        subject_name: editName.trim(),
+        room: editRoom.trim(),
+        time_slot: editTime.trim() || undefined,
+      });
+      await reloadClassContext();
+      setTtMessage({
+        kind: 'ok',
+        text: `Saved ${editDay} Hour ${editHour} (${editCode.trim().toUpperCase()}) to timetable.`,
+      });
+    } catch (err) {
+      setTtMessage({
+        kind: 'err',
+        text: err instanceof ApiError ? err.message : 'Unable to save timetable slot.',
+      });
+    } finally {
+      setTtSaving(false);
+    }
+  };
+
+  const handleClearTimetableSlot = async () => {
+    try {
+      setTtSaving(true);
+      setTtMessage(null);
+      await timetableApi.clearSlot(token, department, semester, editDay, editHour);
+      await reloadClassContext();
+      setEditCode('');
+      setEditName('');
+      setEditRoom('');
+      setTtMessage({ kind: 'ok', text: `Cleared ${editDay} Hour ${editHour}.` });
+    } catch (err) {
+      setTtMessage({
+        kind: 'err',
+        text: err instanceof ApiError ? err.message : 'Unable to clear slot.',
+      });
+    } finally {
+      setTtSaving(false);
+    }
+  };
+
+  const handleSaveClassAttendance = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!students.length) {
+      setAttMessage({ kind: 'err', text: 'No active students found in this department and semester.' });
+      return;
+    }
+    if (!subjectCode.trim() || !subjectName.trim()) {
+      setAttMessage({
+        kind: 'err',
+        text: 'Select a scheduled timetable hour or enter Subject Code and Subject Name.',
+      });
+      return;
+    }
+    try {
+      setAttSaving(true);
+      setAttMessage(null);
+      const res = await facultyApi.markAttendance(token, {
+        department,
+        semester,
+        attendance_date: attDate,
+        hour_number: attHour,
+        subject_code: subjectCode.trim().toUpperCase(),
+        subject_name: subjectName.trim(),
+        entries: students.map((st) => ({
+          student_id: st.student_id,
+          status: marksByStudent[st.student_id] || 'PRESENT',
+        })),
+      });
+      await reloadClassContext();
+      setAttMessage({
+        kind: 'ok',
+        text: `Saved ${res.period} (${res.subject_code}) for ${res.saved_count} student(s) on ${res.attendance_date}. Course-wise & actual attendance updated.`,
+      });
+    } catch (err) {
+      setAttMessage({
+        kind: 'err',
+        text: err instanceof ApiError ? err.message : 'Unable to save class attendance.',
+      });
+    } finally {
+      setAttSaving(false);
+    }
+  };
+
+  const handleNavClick = (key: FacultySectionKey) => {
+    setSection(key);
+    onCloseMobile?.();
+  };
+
+  const canManageTimetable = workspace?.can_manage_timetable ?? session?.user.role === 'HOD';
+  const navItems: Array<{ key: FacultySectionKey; label: string; icon: React.ReactNode }> = [
+    { key: 'attendance', label: 'Mark Class Attendance', icon: <CalendarCheck size={16} /> },
+    {
+      key: 'timetable',
+      label: canManageTimetable ? 'HOD Timetable Setup' : 'Class Timetable',
+      icon: <CalendarPlus size={16} />,
+    },
+    { key: 'overview', label: 'Staff Overview', icon: <LayoutDashboard size={16} /> },
+  ];
+
+  const deptOptions = workspace?.available_departments?.length
+    ? workspace.available_departments
+    : [department];
+  const semOptions = workspace?.available_semesters?.length
+    ? workspace.available_semesters
+    : [1, 2, 3, 4, 5, 6, 7, 8];
+
+  return (
+    <div className="sp-layout">
+      {mobileOpen && (
+        <div className="sp-drawer-backdrop" onClick={onCloseMobile} aria-hidden="true" />
+      )}
+
+      <aside
+        className={`sp-sidebar ${mobileOpen ? 'open' : ''}`}
+        aria-label="Faculty Portal Navigation"
+      >
+        <div className="sp-drawer-head">
+          <PortalBrandLogo size="sm" />
+          <button
+            type="button"
+            className="sp-drawer-close"
+            onClick={onCloseMobile}
+            aria-label="Close navigation menu"
+          >
+            <X size={18} />
+          </button>
+        </div>
+
+        <div className="sp-student-meta">
+          <div className="sp-student-name">{session?.user.full_name}</div>
+          <div className="sp-student-sub">
+            {fp ? `${fp.staff_code} · ${session?.user.role}` : session?.user.role}
+          </div>
+          {fp && <div className="sp-student-dept">{fp.department}</div>}
+        </div>
+
+        <nav className="sp-nav">
+          {navItems.map((item) => (
+            <button
+              key={item.key}
+              type="button"
+              className={`sp-nav-btn ${section === item.key ? 'active' : ''}`}
+              onClick={() => handleNavClick(item.key)}
+            >
+              <span className="sp-nav-icon">{item.icon}</span>
+              <span>{item.label}</span>
+            </button>
+          ))}
+        </nav>
+      </aside>
+
+      <section className="sp-workspace">
+        {loadError && <div className="form-error">{loadError}</div>}
+
+        {section === 'attendance' && (
+          <div className="sp-section-stack">
+            <div className="sp-section-header">
+              <div>
+                <h1 className="sp-page-title">Mark Class Attendance</h1>
+                <p className="sp-page-subtitle">
+                  Hour-wise attendance entered here updates student Class Attendance & Course-wise
+                  Attendance in real time.
+                </p>
+              </div>
+            </div>
+
+            <form className="sp-panel" onSubmit={handleSaveClassAttendance}>
+              <div className="fp-controls-grid">
+                <label className="fp-field">
+                  <span>Department</span>
+                  <select
+                    className="plain-input"
+                    value={department}
+                    onChange={(e) => setDepartment(e.target.value)}
+                    disabled={deptOptions.length <= 1}
+                  >
+                    {deptOptions.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="fp-field">
+                  <span>Semester</span>
+                  <select
+                    className="plain-input"
+                    value={semester}
+                    onChange={(e) => setSemester(Number(e.target.value))}
+                  >
+                    {semOptions.map((s) => (
+                      <option key={s} value={s}>
+                        Semester {s}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="fp-field">
+                  <span>Date ({selectedWeekday})</span>
+                  <input
+                    type="date"
+                    className="plain-input"
+                    value={attDate}
+                    onChange={(e) => setAttDate(e.target.value)}
+                    required
+                  />
+                </label>
+
+                <label className="fp-field">
+                  <span>Class Hour (from HOD Timetable)</span>
+                  <select
+                    className="plain-input"
+                    value={attHour}
+                    onChange={(e) => setAttHour(Number(e.target.value))}
+                  >
+                    {TIMETABLE_HOURS.map((hr) => {
+                      const slot = slotMap.get(`${selectedWeekday}:${hr}`);
+                      const suffix = slot ? `${slot.subject_code} (${slot.room})` : 'Empty / Extra';
+                      return (
+                        <option key={hr} value={hr}>
+                          {DEFAULT_HOUR_TIMES[hr].label} · {suffix}
+                        </option>
+                      );
+                    })}
+                  </select>
+                </label>
+
+                <label className="fp-field">
+                  <span>Subject Code</span>
+                  <input
+                    type="text"
+                    className="plain-input"
+                    placeholder="e.g. CS401"
+                    value={subjectCode}
+                    onChange={(e) => setSubjectCode(e.target.value.toUpperCase())}
+                    required
+                  />
+                </label>
+
+                <label className="fp-field">
+                  <span>Subject Name</span>
+                  <input
+                    type="text"
+                    className="plain-input"
+                    placeholder="e.g. Operating Systems"
+                    value={subjectName}
+                    onChange={(e) => setSubjectName(e.target.value)}
+                    required
+                  />
+                </label>
+              </div>
+
+              <div className="fp-toolbar-row">
+                <div className="sp-att-legend" style={{ marginTop: 0 }}>
+                  <span className="sp-att-legend-item">
+                    <span className="sp-status ok">P</span> Present
+                  </span>
+                  <span className="sp-att-legend-item">
+                    <span className="sp-status warn">O</span> OD (1/4 in OD Corrected)
+                  </span>
+                  <span className="sp-att-legend-item">
+                    <span className="sp-status info">M</span> Medical
+                  </span>
+                  <span className="sp-att-legend-item">
+                    <span className="sp-status bad">U</span> Absent
+                  </span>
+                </div>
+                <button
+                  type="button"
+                  className="sp-day-btn"
+                  onClick={() => {
+                    const allP: Record<number, MarkCode> = {};
+                    students.forEach((st) => {
+                      allP[st.student_id] = 'PRESENT';
+                    });
+                    setMarksByStudent(allP);
+                  }}
+                >
+                  Mark All Present (P)
+                </button>
+              </div>
+
+              <div className="table-wrap">
+                <table className="sp-table">
+                  <thead>
+                    <tr>
+                      <th>Register No</th>
+                      <th>Student Name</th>
+                      <th>Section</th>
+                      <th>Attendance Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {students.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="sp-empty-cell">
+                          No active students found for {department} Semester {semester}.
+                        </td>
+                      </tr>
+                    ) : (
+                      students.map((st) => {
+                        const current = marksByStudent[st.student_id] || 'PRESENT';
+                        return (
+                          <tr key={st.student_id}>
+                            <td className="sp-mono">{st.reg_no}</td>
+                            <td>{st.full_name}</td>
+                            <td>{st.section}</td>
+                            <td>
+                              <div className="fp-mark-group" role="group" aria-label={`Status for ${st.reg_no}`}>
+                                {(
+                                  [
+                                    { code: 'PRESENT', label: 'P', tone: 'ok' },
+                                    { code: 'ABSENT', label: 'U', tone: 'bad' },
+                                    { code: 'OD', label: 'O', tone: 'warn' },
+                                    { code: 'MEDICAL', label: 'M', tone: 'info' },
+                                  ] as const
+                                ).map((opt) => (
+                                  <button
+                                    key={opt.code}
+                                    type="button"
+                                    className={`fp-mark-btn ${opt.tone} ${current === opt.code ? 'active' : ''}`}
+                                    onClick={() =>
+                                      setMarksByStudent((prev) => ({
+                                        ...prev,
+                                        [st.student_id]: opt.code,
+                                      }))
+                                    }
+                                  >
+                                    {opt.label}
+                                  </button>
+                                ))}
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {attMessage && (
+                <div className={attMessage.kind === 'ok' ? 'form-success' : 'form-error'}>
+                  {attMessage.text}
+                </div>
+              )}
+
+              <div className="fp-actions-row">
+                <button type="submit" className="btn-admin-dark sp-btn" disabled={attSaving || students.length === 0}>
+                  {attSaving ? 'Saving...' : 'Save Class Attendance'}
+                </button>
+              </div>
+            </form>
+
+            <div className="sp-panel">
+              <h2 className="sp-panel-title">Marked Records for {attDate}</h2>
+              <div className="table-wrap">
+                <table className="sp-table">
+                  <thead>
+                    <tr>
+                      <th>Register No</th>
+                      <th>Student</th>
+                      <th>Hour</th>
+                      <th>Course</th>
+                      <th>Mark</th>
+                      <th>Marked By</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {markedRecords.length === 0 ? (
+                      <tr>
+                        <td colSpan={6} className="sp-empty-cell">
+                          No attendance saved yet on {attDate} for Semester {semester}.
+                        </td>
+                      </tr>
+                    ) : (
+                      markedRecords.map((rec) => {
+                        const badge = _markBadge(rec.status);
+                        return (
+                          <tr key={rec.id}>
+                            <td className="sp-mono">{rec.reg_no}</td>
+                            <td>{rec.student_name}</td>
+                            <td>{rec.period}</td>
+                            <td>
+                              <span className="sp-mono">{rec.subject_code}</span> · {rec.subject_name}
+                            </td>
+                            <td>
+                              <span className={`sp-status ${badge.cls}`}>{badge.label}</span>
+                            </td>
+                            <td>{rec.marked_by}</td>
+                          </tr>
+                        );
+                      })
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {section === 'timetable' && (
+          <div className="sp-section-stack">
+            <div className="sp-section-header">
+              <div>
+                <h1 className="sp-page-title">
+                  {canManageTimetable ? 'HOD Timetable Management' : 'Department Timetable'}
+                </h1>
+                <p className="sp-page-subtitle">
+                  {canManageTimetable
+                    ? 'Click any empty or scheduled cell below to assign or update class hours. Changes appear immediately for faculty and students.'
+                    : 'Configured by HOD / Administration. Faculty can select these scheduled hours when marking class attendance.'}
+                </p>
+              </div>
+            </div>
+
+            <div className="sp-panel">
+              <div className="sp-panel-head-row">
+                <div className="sp-filter-bar">
+                  <div className="sp-filter-inline">
+                    <label htmlFor="tt-dept-select">Department</label>
+                    <select
+                      id="tt-dept-select"
+                      className="plain-input sp-select-compact"
+                      value={department}
+                      onChange={(e) => setDepartment(e.target.value)}
+                      disabled={deptOptions.length <= 1}
+                    >
+                      {deptOptions.map((d) => (
+                        <option key={d} value={d}>
+                          {d}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="sp-filter-inline">
+                    <label htmlFor="tt-sem-select">Semester</label>
+                    <select
+                      id="tt-sem-select"
+                      className="plain-input sp-select-compact"
+                      value={semester}
+                      onChange={(e) => setSemester(Number(e.target.value))}
+                    >
+                      {semOptions.map((s) => (
+                        <option key={s} value={s}>
+                          Semester {s}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                </div>
+              </div>
+
+              {canManageTimetable && (
+                <form className="fp-tt-editor" onSubmit={handleSaveTimetableSlot}>
+                  <div className="fp-controls-grid">
+                    <label className="fp-field">
+                      <span>Day</span>
+                      <select
+                        className="plain-input"
+                        value={editDay}
+                        onChange={(e) => handleSelectTimetableCell(e.target.value, editHour)}
+                      >
+                        {TIMETABLE_DAYS.map((d) => (
+                          <option key={d} value={d}>
+                            {d}
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="fp-field">
+                      <span>Hour</span>
+                      <select
+                        className="plain-input"
+                        value={editHour}
+                        onChange={(e) => handleSelectTimetableCell(editDay, Number(e.target.value))}
+                      >
+                        {TIMETABLE_HOURS.map((hr) => (
+                          <option key={hr} value={hr}>
+                            HOUR {hr} ({DEFAULT_HOUR_TIMES[hr].time})
+                          </option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="fp-field">
+                      <span>Subject Code</span>
+                      <input
+                        type="text"
+                        className="plain-input"
+                        placeholder="e.g. CS406"
+                        value={editCode}
+                        onChange={(e) => setEditCode(e.target.value.toUpperCase())}
+                      />
+                    </label>
+                    <label className="fp-field">
+                      <span>Subject Name</span>
+                      <input
+                        type="text"
+                        className="plain-input"
+                        placeholder="e.g. Cloud Computing"
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                      />
+                    </label>
+                    <label className="fp-field">
+                      <span>Room / Lab</span>
+                      <input
+                        type="text"
+                        className="plain-input"
+                        placeholder="e.g. CSE-204"
+                        value={editRoom}
+                        onChange={(e) => setEditRoom(e.target.value)}
+                      />
+                    </label>
+                    <label className="fp-field">
+                      <span>Time Slot</span>
+                      <input
+                        type="text"
+                        className="plain-input"
+                        value={editTime}
+                        onChange={(e) => setEditTime(e.target.value)}
+                      />
+                    </label>
+                  </div>
+
+                  {ttMessage && (
+                    <div className={ttMessage.kind === 'ok' ? 'form-success' : 'form-error'}>
+                      {ttMessage.text}
+                    </div>
+                  )}
+
+                  <div className="fp-actions-row">
+                    <button type="submit" className="btn-admin-dark sp-btn" disabled={ttSaving}>
+                      {ttSaving ? 'Saving...' : 'Save Timetable Slot'}
+                    </button>
+                    {slotMap.has(`${editDay}:${editHour}`) && (
+                      <button
+                        type="button"
+                        className="sp-day-btn"
+                        disabled={ttSaving}
+                        onClick={handleClearTimetableSlot}
+                      >
+                        Clear Slot
+                      </button>
+                    )}
+                  </div>
+                </form>
+              )}
+
+              <div className="table-wrap">
+                <table className="sp-table sp-tt-grid-table">
+                  <thead>
+                    <tr>
+                      <th>DAY</th>
+                      {TIMETABLE_HOURS.map((hr) => (
+                        <th key={hr}>HOUR {hr}</th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {TIMETABLE_DAYS.map((day) => (
+                      <tr key={day}>
+                        <td className="sp-tt-day-cell">{day.toUpperCase()}</td>
+                        {TIMETABLE_HOURS.map((hr) => {
+                          const slot = slotMap.get(`${day}:${hr}`);
+                          const isSelected = canManageTimetable && editDay === day && editHour === hr;
+                          return (
+                            <td
+                              key={hr}
+                              className={`${slot ? 'sp-tt-cell' : 'sp-tt-empty-cell'} ${
+                                canManageTimetable ? 'fp-tt-clickable' : ''
+                              } ${isSelected ? 'fp-tt-selected' : ''}`}
+                              onClick={
+                                canManageTimetable
+                                  ? () => handleSelectTimetableCell(day, hr)
+                                  : undefined
+                              }
+                            >
+                              {slot ? (
+                                slot.subject_code === 'ASM' ? (
+                                  <span className="sp-tt-asm">Assembly</span>
+                                ) : (
+                                  <>
+                                    <div className="sp-tt-code">{slot.subject_code}</div>
+                                    <div className="sp-tt-name">{slot.subject_name}</div>
+                                    <div className="sp-tt-room">{slot.room}</div>
+                                  </>
+                                )
+                              ) : canManageTimetable ? (
+                                <span className="fp-empty-hint">+ Add</span>
+                              ) : null}
+                            </td>
+                          );
+                        })}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {section === 'overview' && (
+          <div className="portal-grid">
+            <div className="portal-card">
+              <h2>
+                <Users size={20} /> Faculty / Staff Workspace
+              </h2>
+              <p className="muted-copy">
+                Signed in with administration-issued credentials. Use the sidebar to mark class
+                attendance{canManageTimetable ? ' or configure HOD timetable hours' : ''}.
+              </p>
+              {fp && (
+                <div className="kv-grid">
+                  <div>
+                    <span>Staff Code</span>
+                    <strong>{fp.staff_code}</strong>
+                  </div>
+                  <div>
+                    <span>Department</span>
+                    <strong>{fp.department}</strong>
+                  </div>
+                  <div>
+                    <span>Designation</span>
+                    <strong>{fp.designation}</strong>
+                  </div>
+                  <div>
+                    <span>Role Access</span>
+                    <strong>{canManageTimetable ? 'HOD (Timetable + Attendance)' : 'Faculty (Attendance)'}</strong>
+                  </div>
+                </div>
+              )}
+            </div>
+
+            <div className="portal-card">
+              <h2>
+                <Fingerprint size={20} /> Biometric Punching Machine Access
+              </h2>
+              {fp && (
+                <div className="biometric-box">
+                  <div className="bio-status-row">
+                    {fp.biometric_access_enabled ? (
+                      <span className="badge-success">
+                        <CheckCircle2 size={14} /> Active ({fp.biometric_sync_status})
+                      </span>
+                    ) : (
+                      <span className="badge-warn">
+                        <Clock size={14} /> {fp.biometric_sync_status} (To Be Configured Later)
+                      </span>
+                    )}
+                  </div>
+                  <p className="muted-copy">
+                    Punching Machine ID:{' '}
+                    <strong>{fp.punching_machine_id || 'Pending Hardware Assignment'}</strong>
+                  </p>
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

@@ -140,3 +140,13 @@ def require_timetable_manager(current_user: User = Depends(get_current_user)) ->
             detail="HOD or higher management privileges required to configure timetable hours.",
         )
     return current_user
+
+
+def require_faculty_member(current_user: User = Depends(get_current_user)) -> User:
+    """Ensure the caller belongs to Faculty / HOD / Administration roles."""
+    if current_user.role not in (FACULTY_ROLES | ADMIN_ROLES):
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Faculty or HOD portal privileges required.",
+        )
+    return current_user

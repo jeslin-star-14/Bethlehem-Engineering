@@ -391,3 +391,52 @@ export interface StudentFeesData {
     status: string;
   }>;
 }
+
+export interface FacultyWorkspaceData {
+  staff_code: string;
+  full_name: string;
+  role: string;
+  department: string;
+  designation: string;
+  is_mentor: boolean;
+  can_manage_timetable: boolean;
+  available_departments: string[];
+  available_semesters: number[];
+}
+
+export interface TimetableSlotRecord {
+  id: number;
+  department: string;
+  semester: number;
+  day_of_week: string;
+  hour_number: number;
+  start_hour: number;
+  period_label: string;
+  time_slot: string;
+  subject_code: string;
+  subject_name: string;
+  room: string;
+}
+
+export interface FacultyRosterStudent {
+  student_id: number;
+  reg_no: string;
+  full_name: string;
+  department: string;
+  semester: number;
+  section: string;
+}
+
+export interface FacultyMarkedRecord {
+  id: number;
+  student_id: number;
+  reg_no: string;
+  student_name: string;
+  academic_term: string;
+  attendance_date: string;
+  period: string;
+  subject_code: string;
+  subject_name: string;
+  status: 'PRESENT' | 'ABSENT' | 'OD' | 'MEDICAL' | string;
+  marked_by: string;
+}

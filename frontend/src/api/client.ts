@@ -3,6 +3,9 @@ import type {
   AdminCreateStudentPayload,
   AdminOverview,
   AuthResponse,
+  FacultyMarkedRecord,
+  FacultyRosterStudent,
+  FacultyWorkspaceData,
   LeaveApplicationItem,
   ParentPortalPreview,
   StudentAttendanceData,
@@ -13,6 +16,7 @@ import type {
   StudentOtherServicesData,
   StudentPersonalInfoData,
   SubjectAttendanceSummary,
+  TimetableSlotRecord,
   UserSummary,
 } from '../types/auth';
 
@@ -265,5 +269,99 @@ export const studentApi = {
       { method: 'POST' },
       token
     );
+  },
+};
+
+export const facultyApi = {
+  getWorkspace(token: string): Promise<FacultyWorkspaceData> {
+    return request<FacultyWorkspaceData>('/faculty/workspace', { method: 'GET' }, token);
+  },
+
+  getTimetable(token: string, department: string, semester: number): Promise<TimetableSlotRecord[]> {
+    const params = new URLSearchParams({ department, semester: String(semester) });
+    return request<TimetableSlotRecord[]>(`/faculty/timetable?${params.toString()}`, { method: 'GET' }, token);
+  },
+
+  listStudents(token: string, department: string, semester: number): Promise<FacultyRosterStudent[]> {
+    const params = new URLSearchParams({ department, semester: String(semester) });
+    return request<FacultyRosterStudent[]>(`/faculty/students?${params.toString()}`, { method: 'GET' }, token);
+  },
+
+  listMarkedAttendance(
+    token: string,
+    department: string,
+    semester: number,
+    attendanceDate?: string,
+    hourNumber?: number
+  ): Promise<FacultyMarkedRecord[]> {
+    const params = new URLSearchParams({ department, semester: String(semester) });
+    if (attendanceDate) params.set('attendance_date', attendanceDate);
+    if (hourNumber) params.set('hour_number', String(hourNumber));
+    return request<FacultyMarkedRecord[]>(`/faculty/attendance?${params.toString()}`, { method: 'GET' }, token);
+  },
+
+  markAttendance(
+    token: string,
+    payload: {
+      department: string;
+      semester: number;
+      attendance_date: string;
+      hour_number: number;
+      subject_code: string;
+      subject_name: string;
+      entries: Array<{ student_id: number; status: string }>;
+    }
+  ): Promise<{
+    saved_count: number;
+    academic_term: string;
+    attendance_date: string;
+    period: string;
+    subject_code: string;
+    subject_name: string;
+    marked_by: string;
+  }> {
+    return request(
+      '/faculty/attendance',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    );
+  },
+};
+
+export const timetableApi = {
+  upsertSlot(
+    token: string,
+    payload: {
+      department: string;
+      semester: number;
+      day_of_week: string;
+      hour_number: number;
+      subject_code: string;
+      subject_name: string;
+      room: string;
+      time_slot?: string;
+    }
+  ): Promise<TimetableSlotRecord> {
+    return request<TimetableSlotRecord>(
+      '/timetable/slots',
+      { method: 'PUT', body: JSON.stringify(payload) },
+      token
+    );
+  },
+
+  clearSlot(
+    token: string,
+    department: string,
+    semester: number,
+    dayOfWeek: string,
+    hourNumber: number
+  ): Promise<{ status: string }> {
+    const params = new URLSearchParams({
+      department,
+      semester: String(semester),
+      day_of_week: dayOfWeek,
+      hour_number: String(hourNumber),
+    });
+    return request<{ status: string }>(`/timetable/slots?${params.toString()}`, { method: 'DELETE' }, token);
   },
 };

@@ -1,20 +1,17 @@
 import React, { useEffect, useState } from 'react';
 import {
-  CheckCircle2,
-  Clock,
   CreditCard,
-  Fingerprint,
   LogOut,
   Menu,
   PlusCircle,
   Shield,
-  Users,
 } from 'lucide-react';
 import { adminApi, ApiError, authApi } from '../api/client';
 import { InstitutionLogo, PortalBrandLogo } from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 import type { AdminOverview, ParentPortalPreview } from '../types/auth';
 import { StudentPortalView } from './StudentPortal';
+import { FacultyPortalView } from './FacultyPortal';
 
 interface PortalShellProps {
   onNavigate: (path: string) => void;
@@ -53,7 +50,8 @@ export function PortalLandingRouter({ onNavigate }: PortalShellProps) {
     }
   };
 
-  if (session.portal === 'STUDENT_PORTAL') {
+  if (session.portal === 'STUDENT_PORTAL' || session.portal === 'FACULTY_PORTAL') {
+    const isStudent = session.portal === 'STUDENT_PORTAL';
     return (
       <div className="portal-shell">
         <header className="portal-topbar">
@@ -72,14 +70,22 @@ export function PortalLandingRouter({ onNavigate }: PortalShellProps) {
               <Menu size={18} className="sp-mobile-menu-icon" />
               <PortalBrandLogo size="sm" />
             </button>
-            <span className="portal-pill">STUDENT PORTAL</span>
+            <span className="portal-pill">
+              {isStudent
+                ? 'STUDENT PORTAL'
+                : session.user.role === 'HOD'
+                  ? 'HOD & FACULTY PORTAL'
+                  : 'FACULTY PORTAL'}
+            </span>
           </div>
           <div className="portal-topbar-right">
             <InstitutionLogo />
             <div className="portal-user-chip">
               <span className="portal-user-name">{session.user.full_name}</span>
               <span className="portal-user-role">
-                {session.user.student_profile?.reg_no || session.user.role}
+                {isStudent
+                  ? session.user.student_profile?.reg_no || session.user.role
+                  : session.user.faculty_profile?.staff_code || session.user.role}
               </span>
             </div>
             <button type="button" className="btn-logout" onClick={handleLogout}>
@@ -89,11 +95,18 @@ export function PortalLandingRouter({ onNavigate }: PortalShellProps) {
           </div>
         </header>
 
-        <StudentPortalView
-          token={session.token}
-          mobileOpen={mobileSidebarOpen}
-          onCloseMobile={() => setMobileSidebarOpen(false)}
-        />
+        {isStudent ? (
+          <StudentPortalView
+            token={session.token}
+            mobileOpen={mobileSidebarOpen}
+            onCloseMobile={() => setMobileSidebarOpen(false)}
+          />
+        ) : (
+          <FacultyPortalView
+            mobileOpen={mobileSidebarOpen}
+            onCloseMobile={() => setMobileSidebarOpen(false)}
+          />
+        )}
       </div>
     );
   }
@@ -122,74 +135,6 @@ export function PortalLandingRouter({ onNavigate }: PortalShellProps) {
         {session.notice && <div className="portal-notice">{session.notice}</div>}
         {renderBody()}
       </main>
-    </div>
-  );
-}
-
-function FacultyPortalView() {
-  const { session } = useAuth();
-  const fp = session?.user.faculty_profile;
-
-  return (
-    <div className="portal-grid">
-      <div className="portal-card">
-        <h2>
-          <Users size={20} /> Faculty / Staff Workspace
-        </h2>
-        <p className="muted-copy">
-          Signed in with administration-issued credentials. Teaching assignment, student
-          attendance, and marks entry modules will plug into this workspace.
-        </p>
-        {fp && (
-          <div className="kv-grid">
-            <div>
-              <span>Staff Code</span>
-              <strong>{fp.staff_code}</strong>
-            </div>
-            <div>
-              <span>Department</span>
-              <strong>{fp.department}</strong>
-            </div>
-            <div>
-              <span>Designation</span>
-              <strong>{fp.designation}</strong>
-            </div>
-            <div>
-              <span>Mentor Tab</span>
-              <strong>{fp.is_mentor ? 'Enabled (Mentor)' : 'Not Appointed'}</strong>
-            </div>
-          </div>
-        )}
-      </div>
-
-      <div className="portal-card">
-        <h2>
-          <Fingerprint size={20} /> Biometric Punching Machine Access
-        </h2>
-        {fp && (
-          <div className="biometric-box">
-            <div className="bio-status-row">
-              {fp.biometric_access_enabled ? (
-                <span className="badge-success">
-                  <CheckCircle2 size={14} /> Active ({fp.biometric_sync_status})
-                </span>
-              ) : (
-                <span className="badge-warn">
-                  <Clock size={14} /> {fp.biometric_sync_status} (To Be Configured Later)
-                </span>
-              )}
-            </div>
-            <p className="muted-copy">
-              Punching Machine ID:{' '}
-              <strong>{fp.punching_machine_id || 'Pending Hardware Assignment'}</strong>
-            </p>
-            <p className="muted-copy">
-              Hardware biometric attendance logs will automatically sync into your Teacher
-              Attendance tab once the institutional punching machine connector is configured.
-            </p>
-          </div>
-        )}
-      </div>
     </div>
   );
 }

@@ -604,3 +604,93 @@ class StudentFeedbackOut(BaseModel):
     message: str
     status: str
     created_at: datetime
+
+
+class FacultyWorkspaceResponse(BaseModel):
+    staff_code: str
+    full_name: str
+    role: str
+    department: str
+    designation: str
+    is_mentor: bool
+    can_manage_timetable: bool
+    available_departments: list[str]
+    available_semesters: list[int]
+
+
+class FacultyRosterStudentOut(BaseModel):
+    student_id: int
+    reg_no: str
+    full_name: str
+    department: str
+    semester: int
+    section: str
+
+
+class FacultyAttendanceEntryIn(BaseModel):
+    student_id: int
+    status: str = Field(..., min_length=1, max_length=20)
+
+    @field_validator("status")
+    @classmethod
+    def normalize_status(cls, value: str) -> str:
+        upper = value.strip().upper()
+        mapping = {
+            "P": "PRESENT",
+            "PRESENT": "PRESENT",
+            "U": "ABSENT",
+            "ABSENT": "ABSENT",
+            "O": "OD",
+            "OD": "OD",
+            "ON DUTY": "OD",
+            "M": "MEDICAL",
+            "ML": "MEDICAL",
+            "MEDICAL": "MEDICAL",
+            "MEDICAL LEAVE": "MEDICAL",
+        }
+        if upper not in mapping:
+            raise ValueError("status must be one of PRESENT (P), ABSENT (U), OD (O), or MEDICAL (M).")
+        return mapping[upper]
+
+
+class FacultyMarkAttendanceRequest(BaseModel):
+    department: str = Field(..., min_length=2, max_length=120)
+    semester: int = Field(..., ge=1, le=12)
+    attendance_date: str = Field(..., description="YYYY-MM-DD")
+    hour_number: int = Field(..., ge=1, le=9)
+    subject_code: str = Field(..., min_length=2, max_length=30)
+    subject_name: str = Field(..., min_length=2, max_length=160)
+    academic_term: str | None = Field(default=None, max_length=80)
+    entries: list[FacultyAttendanceEntryIn] = Field(..., min_length=1)
+
+    @field_validator("attendance_date")
+    @classmethod
+    def validate_att_date(cls, value: str) -> str:
+        cleaned = value.strip()
+        if not DOB_REGEX.match(cleaned):
+            raise ValueError("attendance_date must be in YYYY-MM-DD format.")
+        return cleaned
+
+
+class FacultyMarkAttendanceResponse(BaseModel):
+    saved_count: int
+    academic_term: str
+    attendance_date: str
+    period: str
+    subject_code: str
+    subject_name: str
+    marked_by: str
+
+
+class FacultyMarkedRecordOut(BaseModel):
+    id: int
+    student_id: int
+    reg_no: str
+    student_name: str
+    academic_term: str
+    attendance_date: str
+    period: str
+    subject_code: str
+    subject_name: str
+    status: str
+    marked_by: str

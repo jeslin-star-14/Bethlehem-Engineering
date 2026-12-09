@@ -404,4 +404,150 @@ def test_hod_can_fill_empty_timetable_hour_and_student_sees_it(client: TestClien
     assert clear_res.status_code == 200
 
 
+def test_end_to_end_hod_timetable_and_faculty_attendance_sync(client: TestClient):
+    # 1. HOD configures an empty timetable hour
+    hod_login = client.post(
+        "/api/v1/auth/faculty/login",
+        json={"username": "HOD_CSE", "password": "faculty123"},
+    )
+    assert hod_login.status_code == 200, hod_login.text
+    hod_headers = {"Authorization": f"Bearer {hod_login.json()['access_token']}"}
+
+    hod_ws = client.get("/api/v1/faculty/workspace", headers=hod_headers)
+    assert hod_ws.status_code == 200, hod_ws.text
+    assert hod_ws.json()["can_manage_timetable"] is True
+
+    slot_res = client.put(
+        "/api/v1/timetable/slots",
+        headers=hod_headers,
+        json={
+            "department": "Computer Science & Engineering",
+            "semester": 4,
+            "day_of_week": "Wed",
+            "hour_number": 5,
+            "subject_code": "CS406",
+            "subject_name": "Cloud Computing",
+            "room": "CSE-204",
+        },
+    )
+    assert slot_res.status_code == 200, slot_res.text
+
+    # 2. Regular Faculty sees HOD's timetable & marks class attendance
+    fac_login = client.post(
+        "/api/v1/auth/faculty/login",
+        json={"username": "FAC101", "password": "faculty123"},
+    )
+    assert fac_login.status_code == 200, fac_login.text
+    fac_headers = {"Authorization": f"Bearer {fac_login.json()['access_token']}"}
+
+    fac_ws = client.get("/api/v1/faculty/workspace", headers=fac_headers)
+    assert fac_ws.status_code == 200, fac_ws.text
+    assert fac_ws.json()["can_manage_timetable"] is False
+
+    fac_tt = client.get(
+        "/api/v1/faculty/timetable",
+        params={"department": "Computer Science & Engineering", "semester": 4},
+        headers=fac_headers,
+    )
+    assert fac_tt.status_code == 200, fac_tt.text
+    assert any(
+        s["day_of_week"] == "Wed" and s["hour_number"] == 5 and s["subject_code"] == "CS406"
+        for s in fac_tt.json()
+    )
+
+    roster_res = client.get(
+        "/api/v1/faculty/students",
+        params={"department": "Computer Science & Engineering", "semester": 4},
+        headers=fac_headers,
+    )
+    assert roster_res.status_code == 200, roster_res.text
+    target_student = next(s for s in roster_res.json() if s["reg_no"] == "BET24CS001")
+
+    # Mark Hour 5 as OD (O) and Hour 6 as MEDICAL (M) for BET24CS001 on 2026-12-09
+    mark_od = client.post(
+        "/api/v1/faculty/attendance",
+        headers=fac_headers,
+        json={
+            "department": "Computer Science & Engineering",
+            "semester": 4,
+            "attendance_date": "2026-12-09",
+            "hour_number": 5,
+            "subject_code": "CS406",
+            "subject_name": "Cloud Computing",
+            "entries": [{"student_id": target_student["student_id"], "status": "OD"}],
+        },
+    )
+    assert mark_od.status_code == 200, mark_od.text
+    assert mark_od.json()["saved_count"] == 1
+
+    mark_med = client.post(
+        "/api/v1/faculty/attendance",
+        headers=fac_headers,
+        json={
+            "department": "Computer Science & Engineering",
+            "semester": 4,
+            "attendance_date": "2026-12-09",
+            "hour_number": 6,
+            "subject_code": "CS406",
+            "subject_name": "Cloud Computing",
+            "entries": [{"student_id": target_student["student_id"], "status": "M"}],
+        },
+    )
+    assert mark_med.status_code == 200, mark_med.text
+
+    # 3. Student immediately sees timetable + marked records + updated course-wise attendance
+    stu_token = _login_student(client, "BET24CS001")
+    stu_headers = {"Authorization": f"Bearer {stu_token}"}
+
+    # Student cannot invoke faculty attendance marking endpoint
+    forbidden_stu = client.post(
+        "/api/v1/faculty/attendance",
+        headers=stu_headers,
+        json={
+            "department": "Computer Science & Engineering",
+            "semester": 4,
+            "attendance_date": "2026-12-09",
+            "hour_number": 7,
+            "subject_code": "CS406",
+            "subject_name": "Cloud Computing",
+            "entries": [{"student_id": target_student["student_id"], "status": "PRESENT"}],
+        },
+    )
+    assert forbidden_stu.status_code == 403
+
+    stu_att = client.get("/api/v1/student/attendance", headers=stu_headers)
+    assert stu_att.status_code == 200, stu_att.text
+    sdata = stu_att.json()
+    assert any(
+        r["attendance_date"] == "2026-12-09"
+        and r["period"] == "Hour 5"
+        and r["status"] == "OD"
+        for r in sdata["records"]
+    )
+    assert any(
+        r["attendance_date"] == "2026-12-09"
+        and r["period"] == "Hour 6"
+        and r["status"] == "MEDICAL"
+        for r in sdata["records"]
+    )
+
+    # Total hours increased from 16 to 18; physical present stays 13; OD count is 2 (1 seeded + 1 new)
+    # Actual % = 13 / 18 * 100 = 72.22; OD Corrected % = (13 + 2 * 0.25) / 18 * 100 = 75.0
+    assert sdata["total_classes"] == 18
+    assert sdata["present_classes"] == 13
+    assert sdata["od_classes"] == 2
+    assert sdata["actual_percentage"] == 72.22
+    assert sdata["od_corrected_percentage"] == 75.0
+
+    # Course-wise DB summary has CS406 (2 total hours, 0 present, 1 OD, 1 medical/absent -> 12.5%)
+    course_rows = client.get("/api/v1/student/course-attendance", headers=stu_headers).json()
+    cs406 = next(c for c in course_rows if c["subject_code"] == "CS406")
+    assert cs406["total_classes"] == 2
+    assert cs406["present_classes"] == 0
+    assert cs406["od_classes"] == 1
+    assert cs406["present_percentage"] == 0.0
+    assert cs406["percentage"] == 12.5
+
+
+
 
