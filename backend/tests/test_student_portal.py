@@ -91,6 +91,20 @@ def test_student_dashboard_and_class_attendance(client: TestClient):
     adata = att.json()
     assert all(r["subject_code"] == "CS401" and r["status"] == "ABSENT" for r in adata["records"])
     assert "Mon" in adata["timetable"]
+    # Physical attendance does not include OD; OD Corrected adds 1/4 (0.25) per OD hour
+    assert adata["total_classes"] == 16
+    assert adata["present_classes"] == 13
+    assert adata["attended_classes"] == 13
+    assert adata["od_classes"] == 1
+    assert adata["actual_percentage"] == 81.25
+    assert adata["od_corrected_percentage"] == 82.81
+    assert d["overall_percentage"] == 81.25
+    cs405 = next(s for s in adata["subject_summary"] if s["subject_code"] == "CS405")
+    assert cs405["total_classes"] == 3
+    assert cs405["present_classes"] == 2
+    assert cs405["od_classes"] == 1
+    assert cs405["present_percentage"] == 66.67
+    assert cs405["percentage"] == 75.0
 
 
 def test_student_personal_info_hosteler_and_day_scholar(client: TestClient):

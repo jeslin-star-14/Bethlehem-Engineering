@@ -942,7 +942,7 @@ function ClassAttendanceSection({ token }: { token: string }) {
   const hourWiseDates = Array.from(dateHoursMap.entries()).sort((a, b) => b[0].localeCompare(a[0]));
   const attendanceCols = [1, 2, 3, 4, 5, 6, 7, 8, 9, 10];
 
-  const presentHours = data.present_classes ?? Math.max(0, data.attended_classes - data.od_classes);
+  const presentHours = data.present_classes ?? data.attended_classes;
   const actualPct = data.actual_percentage ?? data.overall_percentage;
   const odCorrectedPct = data.od_corrected_percentage ?? data.overall_percentage;
   const actualRisk = getAttendanceRisk(actualPct);
@@ -1289,13 +1289,12 @@ function ClassAttendanceSection({ token }: { token: string }) {
                   <th>ABSENT HOURS</th>
                   <th>PRESENT %</th>
                   <th>OD HOURS</th>
-                  <th>ATTENDANCE% (INCLUDING OD)</th>
+                  <th>OD CORRECTED %</th>
                 </tr>
               </thead>
               <tbody>
                 {data.subject_summary.map((subj) => {
-                  const presentHrs =
-                    subj.present_classes ?? Math.max(0, subj.attended_classes - subj.od_classes);
+                  const presentHrs = subj.present_classes ?? subj.attended_classes;
                   const presentPct = subj.present_percentage ?? subj.percentage;
                   const risk = getAttendanceRisk(subj.percentage);
                   return (
