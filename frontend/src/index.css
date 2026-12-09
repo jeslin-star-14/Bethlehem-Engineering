@@ -1979,12 +1979,23 @@ code {
 }
 
 .sp-cal-today-head {
-  background: #eef2f7 !important;
-  color: #111827 !important;
+  background: #dcfce7 !important;
+  color: #14532d !important;
 }
 
 .sp-cal-today-cell {
-  background: #fffbeb;
+  background: #f0fdf4;
+}
+
+.sp-cal-now-cell {
+  background: #dcfce7;
+  box-shadow: inset 2px 0 0 #15803d;
+}
+
+.sp-cal-time-now {
+  background: #f0fdf4 !important;
+  color: #166534 !important;
+  font-weight: 600;
 }
 
 .sp-cal-event {
@@ -1996,6 +2007,10 @@ code {
   line-height: 1.3;
 }
 
+.sp-cal-event + .sp-cal-event {
+  margin-top: 4px;
+}
+
 .sp-cal-event-time {
   font-size: 10.5px;
   opacity: 0.88;
@@ -2004,6 +2019,14 @@ code {
 
 .sp-cal-event-name {
   font-weight: 500;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.sp-cal-event-room {
+  font-size: 10px;
+  opacity: 0.85;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;

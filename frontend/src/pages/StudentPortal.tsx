@@ -802,25 +802,50 @@ function _formatHourLabel(hr24: number): string {
   return `${hr24}am`;
 }
 
+function _slotCalendarHour(slot: StudentAttendanceData['records'] extends never ? never : {
+  start_hour?: number;
+  hour_number?: number;
+  period: string;
+}): number | null {
+  if (typeof slot.start_hour === 'number') return slot.start_hour;
+  const hrNum = slot.hour_number || _periodHourNumber(slot.period);
+  return hrNum ? hrNum + 7 : null;
+}
+
 function ClassAttendanceSection({ token }: { token: string }) {
   const [data, setData] = useState<StudentAttendanceData | null>(null);
   const [subTab, setSubTab] = useState<AttendanceSubTab>('timetable');
   const [selectedTerm, setSelectedTerm] = useState<string>('');
   const [weekOffset, setWeekOffset] = useState<number>(0);
+  const [now, setNow] = useState<Date>(() => new Date());
   const [error, setError] = useState<string | null>(null);
 
   useEffect(() => {
+    const timerId = window.setInterval(() => {
+      setNow(new Date());
+    }, 30000);
+    return () => window.clearInterval(timerId);
+  }, []);
+
+  useEffect(() => {
+    if (data && subTab !== 'timetable' && subTab !== 'calendar') return;
+    let active = true;
     studentApi
       .getAttendance(token)
       .then((res) => {
+        if (!active) return;
         setError(null);
         setData(res);
-        setSelectedTerm(res.selected_term || res.academic_terms?.[0] || '2026-27 Even Semester');
+        setSelectedTerm((prev) => prev || res.selected_term || res.academic_terms?.[0] || '2026-27 Even Semester');
       })
-      .catch((err) =>
-        setError(err instanceof ApiError ? err.message : 'Unable to load class attendance.')
-      );
-  }, [token]);
+      .catch((err) => {
+        if (!active) return;
+        setError(err instanceof ApiError ? err.message : 'Unable to load class attendance.');
+      });
+    return () => {
+      active = false;
+    };
+  }, [token, subTab]);
 
   if (error) return <div className="form-error">{error}</div>;
   if (!data) return <div className="sp-panel">Loading class attendance records...</div>;
@@ -833,19 +858,19 @@ function ClassAttendanceSection({ token }: { token: string }) {
   const timetableDays = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'];
   const timetableHours = [1, 2, 3, 4, 5, 6, 7, 8, 9];
 
-  // Calendar Week Grid (Sun..Sat x 8am..5pm)
-  const today = new Date();
-  const weekStart = _startOfWeekSunday(today);
+  // Calendar Week Grid (Sun..Sat x 8am..5pm) driven by live real-time date & clock
+  const weekStart = _startOfWeekSunday(now);
   weekStart.setDate(weekStart.getDate() + weekOffset * 7);
+  const currentHour24 = now.getHours();
   const weekDays = Array.from({ length: 7 }, (_, idx) => {
     const d = new Date(weekStart);
     d.setDate(weekStart.getDate() + idx);
     const shortNames = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     const dayKey = shortNames[d.getDay()];
     const isToday =
-      d.getFullYear() === today.getFullYear() &&
-      d.getMonth() === today.getMonth() &&
-      d.getDate() === today.getDate();
+      d.getFullYear() === now.getFullYear() &&
+      d.getMonth() === now.getMonth() &&
+      d.getDate() === now.getDate();
     return {
       dayKey,
       header: `${dayKey} ${d.getMonth() + 1}/${d.getDate()}`,
@@ -860,6 +885,14 @@ function ClassAttendanceSection({ token }: { token: string }) {
     month: 'short',
     day: 'numeric',
     year: 'numeric',
+  })}`;
+  const liveClockLabel = `${now.toLocaleDateString(undefined, {
+    weekday: 'short',
+    month: 'short',
+    day: 'numeric',
+  })} · ${now.toLocaleTimeString(undefined, {
+    hour: '2-digit',
+    minute: '2-digit',
   })}`;
   const calendarHours = [8, 9, 10, 11, 12, 13, 14, 15, 16, 17];
 
@@ -979,7 +1012,9 @@ function ClassAttendanceSection({ token }: { token: string }) {
           <div className="sp-panel-head-row">
             <div>
               <h2 className="sp-panel-title">Class Timetable Calendar</h2>
-              <p className="sp-page-subtitle">{weekRangeLabel}</p>
+              <p className="sp-page-subtitle">
+                {weekRangeLabel} · {liveClockLabel}
+              </p>
             </div>
             <div className="sp-day-tabs" role="group" aria-label="Calendar Week Controls">
               <button
@@ -1022,30 +1057,52 @@ function ClassAttendanceSection({ token }: { token: string }) {
                 </tr>
               </thead>
               <tbody>
-                {calendarHours.map((hr24) => (
-                  <tr key={hr24}>
-                    <td className="sp-cal-time-col">{_formatHourLabel(hr24)}</td>
-                    {weekDays.map((col) => {
-                      const daySlots = data.timetable?.[col.dayKey] || [];
-                      const match = daySlots.find((s) => s.start_hour === hr24);
-                      return (
-                        <td
-                          key={`${hr24}-${col.dayKey}`}
-                          className={col.isToday ? 'sp-cal-today-cell' : undefined}
-                        >
-                          {match ? (
-                            <div className="sp-cal-event">
-                              <div className="sp-cal-event-time">{match.time_slot}</div>
-                              <div className="sp-cal-event-name">
-                                {match.subject_code} {match.subject_name}
+                {calendarHours.map((hr24) => {
+                  const isCurrentHour = weekOffset === 0 && hr24 === currentHour24;
+                  return (
+                    <tr key={hr24}>
+                      <td
+                        className={`sp-cal-time-col ${isCurrentHour ? 'sp-cal-time-now' : ''}`}
+                      >
+                        {_formatHourLabel(hr24)}
+                      </td>
+                      {weekDays.map((col) => {
+                        const daySlots = data.timetable?.[col.dayKey] || [];
+                        const matches = daySlots.filter((s) => _slotCalendarHour(s) === hr24);
+                        const isNowCell = col.isToday && hr24 === currentHour24;
+                        return (
+                          <td
+                            key={`${hr24}-${col.dayKey}`}
+                            className={
+                              isNowCell
+                                ? 'sp-cal-now-cell'
+                                : col.isToday
+                                  ? 'sp-cal-today-cell'
+                                  : undefined
+                            }
+                          >
+                            {matches.map((match) => (
+                              <div
+                                key={`${match.period}-${match.subject_code}`}
+                                className="sp-cal-event"
+                              >
+                                <div className="sp-cal-event-time">{match.time_slot}</div>
+                                <div className="sp-cal-event-name">
+                                  {match.subject_code === 'ASM'
+                                    ? 'Assembly'
+                                    : `${match.subject_code} ${match.subject_name}`}
+                                </div>
+                                {match.room && match.room !== '-' && (
+                                  <div className="sp-cal-event-room">{match.room}</div>
+                                )}
                               </div>
-                            </div>
-                          ) : null}
-                        </td>
-                      );
-                    })}
-                  </tr>
-                ))}
+                            ))}
+                          </td>
+                        );
+                      })}
+                    </tr>
+                  );
+                })}
               </tbody>
             </table>
           </div>
