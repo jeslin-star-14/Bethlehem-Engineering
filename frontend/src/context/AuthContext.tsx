@@ -20,6 +20,7 @@ const STORAGE_KEY = 'bethlehem_eduserve_session_v1';
 const TAB_KEYS = [
   'bethlehem_student_tab',
   'bethlehem_student_att_subtab',
+  'bethlehem_student_exam_subtab',
   'bethlehem_faculty_tab',
 ];
 

@@ -531,6 +531,60 @@ class ExamResultOut(BaseModel):
     result_status: str
 
 
+class InternalSeatingOut(BaseModel):
+    exam_date: str
+    session_time: str
+    subject_code: str
+    subject_name: str
+    hall: str
+    seat_no: str
+
+
+class InternalMarkOut(BaseModel):
+    semester: int
+    subject_code: str
+    subject_name: str
+    test1_marks: int
+    test2_marks: int
+    assignment_marks: int
+    total_internal: int
+    max_internal: int = 50
+    status: str
+
+
+class HallTicketPaperOut(BaseModel):
+    exam_date: str
+    session_time: str
+    subject_code: str
+    subject_name: str
+    venue: str
+
+
+class HallTicketOut(BaseModel):
+    student_name: str
+    reg_no: str
+    department: str
+    programme: str
+    semester: int
+    exam_session: str
+    attendance_percentage: str
+    eligible: bool
+    status_label: str
+    exams: list[HallTicketPaperOut] = Field(default_factory=list)
+
+
+class PracticalMarkOut(BaseModel):
+    semester: int
+    subject_code: str
+    subject_name: str
+    record_viva_marks: int
+    lab_exam_marks: int
+    total_marks: int
+    max_marks: int = 100
+    grade: str
+    result_status: str
+
+
 class StudentExamResultsResponse(BaseModel):
     available_semesters: list[int]
     selected_semester: int | None
@@ -540,6 +594,10 @@ class StudentExamResultsResponse(BaseModel):
     passed_count: int
     failed_count: int
     results: list[ExamResultOut]
+    internal_seating: list[InternalSeatingOut] = Field(default_factory=list)
+    internal_marks: list[InternalMarkOut] = Field(default_factory=list)
+    hall_ticket: HallTicketOut | None = None
+    practical_marks: list[PracticalMarkOut] = Field(default_factory=list)
 
 
 class LeaveApplicationCreate(BaseModel):

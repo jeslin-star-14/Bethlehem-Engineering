@@ -208,6 +208,11 @@ def test_exam_results_leave_feedback_and_rbac(client: TestClient):
     assert rdata["selected_semester"] == 4
     assert rdata["cgpa"] > 0
     assert all(row["semester"] == 4 for row in rdata["results"])
+    assert len(rdata["internal_seating"]) >= 3
+    assert len(rdata["internal_marks"]) == len(rdata["results"])
+    assert rdata["hall_ticket"] is not None
+    assert rdata["hall_ticket"]["reg_no"] == "BET24CS001"
+    assert len(rdata["practical_marks"]) >= 3
 
     other = client.get("/api/v1/student/other-services", headers=headers)
     assert other.status_code == 200, other.text

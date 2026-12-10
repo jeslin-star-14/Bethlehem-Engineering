@@ -1340,10 +1340,32 @@ function ClassAttendanceSection({ token }: { token: string }) {
   );
 }
 
+type ExamSubTab =
+  | 'internal_seating'
+  | 'internal_marks'
+  | 'exam_result'
+  | 'hall_ticket'
+  | 'practical_mark';
+
 function ExamResultSection({ token }: { token: string }) {
   const [data, setData] = useState<StudentExamResultsData | null>(null);
+  const [subTab, setSubTab] = useState<ExamSubTab>(() => {
+    const saved = sessionStorage.getItem('bethlehem_student_exam_subtab');
+    return saved === 'internal_seating' ||
+      saved === 'internal_marks' ||
+      saved === 'exam_result' ||
+      saved === 'hall_ticket' ||
+      saved === 'practical_mark'
+      ? saved
+      : 'exam_result';
+  });
   const [selectedSemester, setSelectedSemester] = useState<string>('ALL');
   const [error, setError] = useState<string | null>(null);
+
+  const handleSelectExamSubTab = (next: ExamSubTab) => {
+    sessionStorage.setItem('bethlehem_student_exam_subtab', next);
+    setSubTab(next);
+  };
 
   useEffect(() => {
     const semParam = selectedSemester === 'ALL' ? undefined : Number(selectedSemester);
@@ -1361,6 +1383,11 @@ function ExamResultSection({ token }: { token: string }) {
   if (error) return <div className="form-error">{error}</div>;
   if (!data) return <div className="sp-panel">Loading examination results...</div>;
 
+  const seatingRows = data.internal_seating || [];
+  const internalMarks = data.internal_marks || [];
+  const hallTicket = data.hall_ticket;
+  const practicalMarks = data.practical_marks || [];
+
   return (
     <div className="sp-section-stack">
       <div className="sp-section-header">
@@ -1373,69 +1400,346 @@ function ExamResultSection({ token }: { token: string }) {
           </p>
         </div>
 
-        <div className="sp-filter-inline">
-          <label htmlFor="result-sem-select">Semester</label>
-          <select
-            id="result-sem-select"
-            className="plain-input sp-select-compact"
-            value={selectedSemester}
-            onChange={(e) => setSelectedSemester(e.target.value)}
-          >
-            <option value="ALL">All Semesters</option>
-            {data.available_semesters.map((sem) => (
-              <option key={sem} value={String(sem)}>
-                Semester {sem}
-              </option>
-            ))}
-          </select>
-        </div>
+        {(subTab === 'exam_result' || subTab === 'internal_marks' || subTab === 'practical_mark') && (
+          <div className="sp-filter-inline">
+            <label htmlFor="result-sem-select">Semester</label>
+            <select
+              id="result-sem-select"
+              className="plain-input sp-select-compact"
+              value={selectedSemester}
+              onChange={(e) => setSelectedSemester(e.target.value)}
+            >
+              <option value="ALL">All Semesters</option>
+              {data.available_semesters.map((sem) => (
+                <option key={sem} value={String(sem)}>
+                  Semester {sem}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
-      <div className="sp-panel">
-        <div className="table-wrap">
-          <table className="sp-table">
-            <thead>
-              <tr>
-                <th>Sem</th>
-                <th>Exam Type</th>
-                <th>Code</th>
-                <th>Subject</th>
-                <th>Credits</th>
-                <th>Internal</th>
-                <th>External</th>
-                <th>Total</th>
-                <th>Grade</th>
-                <th>Result</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.results.map((r) => {
-                const isArrear = r.result_status.toUpperCase() !== 'PASS';
-                return (
-                  <tr key={r.id} className={isArrear ? 'sp-arrear-row' : undefined}>
-                    <td>Sem {r.semester}</td>
-                    <td>{r.exam_type}</td>
-                    <td className="sp-mono">{r.subject_code}</td>
-                    <td>{r.subject_name}</td>
-                    <td className="sp-num">{r.credits}</td>
-                    <td className="sp-num">{r.internal_marks} / 50</td>
-                    <td className="sp-num">{r.external_marks} / 50</td>
-                    <td className="sp-num">
-                      <strong>
-                        {r.total_marks} / {r.max_marks}
-                      </strong>
-                    </td>
-                    <td className="sp-num">{r.grade}</td>
-                    <td>
-                      <StatusText value={r.result_status} />
+      <nav className="sp-subnav" aria-label="Examination Sections">
+        <button
+          type="button"
+          className={`sp-subnav-btn ${subTab === 'internal_seating' ? 'active' : ''}`}
+          onClick={() => handleSelectExamSubTab('internal_seating')}
+        >
+          Internal Seating
+        </button>
+        <button
+          type="button"
+          className={`sp-subnav-btn ${subTab === 'internal_marks' ? 'active' : ''}`}
+          onClick={() => handleSelectExamSubTab('internal_marks')}
+        >
+          Internal Marks
+        </button>
+        <button
+          type="button"
+          className={`sp-subnav-btn ${subTab === 'exam_result' ? 'active' : ''}`}
+          onClick={() => handleSelectExamSubTab('exam_result')}
+        >
+          Exam Result
+        </button>
+        <button
+          type="button"
+          className={`sp-subnav-btn ${subTab === 'hall_ticket' ? 'active' : ''}`}
+          onClick={() => handleSelectExamSubTab('hall_ticket')}
+        >
+          Hall Ticket
+        </button>
+        <button
+          type="button"
+          className={`sp-subnav-btn ${subTab === 'practical_mark' ? 'active' : ''}`}
+          onClick={() => handleSelectExamSubTab('practical_mark')}
+        >
+          Practical Mark
+        </button>
+      </nav>
+
+      {subTab === 'internal_seating' && (
+        <div className="sp-panel">
+          <h2 className="sp-panel-title">Internal Assessment Seating Arrangement</h2>
+          <div className="table-wrap">
+            <table className="sp-table">
+              <thead>
+                <tr>
+                  <th>Exam Date</th>
+                  <th>Session</th>
+                  <th>Subject Code</th>
+                  <th>Subject Name</th>
+                  <th>Exam Hall</th>
+                  <th>Seat No</th>
+                </tr>
+              </thead>
+              <tbody>
+                {seatingRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="sp-empty-cell">
+                      Internal exam seating has not been published yet.
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                ) : (
+                  seatingRows.map((row) => (
+                    <tr key={`${row.exam_date}-${row.subject_code}`}>
+                      <td className="sp-num">{row.exam_date}</td>
+                      <td className="sp-num">{row.session_time}</td>
+                      <td className="sp-mono">{row.subject_code}</td>
+                      <td>{row.subject_name}</td>
+                      <td>{row.hall}</td>
+                      <td className="sp-mono">
+                        <strong>{row.seat_no}</strong>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      )}
+
+      {subTab === 'internal_marks' && (
+        <div className="sp-panel">
+          <h2 className="sp-panel-title">Internal Assessment Marks</h2>
+          <div className="table-wrap">
+            <table className="sp-table">
+              <thead>
+                <tr>
+                  <th>Sem</th>
+                  <th>Code</th>
+                  <th>Subject</th>
+                  <th>Test 1 / 20</th>
+                  <th>Test 2 / 20</th>
+                  <th>Assignment / 10</th>
+                  <th>Internal Total</th>
+                  <th>Status</th>
+                </tr>
+              </thead>
+              <tbody>
+                {internalMarks.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="sp-empty-cell">
+                      No internal assessment marks found for the selected semester.
+                    </td>
+                  </tr>
+                ) : (
+                  internalMarks.map((row) => (
+                    <tr key={`int-${row.semester}-${row.subject_code}`}>
+                      <td>Sem {row.semester}</td>
+                      <td className="sp-mono">{row.subject_code}</td>
+                      <td>{row.subject_name}</td>
+                      <td className="sp-num">{row.test1_marks}</td>
+                      <td className="sp-num">{row.test2_marks}</td>
+                      <td className="sp-num">{row.assignment_marks}</td>
+                      <td className="sp-num">
+                        <strong>
+                          {row.total_internal} / {row.max_internal}
+                        </strong>
+                      </td>
+                      <td>
+                        <StatusText value={row.status} />
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {subTab === 'exam_result' && (
+        <div className="sp-panel">
+          <div className="table-wrap">
+            <table className="sp-table">
+              <thead>
+                <tr>
+                  <th>Sem</th>
+                  <th>Exam Type</th>
+                  <th>Code</th>
+                  <th>Subject</th>
+                  <th>Credits</th>
+                  <th>Internal</th>
+                  <th>External</th>
+                  <th>Total</th>
+                  <th>Grade</th>
+                  <th>Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.results.map((r) => {
+                  const isArrear = r.result_status.toUpperCase() !== 'PASS';
+                  return (
+                    <tr key={r.id} className={isArrear ? 'sp-arrear-row' : undefined}>
+                      <td>Sem {r.semester}</td>
+                      <td>{r.exam_type}</td>
+                      <td className="sp-mono">{r.subject_code}</td>
+                      <td>{r.subject_name}</td>
+                      <td className="sp-num">{r.credits}</td>
+                      <td className="sp-num">{r.internal_marks} / 50</td>
+                      <td className="sp-num">{r.external_marks} / 50</td>
+                      <td className="sp-num">
+                        <strong>
+                          {r.total_marks} / {r.max_marks}
+                        </strong>
+                      </td>
+                      <td className="sp-num">{r.grade}</td>
+                      <td>
+                        <StatusText value={r.result_status} />
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {subTab === 'hall_ticket' && (
+        <div className="sp-section-stack">
+          <div className="sp-panel">
+            <h2 className="sp-panel-title">University Examination Hall Ticket</h2>
+            {!hallTicket ? (
+              <p className="muted-copy">Hall ticket details are not available yet.</p>
+            ) : (
+              <div className="sp-inline-kv-list">
+                <div className="sp-inline-kv-row">
+                  <span className="sp-inline-k">Student Name</span>
+                  <span className="sp-inline-sep">:</span>
+                  <span className="sp-inline-v">{hallTicket.student_name}</span>
+                </div>
+                <div className="sp-inline-kv-row">
+                  <span className="sp-inline-k">Register Number</span>
+                  <span className="sp-inline-sep">:</span>
+                  <span className="sp-inline-v sp-mono">{hallTicket.reg_no}</span>
+                </div>
+                <div className="sp-inline-kv-row">
+                  <span className="sp-inline-k">Programme</span>
+                  <span className="sp-inline-sep">:</span>
+                  <span className="sp-inline-v">{hallTicket.programme}</span>
+                </div>
+                <div className="sp-inline-kv-row">
+                  <span className="sp-inline-k">Department</span>
+                  <span className="sp-inline-sep">:</span>
+                  <span className="sp-inline-v">{hallTicket.department}</span>
+                </div>
+                <div className="sp-inline-kv-row">
+                  <span className="sp-inline-k">Semester</span>
+                  <span className="sp-inline-sep">:</span>
+                  <span className="sp-inline-v">Semester {hallTicket.semester}</span>
+                </div>
+                <div className="sp-inline-kv-row">
+                  <span className="sp-inline-k">Exam Session</span>
+                  <span className="sp-inline-sep">:</span>
+                  <span className="sp-inline-v">{hallTicket.exam_session}</span>
+                </div>
+                <div className="sp-inline-kv-row">
+                  <span className="sp-inline-k">Attendance</span>
+                  <span className="sp-inline-sep">:</span>
+                  <span className="sp-inline-v">{hallTicket.attendance_percentage}</span>
+                </div>
+                <div className="sp-inline-kv-row">
+                  <span className="sp-inline-k">Eligibility</span>
+                  <span className="sp-inline-sep">:</span>
+                  <span className="sp-inline-v">
+                    <StatusText value={hallTicket.eligible ? 'Eligible' : 'Low Attendance'} /> —{' '}
+                    {hallTicket.status_label}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {hallTicket && hallTicket.exams.length > 0 && (
+            <div className="sp-panel">
+              <h2 className="sp-panel-title">Registered Theory Examinations</h2>
+              <div className="table-wrap">
+                <table className="sp-table">
+                  <thead>
+                    <tr>
+                      <th>Exam Date</th>
+                      <th>Session</th>
+                      <th>Subject Code</th>
+                      <th>Subject Name</th>
+                      <th>Venue</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {hallTicket.exams.map((ex) => (
+                      <tr key={`ht-${ex.exam_date}-${ex.subject_code}`}>
+                        <td className="sp-num">{ex.exam_date}</td>
+                        <td className="sp-num">{ex.session_time}</td>
+                        <td className="sp-mono">{ex.subject_code}</td>
+                        <td>{ex.subject_name}</td>
+                        <td>{ex.venue}</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {subTab === 'practical_mark' && (
+        <div className="sp-panel">
+          <h2 className="sp-panel-title">Practical / Laboratory Marks</h2>
+          <div className="table-wrap">
+            <table className="sp-table">
+              <thead>
+                <tr>
+                  <th>Sem</th>
+                  <th>Lab Code</th>
+                  <th>Practical / Lab Course</th>
+                  <th>Record &amp; Viva / 50</th>
+                  <th>Lab Exam / 50</th>
+                  <th>Total</th>
+                  <th>Grade</th>
+                  <th>Result</th>
+                </tr>
+              </thead>
+              <tbody>
+                {practicalMarks.length === 0 ? (
+                  <tr>
+                    <td colSpan={8} className="sp-empty-cell">
+                      No practical exam marks published for the selected semester.
+                    </td>
+                  </tr>
+                ) : (
+                  practicalMarks.map((p) => {
+                    const isArrear = p.result_status.toUpperCase() !== 'PASS';
+                    return (
+                      <tr
+                        key={`prac-${p.semester}-${p.subject_code}`}
+                        className={isArrear ? 'sp-arrear-row' : undefined}
+                      >
+                        <td>Sem {p.semester}</td>
+                        <td className="sp-mono">{p.subject_code}</td>
+                        <td>{p.subject_name}</td>
+                        <td className="sp-num">{p.record_viva_marks}</td>
+                        <td className="sp-num">{p.lab_exam_marks}</td>
+                        <td className="sp-num">
+                          <strong>
+                            {p.total_marks} / {p.max_marks}
+                          </strong>
+                        </td>
+                        <td className="sp-num">{p.grade}</td>
+                        <td>
+                          <StatusText value={p.result_status} />
+                        </td>
+                      </tr>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

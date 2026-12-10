@@ -316,6 +316,60 @@ export interface ExamResultItem {
   result_status: string;
 }
 
+export interface InternalSeatingItem {
+  exam_date: string;
+  session_time: string;
+  subject_code: string;
+  subject_name: string;
+  hall: string;
+  seat_no: string;
+}
+
+export interface InternalMarkItem {
+  semester: number;
+  subject_code: string;
+  subject_name: string;
+  test1_marks: number;
+  test2_marks: number;
+  assignment_marks: number;
+  total_internal: number;
+  max_internal: number;
+  status: string;
+}
+
+export interface HallTicketPaperItem {
+  exam_date: string;
+  session_time: string;
+  subject_code: string;
+  subject_name: string;
+  venue: string;
+}
+
+export interface HallTicketDetails {
+  student_name: string;
+  reg_no: string;
+  department: string;
+  programme: string;
+  semester: number;
+  exam_session: string;
+  attendance_percentage: string;
+  eligible: boolean;
+  status_label: string;
+  exams: HallTicketPaperItem[];
+}
+
+export interface PracticalMarkItem {
+  semester: number;
+  subject_code: string;
+  subject_name: string;
+  record_viva_marks: number;
+  lab_exam_marks: number;
+  total_marks: number;
+  max_marks: number;
+  grade: string;
+  result_status: string;
+}
+
 export interface StudentExamResultsData {
   available_semesters: number[];
   selected_semester: number | null;
@@ -325,6 +379,10 @@ export interface StudentExamResultsData {
   passed_count: number;
   failed_count: number;
   results: ExamResultItem[];
+  internal_seating?: InternalSeatingItem[];
+  internal_marks?: InternalMarkItem[];
+  hall_ticket?: HallTicketDetails | null;
+  practical_marks?: PracticalMarkItem[];
 }
 
 export interface LeaveApplicationItem {

@@ -26,9 +26,14 @@ from app.schemas import (
     AttendanceRecordOut,
     EventBellToggleOut,
     ExamResultOut,
+    HallTicketOut,
+    HallTicketPaperOut,
     HostelRoommateOut,
+    InternalMarkOut,
+    InternalSeatingOut,
     LeaveApplicationCreate,
     LeaveApplicationOut,
+    PracticalMarkOut,
     StudentAttendanceResponse,
     StudentDashboardResponse,
     StudentExamResultsResponse,
@@ -730,8 +735,8 @@ def get_exam_results(
     ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
     db: Session = Depends(get_db),
 ) -> StudentExamResultsResponse:
-    """Return examination results and GPA calculation for the student."""
-    _user, sp = ctx
+    """Return examination results, internal seating, internal marks, hall ticket, and practical marks."""
+    user, sp = ctx
     all_results = list(
         db.scalars(
             select(ExamResult)
@@ -754,6 +759,211 @@ def get_exam_results(
     passed_count = sum(1 for r in display_rows if r.result_status.upper() == "PASS")
     failed_count = sum(1 for r in display_rows if r.result_status.upper() != "PASS")
 
+    # Internal marks derived per course for the selected view
+    internal_marks: list[InternalMarkOut] = []
+    for row in display_rows:
+        t1 = min(20, max(0, round(row.internal_marks * 0.42)))
+        t2 = min(20, max(0, round(row.internal_marks * 0.38)))
+        assign = max(0, min(10, row.internal_marks - t1 - t2))
+        if t1 + t2 + assign != row.internal_marks:
+            t1 = max(0, min(20, row.internal_marks - t2 - assign))
+        internal_marks.append(
+            InternalMarkOut(
+                semester=row.semester,
+                subject_code=row.subject_code,
+                subject_name=row.subject_name,
+                test1_marks=t1,
+                test2_marks=t2,
+                assignment_marks=assign,
+                total_internal=row.internal_marks,
+                max_internal=50,
+                status="PASS" if row.internal_marks >= 25 else "RETEST",
+            )
+        )
+
+    # Department/semester specific internal seating & university exam schedule
+    if sp.department.startswith("Computer Science"):
+        seating_rows = [
+            InternalSeatingOut(
+                exam_date="2026-12-16",
+                session_time="09:30 AM - 11:00 AM",
+                subject_code="CS401",
+                subject_name="Operating Systems",
+                hall="Academic Block A - Hall 201",
+                seat_no="A-14",
+            ),
+            InternalSeatingOut(
+                exam_date="2026-12-17",
+                session_time="09:30 AM - 11:00 AM",
+                subject_code="CS402",
+                subject_name="Database Management Systems",
+                hall="Academic Block A - Hall 201",
+                seat_no="A-14",
+            ),
+            InternalSeatingOut(
+                exam_date="2026-12-18",
+                session_time="09:30 AM - 11:00 AM",
+                subject_code="CS403",
+                subject_name="Computer Networks",
+                hall="Academic Block A - Hall 203",
+                seat_no="B-09",
+            ),
+            InternalSeatingOut(
+                exam_date="2026-12-19",
+                session_time="09:30 AM - 11:00 AM",
+                subject_code="CS404",
+                subject_name="Design & Analysis of Algorithms",
+                hall="Academic Block A - Hall 203",
+                seat_no="B-09",
+            ),
+            InternalSeatingOut(
+                exam_date="2026-12-21",
+                session_time="09:30 AM - 11:00 AM",
+                subject_code="CS405",
+                subject_name="Software Engineering",
+                hall="Academic Block A - Hall 205",
+                seat_no="C-04",
+            ),
+        ]
+        practical_rows = [
+            PracticalMarkOut(
+                semester=4,
+                subject_code="CS401L",
+                subject_name="Operating Systems Lab",
+                record_viva_marks=46,
+                lab_exam_marks=44,
+                total_marks=90,
+                max_marks=100,
+                grade="O",
+                result_status="PASS",
+            ),
+            PracticalMarkOut(
+                semester=4,
+                subject_code="CS402L",
+                subject_name="Database Management Systems Lab",
+                record_viva_marks=44,
+                lab_exam_marks=42,
+                total_marks=86,
+                max_marks=100,
+                grade="A+",
+                result_status="PASS",
+            ),
+            PracticalMarkOut(
+                semester=4,
+                subject_code="CS404L",
+                subject_name="Algorithms Lab",
+                record_viva_marks=43,
+                lab_exam_marks=40,
+                total_marks=83,
+                max_marks=100,
+                grade="A+",
+                result_status="PASS",
+            ),
+            PracticalMarkOut(
+                semester=4,
+                subject_code="CS405L",
+                subject_name="Software Engineering Lab",
+                record_viva_marks=45,
+                lab_exam_marks=41,
+                total_marks=86,
+                max_marks=100,
+                grade="A+",
+                result_status="PASS",
+            ),
+        ]
+    else:
+        seating_rows = [
+            InternalSeatingOut(
+                exam_date="2026-12-16",
+                session_time="09:30 AM - 11:00 AM",
+                subject_code="EC201",
+                subject_name="Electronic Circuits",
+                hall="Academic Block B - Hall 104",
+                seat_no="D-11",
+            ),
+            InternalSeatingOut(
+                exam_date="2026-12-17",
+                session_time="09:30 AM - 11:00 AM",
+                subject_code="EC202",
+                subject_name="Signals & Systems",
+                hall="Academic Block B - Hall 104",
+                seat_no="D-11",
+            ),
+            InternalSeatingOut(
+                exam_date="2026-12-18",
+                session_time="09:30 AM - 11:00 AM",
+                subject_code="EC203",
+                subject_name="Digital Logic Design",
+                hall="Academic Block B - Hall 106",
+                seat_no="E-06",
+            ),
+        ]
+        practical_rows = [
+            PracticalMarkOut(
+                semester=2,
+                subject_code="EC211",
+                subject_name="Analog Electronics Lab",
+                record_viva_marks=44,
+                lab_exam_marks=41,
+                total_marks=85,
+                max_marks=100,
+                grade="A+",
+                result_status="PASS",
+            ),
+            PracticalMarkOut(
+                semester=2,
+                subject_code="EC212",
+                subject_name="Digital Design Lab",
+                record_viva_marks=45,
+                lab_exam_marks=43,
+                total_marks=88,
+                max_marks=100,
+                grade="A+",
+                result_status="PASS",
+            ),
+        ]
+
+    if selected_sem is not None:
+        practical_rows = [p for p in practical_rows if p.semester == selected_sem]
+
+    current_term = _current_academic_term(sp.semester)
+    att_records = list(
+        db.scalars(
+            select(AttendanceRecord).where(
+                AttendanceRecord.student_id == sp.id,
+                AttendanceRecord.academic_term == current_term,
+            )
+        ).all()
+    )
+    _pres, _att, _od, _abs, _tot, actual_pct, od_corrected_pct, _sum = _summarize_attendance(
+        att_records
+    )
+    eligible = od_corrected_pct >= MIN_REQUIRED_ATTENDANCE
+
+    hall_ticket = HallTicketOut(
+        student_name=user.full_name,
+        reg_no=sp.reg_no,
+        department=sp.department,
+        programme=sp.programme,
+        semester=sp.semester,
+        exam_session="Nov / Dec 2026 University Examinations",
+        attendance_percentage=f"{od_corrected_pct:.2f}% (Actual: {actual_pct:.2f}%)",
+        eligible=eligible,
+        status_label="Eligible — Download opens 7 days before exam"
+        if eligible
+        else "Hold — Attendance below 75% threshold",
+        exams=[
+            HallTicketPaperOut(
+                exam_date=item.exam_date,
+                session_time="10:00 AM - 01:00 PM",
+                subject_code=item.subject_code,
+                subject_name=item.subject_name,
+                venue="Main Examination Block",
+            )
+            for item in seating_rows
+        ],
+    )
+
     return StudentExamResultsResponse(
         available_semesters=semesters,
         selected_semester=selected_sem,
@@ -763,6 +973,10 @@ def get_exam_results(
         passed_count=passed_count,
         failed_count=failed_count,
         results=[ExamResultOut.model_validate(r) for r in display_rows],
+        internal_seating=seating_rows,
+        internal_marks=internal_marks,
+        hall_ticket=hall_ticket,
+        practical_marks=practical_rows,
     )
 
 
