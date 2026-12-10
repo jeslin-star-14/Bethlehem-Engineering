@@ -737,6 +737,7 @@ def get_course_wise_attendance(
 def get_exam_results(
     semester: int | None = Query(default=None),
     internal_semester: int | None = Query(default=None),
+    practical_semester: int | None = Query(default=None),
     ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
     db: Session = Depends(get_db),
 ) -> StudentExamResultsResponse:
@@ -981,8 +982,10 @@ def get_exam_results(
             ),
         ]
 
-    if selected_sem is not None:
-        practical_rows = [p for p in practical_rows if p.semester == selected_sem]
+    practical_sems = sorted({p.semester for p in practical_rows} | {sp.semester}, reverse=True)
+    target_prac_sem = practical_semester if practical_semester is not None else selected_sem
+    if target_prac_sem is not None:
+        practical_rows = [p for p in practical_rows if p.semester == target_prac_sem]
 
     # Attach faculty-configured practicum limits (10-15) & individual practicum marks from SQLite
     lab_configs = list(
@@ -1077,6 +1080,7 @@ def get_exam_results(
         current_semester=sp.semester,
         available_semesters=semesters,
         internal_semesters=internal_sems,
+        practical_semesters=practical_sems,
         selected_semester=selected_sem,
         sgpa=sgpa,
         cgpa=cgpa,

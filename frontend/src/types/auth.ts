@@ -433,6 +433,7 @@ export interface StudentExamResultsData {
   current_semester?: number;
   available_semesters: number[];
   internal_semesters?: number[];
+  practical_semesters?: number[];
   selected_semester: number | null;
   sgpa: number;
   cgpa: number;

@@ -602,6 +602,7 @@ class StudentExamResultsResponse(BaseModel):
     current_semester: int = 4
     available_semesters: list[int]
     internal_semesters: list[int] = Field(default_factory=list)
+    practical_semesters: list[int] = Field(default_factory=list)
     selected_semester: int | None
     sgpa: float
     cgpa: float

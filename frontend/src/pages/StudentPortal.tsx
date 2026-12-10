@@ -1488,6 +1488,7 @@ function ExamResultSection({ token }: { token: string }) {
   });
   const [selectedSemester, setSelectedSemester] = useState<string>('ALL');
   const [internalSemester, setInternalSemester] = useState<number | undefined>(undefined);
+  const [practicalSemester, setPracticalSemester] = useState<number | undefined>(undefined);
   const [showHallTicketPreview, setShowHallTicketPreview] = useState(false);
   const [expandedLabKey, setExpandedLabKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -1524,18 +1525,21 @@ function ExamResultSection({ token }: { token: string }) {
   useEffect(() => {
     const semParam = selectedSemester === 'ALL' ? undefined : Number(selectedSemester);
     studentApi
-      .getExamResults(token, semParam, internalSemester)
+      .getExamResults(token, semParam, internalSemester, practicalSemester)
       .then((res) => {
         setError(null);
         setData(res);
         if (internalSemester === undefined && res.current_semester) {
           setInternalSemester(res.current_semester);
         }
+        if (practicalSemester === undefined && res.current_semester) {
+          setPracticalSemester(res.current_semester);
+        }
       })
       .catch((err) =>
         setError(err instanceof ApiError ? err.message : 'Unable to load exam results.')
       );
-  }, [token, selectedSemester, internalSemester]);
+  }, [token, selectedSemester, internalSemester, practicalSemester]);
 
   if (error) return <div className="form-error">{error}</div>;
   if (!data) return <div className="sp-panel">Loading examination results...</div>;
@@ -1546,6 +1550,10 @@ function ExamResultSection({ token }: { token: string }) {
     ? data.internal_semesters
     : data.available_semesters;
   const activeInternalSem = internalSemester ?? data.current_semester ?? internalSemOptions[0] ?? 4;
+  const practicalSemOptions = data.practical_semesters?.length
+    ? data.practical_semesters
+    : data.available_semesters;
+  const activePracticalSem = practicalSemester ?? data.current_semester ?? practicalSemOptions[0] ?? 4;
   const hallTicket = data.hall_ticket;
   const practicalMarks = data.practical_marks || [];
 
@@ -1561,7 +1569,7 @@ function ExamResultSection({ token }: { token: string }) {
           </p>
         </div>
 
-        {(subTab === 'exam_result' || subTab === 'practical_mark') && (
+        {subTab === 'exam_result' && (
           <div className="sp-filter-inline">
             <label htmlFor="result-sem-select">Semester</label>
             <select
@@ -2041,12 +2049,37 @@ function ExamResultSection({ token }: { token: string }) {
 
       {subTab === 'practical_mark' && (
         <div className="sp-panel">
-          <h2 className="sp-panel-title">Practical / Laboratory Marks</h2>
+          <div className="sp-panel-head-row">
+            <div>
+              <h2 className="sp-panel-title">Practical / Laboratory Marks</h2>
+              <p className="sp-page-subtitle">
+                {_formatSemesterOption(activePracticalSem)}
+              </p>
+            </div>
+            <div className="sp-filter-inline">
+              <label htmlFor="practical-sem-select">Semester</label>
+              <select
+                id="practical-sem-select"
+                className="plain-input sp-select-compact"
+                value={activePracticalSem}
+                onChange={(e) => {
+                  setPracticalSemester(Number(e.target.value));
+                  setExpandedLabKey(null);
+                }}
+              >
+                {practicalSemOptions.map((sem) => (
+                  <option key={sem} value={sem}>
+                    {_formatSemesterOption(sem)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
           <div className="table-wrap">
             <table className="sp-table">
               <thead>
                 <tr>
-                  <th>Sem</th>
                   <th>Lab Code</th>
                   <th>Practical / Lab Course</th>
                   <th>Record &amp; Viva / 50</th>
@@ -2058,8 +2091,8 @@ function ExamResultSection({ token }: { token: string }) {
               <tbody>
                 {practicalMarks.length === 0 ? (
                   <tr>
-                    <td colSpan={7} className="sp-empty-cell">
-                      No practical exam marks published for the selected semester.
+                    <td colSpan={6} className="sp-empty-cell">
+                      No practical exam marks published for {_formatSemesterOption(activePracticalSem)}.
                     </td>
                   </tr>
                 ) : (
@@ -2073,7 +2106,6 @@ function ExamResultSection({ token }: { token: string }) {
                     return (
                       <React.Fragment key={`prac-${rowKey}`}>
                         <tr>
-                          <td>Sem {p.semester}</td>
                           <td className="sp-mono">{p.subject_code}</td>
                           <td>{p.subject_name}</td>
                           <td className="sp-num">{p.record_viva_marks}</td>
@@ -2102,7 +2134,7 @@ function ExamResultSection({ token }: { token: string }) {
                         </tr>
                         {isExpanded && (
                           <tr>
-                            <td colSpan={7} style={{ background: '#f8fafc', padding: '12px 16px' }}>
+                            <td colSpan={6} style={{ background: '#f8fafc', padding: '12px 16px' }}>
                               <div style={{ marginBottom: 8, fontWeight: 600, fontSize: 12.5 }}>
                                 {p.subject_code} — Individual Practicum Marks ({pracLimit} Practicums)
                               </div>

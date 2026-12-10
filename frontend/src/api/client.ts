@@ -252,11 +252,13 @@ export const studentApi = {
   getExamResults(
     token: string,
     semester?: number,
-    internalSemester?: number
+    internalSemester?: number,
+    practicalSemester?: number
   ): Promise<StudentExamResultsData> {
     const params = new URLSearchParams();
     if (semester) params.set('semester', String(semester));
     if (internalSemester) params.set('internal_semester', String(internalSemester));
+    if (practicalSemester) params.set('practical_semester', String(practicalSemester));
     const qs = params.toString();
     return request<StudentExamResultsData>(
       `/student/exam-results${qs ? `?${qs}` : ''}`,

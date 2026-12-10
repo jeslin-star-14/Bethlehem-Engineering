@@ -347,6 +347,14 @@ def test_exam_results_leave_feedback_and_rbac(client: TestClient):
     p14 = next(item for item in cs401l_after["practicums"] if item["practicum_number"] == 14)
     assert p14["practicum_title"] == "Banker's Algorithm Lab"
     assert p14["marks_obtained"] == 9
+    assert after_prac["practical_semesters"] == [4, 3, 2, 1]
+
+    prac_sem3 = client.get(
+        "/api/v1/student/exam-results",
+        params={"practical_semester": 3},
+        headers=headers,
+    ).json()
+    assert all(p["semester"] == 3 for p in prac_sem3["practical_marks"])
 
     other = client.get("/api/v1/student/other-services", headers=headers)
     assert other.status_code == 200, other.text
