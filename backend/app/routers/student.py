@@ -1114,7 +1114,7 @@ def get_exam_results(
         exams=[
             HallTicketPaperOut(
                 exam_date=item.exam_date,
-                session_time="10:00 AM - 01:00 PM",
+                session_time="FN",
                 subject_code=item.subject_code,
                 subject_name=item.subject_name,
                 venue=item.hall,

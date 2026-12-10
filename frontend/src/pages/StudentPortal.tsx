@@ -1384,6 +1384,14 @@ function _escapeHtml(value: string): string {
     .replace(/'/g, '&#39;');
 }
 
+function _formatExamSession(sessionTime: string): string {
+  const upper = (sessionTime || '').trim().toUpperCase();
+  if (upper === 'AN' || upper.includes('PM')) {
+    return 'AN';
+  }
+  return 'FN';
+}
+
 function _buildHallTicketHtml(ht: HallTicketDetails, origin: string): string {
   const logoSrc = `${origin}/college-logo.png`;
   const photoBlock = ht.photo_url
@@ -1394,26 +1402,14 @@ function _buildHallTicketHtml(ht: HallTicketDetails, origin: string): string {
     .map(
       (ex) => `
       <tr>
-        <td>${_escapeHtml(ex.exam_date)}<div class="sub">${_escapeHtml(ex.session_time)}</div></td>
+        <td>${_escapeHtml(ex.exam_date)}<div class="sub">${_escapeHtml(_formatExamSession(ex.session_time))}</div></td>
         <td class="mono">${_escapeHtml(ex.subject_code)}</td>
         <td>${_escapeHtml(ex.subject_name)}</td>
         <td>${_escapeHtml(ex.venue)}</td>
-        <td class="mono"><strong>${_escapeHtml(ex.seat_no)}</strong></td>
+        <td class="mono seat-col"><strong>${_escapeHtml(ex.seat_no)}</strong></td>
         <td class="sign-box"></td>
       </tr>`
     )
-    .join('');
-
-  const instrHtml = (
-    ht.instructions?.length
-      ? ht.instructions
-      : [
-          'Candidates must report to the examination hall at least 20 minutes before the exam starts.',
-          'Bring this Hall Ticket and a valid College Identity Card to every session.',
-          "Obtain the Invigilator's signature in the corresponding row during the examination.",
-        ]
-  )
-    .map((line) => `<li>${_escapeHtml(line)}</li>`)
     .join('');
 
   return `<!DOCTYPE html>
@@ -1441,11 +1437,9 @@ function _buildHallTicketHtml(ht: HallTicketDetails, origin: string): string {
   table.exam-table th, table.exam-table td { border: 1px solid #cbd5e1; padding: 8px 9px; text-align: left; }
   table.exam-table th { background: #f1f5f9; color: #1b365d; font-size: 11.5px; text-transform: uppercase; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .sub { font-size: 11px; color: #6b7280; margin-top: 2px; }
+  .seat-col { white-space: nowrap; text-align: center !important; min-width: 72px; }
+  .sub { font-size: 11px; color: #4b5563; font-weight: 600; margin-top: 2px; }
   .sign-box { width: 120px; height: 28px; }
-  .instr { margin-top: 16px; border-top: 1px solid #e2e8f0; padding-top: 10px; }
-  .instr h3 { margin: 0 0 6px; font-size: 12.5px; text-transform: uppercase; color: #1b365d; }
-  .instr ol { margin: 0; padding-left: 18px; font-size: 12px; color: #374151; line-height: 1.5; }
   .sigs { display: flex; justify-content: space-between; margin-top: auto; padding-top: 40px; font-size: 12.5px; font-weight: 600; color: #1f2937; }
   .sig-col { text-align: center; min-width: 190px; border-top: 1px solid #6b7280; padding-top: 6px; }
   @media print { body { margin: 0; padding: 0; background: #ffffff; } .sheet { width: 100%; min-height: 273mm; box-shadow: none; border: 1.5px solid #1b365d; page-break-after: avoid; } }
@@ -1478,16 +1472,12 @@ function _buildHallTicketHtml(ht: HallTicketDetails, origin: string): string {
           <th>Course Code</th>
           <th>Subject</th>
           <th>Venue</th>
-          <th>Seat</th>
+          <th class="seat-col">Seat</th>
           <th>Invigilator Sign</th>
         </tr>
       </thead>
       <tbody>${rowsHtml}</tbody>
     </table>
-    <div class="instr">
-      <h3>Instructions to Candidates</h3>
-      <ol>${instrHtml}</ol>
-    </div>
     <div class="sigs">
       <div class="sig-col">Signature of the Candidate</div>
       <div class="sig-col">Controller of Examinations</div>
@@ -1908,41 +1898,24 @@ function ExamResultSection({ token }: { token: string }) {
                       <th>Course Code</th>
                       <th>Subject</th>
                       <th>Venue</th>
-                      <th>Seat</th>
+                      <th className="sp-ht-seat-col">Seat</th>
                     </tr>
                   </thead>
                   <tbody>
                     {hallTicket.exams.map((ex) => (
                       <tr key={`ht-${ex.exam_date}-${ex.subject_code}`}>
                         <td className="sp-num">{ex.exam_date}</td>
-                        <td className="sp-num">{ex.session_time}</td>
+                        <td className="sp-num">{_formatExamSession(ex.session_time)}</td>
                         <td className="sp-mono">{ex.subject_code}</td>
                         <td>{ex.subject_name}</td>
                         <td>{ex.venue}</td>
-                        <td className="sp-mono">
+                        <td className="sp-mono sp-ht-seat-col">
                           <strong>{ex.seat_no}</strong>
                         </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
-              </div>
-
-              <div className="sp-ht-instructions">
-                <h3>Examination Instructions</h3>
-                <ol>
-                  {(hallTicket.instructions?.length
-                    ? hallTicket.instructions
-                    : [
-                        'Candidates must report to the examination hall at least 20 minutes before the exam starts.',
-                        'Bring this Hall Ticket and a valid College Identity Card to every examination session.',
-                        "Obtain the Invigilator's signature in the corresponding row during the examination.",
-                        'Mobile phones and unauthorized electronic gadgets are strictly prohibited.',
-                      ]
-                  ).map((line) => (
-                    <li key={line}>{line}</li>
-                  ))}
-                </ol>
               </div>
             </div>
           )}
@@ -2029,7 +2002,7 @@ function ExamResultSection({ token }: { token: string }) {
                             <th>Course Code</th>
                             <th>Subject</th>
                             <th>Venue</th>
-                            <th>Seat</th>
+                            <th className="sp-ht-seat-col">Seat</th>
                             <th>Invigilator Sign</th>
                           </tr>
                         </thead>
@@ -2038,12 +2011,14 @@ function ExamResultSection({ token }: { token: string }) {
                             <tr key={`prev-${ex.exam_date}-${ex.subject_code}`}>
                               <td className="sp-num">
                                 <div>{ex.exam_date}</div>
-                                <div className="sp-ht-session-sub">{ex.session_time}</div>
+                                <div className="sp-ht-session-sub">
+                                  {_formatExamSession(ex.session_time)}
+                                </div>
                               </td>
                               <td className="sp-mono">{ex.subject_code}</td>
                               <td>{ex.subject_name}</td>
                               <td>{ex.venue}</td>
-                              <td className="sp-mono">
+                              <td className="sp-mono sp-ht-seat-col">
                                 <strong>{ex.seat_no}</strong>
                               </td>
                               <td className="sp-ht-sign-cell" />
@@ -2051,15 +2026,6 @@ function ExamResultSection({ token }: { token: string }) {
                           ))}
                         </tbody>
                       </table>
-                    </div>
-
-                    <div className="sp-ht-instructions">
-                      <h3>Instructions to Candidates</h3>
-                      <ol>
-                        {(hallTicket.instructions || []).map((line) => (
-                          <li key={`p-${line}`}>{line}</li>
-                        ))}
-                      </ol>
                     </div>
 
                     <div className="sp-ht-signatures">

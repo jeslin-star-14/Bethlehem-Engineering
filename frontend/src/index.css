@@ -2795,7 +2795,14 @@ code {
 
 .sp-ht-session-sub {
   font-size: 11px;
-  color: #6b7280;
+  font-weight: 600;
+  color: #4b5563;
+}
+
+.sp-ht-seat-col {
+  white-space: nowrap;
+  text-align: center !important;
+  min-width: 72px;
 }
 
 .sp-ht-sign-cell {
