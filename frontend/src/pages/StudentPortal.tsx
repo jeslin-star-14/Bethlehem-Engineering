@@ -1360,6 +1360,7 @@ function ExamResultSection({ token }: { token: string }) {
       : 'exam_result';
   });
   const [selectedSemester, setSelectedSemester] = useState<string>('ALL');
+  const [internalSemester, setInternalSemester] = useState<number | undefined>(undefined);
   const [error, setError] = useState<string | null>(null);
 
   const handleSelectExamSubTab = (next: ExamSubTab) => {
@@ -1370,21 +1371,28 @@ function ExamResultSection({ token }: { token: string }) {
   useEffect(() => {
     const semParam = selectedSemester === 'ALL' ? undefined : Number(selectedSemester);
     studentApi
-      .getExamResults(token, semParam)
+      .getExamResults(token, semParam, internalSemester)
       .then((res) => {
         setError(null);
         setData(res);
+        if (internalSemester === undefined && res.current_semester) {
+          setInternalSemester(res.current_semester);
+        }
       })
       .catch((err) =>
         setError(err instanceof ApiError ? err.message : 'Unable to load exam results.')
       );
-  }, [token, selectedSemester]);
+  }, [token, selectedSemester, internalSemester]);
 
   if (error) return <div className="form-error">{error}</div>;
   if (!data) return <div className="sp-panel">Loading examination results...</div>;
 
   const seatingRows = data.internal_seating || [];
   const internalMarks = data.internal_marks || [];
+  const internalSemOptions = data.internal_semesters?.length
+    ? data.internal_semesters
+    : data.available_semesters;
+  const activeInternalSem = internalSemester ?? data.current_semester ?? internalSemOptions[0] ?? 4;
   const hallTicket = data.hall_ticket;
   const practicalMarks = data.practical_marks || [];
 
@@ -1400,7 +1408,7 @@ function ExamResultSection({ token }: { token: string }) {
           </p>
         </div>
 
-        {(subTab === 'exam_result' || subTab === 'internal_marks' || subTab === 'practical_mark') && (
+        {(subTab === 'exam_result' || subTab === 'practical_mark') && (
           <div className="sp-filter-inline">
             <label htmlFor="result-sem-select">Semester</label>
             <select
@@ -1502,44 +1510,59 @@ function ExamResultSection({ token }: { token: string }) {
 
       {subTab === 'internal_marks' && (
         <div className="sp-panel">
-          <h2 className="sp-panel-title">Internal Assessment Marks</h2>
+          <div className="sp-panel-head-row">
+            <div>
+              <h2 className="sp-panel-title">Internal Assessment Marks</h2>
+              <p className="sp-page-subtitle">
+                {activeInternalSem === (data.current_semester ?? 4)
+                  ? `Current Semester (Semester ${activeInternalSem}) — updated by faculty`
+                  : `Semester ${activeInternalSem} (Archived Read-Only)`}
+              </p>
+            </div>
+            <div className="sp-filter-inline">
+              <label htmlFor="internal-sem-select">Semester</label>
+              <select
+                id="internal-sem-select"
+                className="plain-input sp-select-compact"
+                value={activeInternalSem}
+                onChange={(e) => setInternalSemester(Number(e.target.value))}
+              >
+                {internalSemOptions.map((sem) => (
+                  <option key={sem} value={sem}>
+                    Semester {sem}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
           <div className="table-wrap">
             <table className="sp-table">
               <thead>
                 <tr>
-                  <th>Sem</th>
                   <th>Code</th>
                   <th>Subject</th>
-                  <th>Test 1 / 20</th>
-                  <th>Test 2 / 20</th>
-                  <th>Assignment / 10</th>
-                  <th>Internal Total</th>
-                  <th>Status</th>
+                  <th>Internal</th>
+                  <th>Marks</th>
                 </tr>
               </thead>
               <tbody>
                 {internalMarks.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="sp-empty-cell">
-                      No internal assessment marks found for the selected semester.
+                    <td colSpan={4} className="sp-empty-cell">
+                      No internal marks updated yet for Semester {activeInternalSem}.
                     </td>
                   </tr>
                 ) : (
                   internalMarks.map((row) => (
-                    <tr key={`int-${row.semester}-${row.subject_code}`}>
-                      <td>Sem {row.semester}</td>
+                    <tr key={`int-${row.semester}-${row.assessment_name}-${row.subject_code}`}>
                       <td className="sp-mono">{row.subject_code}</td>
                       <td>{row.subject_name}</td>
-                      <td className="sp-num">{row.test1_marks}</td>
-                      <td className="sp-num">{row.test2_marks}</td>
-                      <td className="sp-num">{row.assignment_marks}</td>
+                      <td>{row.assessment_name}</td>
                       <td className="sp-num">
                         <strong>
-                          {row.total_internal} / {row.max_internal}
+                          {row.marks_obtained} / {row.max_marks}
                         </strong>
-                      </td>
-                      <td>
-                        <StatusText value={row.status} />
                       </td>
                     </tr>
                   ))

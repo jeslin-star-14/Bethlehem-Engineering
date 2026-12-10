@@ -14,6 +14,7 @@ from app.models import (
     LeaveApplication,
     StudentEvent,
     StudentFeedback,
+    StudentInternalMark,
     StudentProfile,
     TimetableSlot,
     User,
@@ -380,6 +381,45 @@ def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hostel
                     max_marks=max_m,
                     grade=grade,
                     result_status=r_status,
+                )
+            )
+
+    has_internal_marks = db.scalar(
+        select(StudentInternalMark.id)
+        .where(StudentInternalMark.student_id == profile.id)
+        .limit(1)
+    )
+    if not has_internal_marks:
+        if profile.department.startswith("Computer Science"):
+            internal_rows = [
+                (4, "Internal 1", "CS401", "Operating Systems", 44, "Dr. Priya Krishnan"),
+                (4, "Internal 1", "CS402", "Database Management Systems", 42, "Prof. Samuel John"),
+                (4, "Internal 1", "CS403", "Computer Networks", 40, "Ms. Anitha George"),
+                (4, "Internal 1", "CS404", "Design & Analysis of Algorithms", 38, "Dr. Reji Mathew"),
+                (4, "Internal 2", "CS401", "Operating Systems", 45, "Dr. Priya Krishnan"),
+                (4, "Internal 2", "CS402", "Database Management Systems", 43, "Prof. Samuel John"),
+                (3, "Internal 1", "CS301", "Data Structures", 46, "Dr. Reji Mathew"),
+                (3, "Internal 1", "CS302", "Digital Logic & Computer Design", 41, "Ms. Anitha George"),
+                (3, "Internal 1", "CS303", "Discrete Mathematics", 39, "Prof. Samuel John"),
+                (3, "Internal 1", "CS304", "Object Oriented Programming", 45, "Mr. Arun Jose"),
+            ]
+        else:
+            internal_rows = [
+                (2, "Internal 1", "EC201", "Electronic Circuits", 41, "Dr. Sunil Varma"),
+                (2, "Internal 1", "EC202", "Signals & Systems", 44, "Ms. Divya Thomas"),
+                (1, "Internal 1", "MA101", "Engineering Mathematics I", 43, "Dr. Robin Paul"),
+            ]
+        for sem, assess_name, code, name, marks, teacher in internal_rows:
+            db.add(
+                StudentInternalMark(
+                    student_id=profile.id,
+                    semester=sem,
+                    assessment_name=assess_name,
+                    subject_code=code,
+                    subject_name=name,
+                    marks_obtained=marks,
+                    max_marks=50,
+                    updated_by=teacher,
                 )
             )
 

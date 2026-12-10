@@ -1,5 +1,6 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Award,
   CalendarCheck,
   CalendarPlus,
   CheckCircle2,
@@ -13,13 +14,14 @@ import { ApiError, facultyApi, timetableApi } from '../api/client';
 import { PortalBrandLogo } from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 import type {
+  FacultyInternalMarkRecord,
   FacultyMarkedRecord,
   FacultyRosterStudent,
   FacultyWorkspaceData,
   TimetableSlotRecord,
 } from '../types/auth';
 
-type FacultySectionKey = 'overview' | 'attendance' | 'timetable';
+type FacultySectionKey = 'overview' | 'attendance' | 'timetable' | 'internal_marks';
 type MarkCode = 'PRESENT' | 'ABSENT' | 'OD' | 'MEDICAL';
 
 const TIMETABLE_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const;
@@ -83,7 +85,10 @@ export function FacultyPortalView({
 
   const [section, setSection] = useState<FacultySectionKey>(() => {
     const saved = sessionStorage.getItem('bethlehem_faculty_tab');
-    return saved === 'attendance' || saved === 'timetable' || saved === 'overview'
+    return saved === 'attendance' ||
+      saved === 'timetable' ||
+      saved === 'internal_marks' ||
+      saved === 'overview'
       ? saved
       : 'attendance';
   });
@@ -113,6 +118,15 @@ export function FacultyPortalView({
   const [editTime, setEditTime] = useState<string>(DEFAULT_HOUR_TIMES[5].time);
   const [ttSaving, setTtSaving] = useState(false);
   const [ttMessage, setTtMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+
+  // Faculty Internal Marks Entry state
+  const [assessName, setAssessName] = useState<string>('Internal 1');
+  const [imSubjectCode, setImSubjectCode] = useState<string>('CS401');
+  const [imSubjectName, setImSubjectName] = useState<string>('Operating Systems');
+  const [savedInternalMarks, setSavedInternalMarks] = useState<FacultyInternalMarkRecord[]>([]);
+  const [internalValues, setInternalValues] = useState<Record<number, string>>({});
+  const [imSaving, setImSaving] = useState(false);
+  const [imMessage, setImMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
     if (!token) return;
@@ -168,6 +182,87 @@ export function FacultyPortalView({
   useEffect(() => {
     reloadClassContext();
   }, [reloadClassContext]);
+
+  const reloadInternalMarks = useCallback(async () => {
+    if (!token || !department) return;
+    try {
+      const rows = await facultyApi.listInternalMarks(token, department, semester);
+      setSavedInternalMarks(rows);
+      const nextInputs: Record<number, string> = {};
+      for (const st of students) {
+        const match = rows.find(
+          (r) =>
+            r.student_id === st.student_id &&
+            r.assessment_name.toLowerCase() === assessName.trim().toLowerCase() &&
+            r.subject_code.toUpperCase() === imSubjectCode.trim().toUpperCase()
+        );
+        nextInputs[st.student_id] = match ? String(match.marks_obtained) : '';
+      }
+      setInternalValues(nextInputs);
+    } catch {
+      // ignore if student list empty
+    }
+  }, [token, department, semester, students, assessName, imSubjectCode]);
+
+  useEffect(() => {
+    if (section === 'internal_marks') {
+      void reloadInternalMarks();
+    }
+  }, [section, reloadInternalMarks]);
+
+  const handleSaveInternalMarks = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!students.length) {
+      setImMessage({ kind: 'err', text: 'No active students found in this semester.' });
+      return;
+    }
+    if (!imSubjectCode.trim() || !imSubjectName.trim()) {
+      setImMessage({ kind: 'err', text: 'Subject code and subject name are required.' });
+      return;
+    }
+    const entries: Array<{ student_id: number; marks_obtained: number }> = [];
+    for (const st of students) {
+      const raw = (internalValues[st.student_id] ?? '').trim();
+      if (raw === '') continue;
+      const num = Number(raw);
+      if (Number.isNaN(num) || num < 0 || num > 50) {
+        setImMessage({
+          kind: 'err',
+          text: `Marks for ${st.reg_no} must be between 0 and 50.`,
+        });
+        return;
+      }
+      entries.push({ student_id: st.student_id, marks_obtained: Math.round(num) });
+    }
+    if (entries.length === 0) {
+      setImMessage({ kind: 'err', text: 'Enter at least one student mark (0–50) to save.' });
+      return;
+    }
+    try {
+      setImSaving(true);
+      setImMessage(null);
+      const res = await facultyApi.saveInternalMarks(token, {
+        department,
+        semester,
+        assessment_name: assessName,
+        subject_code: imSubjectCode.trim().toUpperCase(),
+        subject_name: imSubjectName.trim(),
+        entries,
+      });
+      await reloadInternalMarks();
+      setImMessage({
+        kind: 'ok',
+        text: `Updated ${res.assessment_name} (${res.subject_code}) out of 50 for ${res.saved_count} student(s) in Semester ${res.semester}.`,
+      });
+    } catch (err) {
+      setImMessage({
+        kind: 'err',
+        text: err instanceof ApiError ? err.message : 'Unable to save internal marks.',
+      });
+    } finally {
+      setImSaving(false);
+    }
+  };
 
   const slotMap = useMemo(() => {
     const map = new Map<string, TimetableSlotRecord>();
@@ -321,6 +416,7 @@ export function FacultyPortalView({
   const canManageTimetable = workspace?.can_manage_timetable ?? session?.user.role === 'HOD';
   const navItems: Array<{ key: FacultySectionKey; label: string; icon: React.ReactNode }> = [
     { key: 'attendance', label: 'Mark Class Attendance', icon: <CalendarCheck size={16} /> },
+    { key: 'internal_marks', label: 'Internal Marks (/ 50)', icon: <Award size={16} /> },
     {
       key: 'timetable',
       label: canManageTimetable ? 'HOD Timetable Setup' : 'Class Timetable',
@@ -828,6 +924,192 @@ export function FacultyPortalView({
                         })}
                       </tr>
                     ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {section === 'internal_marks' && (
+          <div className="sp-section-stack">
+            <div className="sp-section-header">
+              <div>
+                <h1 className="sp-page-title">Internal Assessment Marks</h1>
+                <p className="sp-page-subtitle">
+                  Choose the internal assessment and update student marks out of 50. Only each
+                  student&apos;s active semester marks can be updated.
+                </p>
+              </div>
+            </div>
+
+            <form className="sp-panel" onSubmit={handleSaveInternalMarks}>
+              <div className="fp-controls-grid">
+                <label className="fp-field">
+                  <span>Department</span>
+                  <select
+                    className="plain-input"
+                    value={department}
+                    onChange={(e) => setDepartment(e.target.value)}
+                    disabled={deptOptions.length <= 1}
+                  >
+                    {deptOptions.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="fp-field">
+                  <span>Current Semester</span>
+                  <select
+                    className="plain-input"
+                    value={semester}
+                    onChange={(e) => setSemester(Number(e.target.value))}
+                  >
+                    {semOptions.map((s) => (
+                      <option key={s} value={s}>
+                        Semester {s}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="fp-field">
+                  <span>Internal Assessment</span>
+                  <select
+                    className="plain-input"
+                    value={assessName}
+                    onChange={(e) => setAssessName(e.target.value)}
+                  >
+                    <option value="Internal 1">Internal 1</option>
+                    <option value="Internal 2">Internal 2</option>
+                    <option value="Internal 3">Internal 3</option>
+                    <option value="Model Exam">Model Exam</option>
+                  </select>
+                </label>
+
+                <label className="fp-field">
+                  <span>Subject Code</span>
+                  <input
+                    type="text"
+                    className="plain-input"
+                    value={imSubjectCode}
+                    onChange={(e) => setImSubjectCode(e.target.value.toUpperCase())}
+                    placeholder="e.g. CS401"
+                    required
+                  />
+                </label>
+
+                <label className="fp-field">
+                  <span>Subject Name</span>
+                  <input
+                    type="text"
+                    className="plain-input"
+                    value={imSubjectName}
+                    onChange={(e) => setImSubjectName(e.target.value)}
+                    placeholder="e.g. Operating Systems"
+                    required
+                  />
+                </label>
+              </div>
+
+              <div className="table-wrap">
+                <table className="sp-table">
+                  <thead>
+                    <tr>
+                      <th>Register No</th>
+                      <th>Student Name</th>
+                      <th>Internal</th>
+                      <th>Marks (/ 50)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {students.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="sp-empty-cell">
+                          No active students found in Semester {semester}.
+                        </td>
+                      </tr>
+                    ) : (
+                      students.map((st) => (
+                        <tr key={`im-st-${st.student_id}`}>
+                          <td className="sp-mono">{st.reg_no}</td>
+                          <td>{st.full_name}</td>
+                          <td>{assessName}</td>
+                          <td>
+                            <input
+                              type="number"
+                              min={0}
+                              max={50}
+                              className="plain-input sp-select-compact"
+                              style={{ width: 96 }}
+                              placeholder="0 - 50"
+                              value={internalValues[st.student_id] ?? ''}
+                              onChange={(e) =>
+                                setInternalValues((prev) => ({
+                                  ...prev,
+                                  [st.student_id]: e.target.value,
+                                }))
+                              }
+                            />
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {imMessage && (
+                <div className={imMessage.kind === 'ok' ? 'form-success' : 'form-error'}>
+                  {imMessage.text}
+                </div>
+              )}
+
+              <div className="fp-actions-row">
+                <button type="submit" className="btn-admin-dark sp-btn" disabled={imSaving || students.length === 0}>
+                  {imSaving ? 'Saving...' : 'Save Internal Marks'}
+                </button>
+              </div>
+            </form>
+
+            <div className="sp-panel">
+              <h2 className="sp-panel-title">Saved Semester {semester} Internal Marks</h2>
+              <div className="table-wrap">
+                <table className="sp-table">
+                  <thead>
+                    <tr>
+                      <th>Register No</th>
+                      <th>Code</th>
+                      <th>Subject</th>
+                      <th>Internal</th>
+                      <th>Marks</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {savedInternalMarks.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="sp-empty-cell">
+                          No internal marks recorded yet for Semester {semester}.
+                        </td>
+                      </tr>
+                    ) : (
+                      savedInternalMarks.map((row) => (
+                        <tr key={`im-saved-${row.id}`}>
+                          <td className="sp-mono">{row.reg_no}</td>
+                          <td className="sp-mono">{row.subject_code}</td>
+                          <td>{row.subject_name}</td>
+                          <td>{row.assessment_name}</td>
+                          <td className="sp-num">
+                            <strong>
+                              {row.marks_obtained} / {row.max_marks}
+                            </strong>
+                          </td>
+                        </tr>
+                      ))
+                    )}
                   </tbody>
                 </table>
               </div>

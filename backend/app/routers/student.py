@@ -18,6 +18,7 @@ from app.models import (
     StudentEvent,
     StudentEventAlert,
     StudentFeedback,
+    StudentInternalMark,
     StudentProfile,
     TimetableSlot,
     User,
@@ -732,6 +733,7 @@ def get_course_wise_attendance(
 @router.get("/exam-results", response_model=StudentExamResultsResponse)
 def get_exam_results(
     semester: int | None = Query(default=None),
+    internal_semester: int | None = Query(default=None),
     ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
     db: Session = Depends(get_db),
 ) -> StudentExamResultsResponse:
@@ -759,27 +761,36 @@ def get_exam_results(
     passed_count = sum(1 for r in display_rows if r.result_status.upper() == "PASS")
     failed_count = sum(1 for r in display_rows if r.result_status.upper() != "PASS")
 
-    # Internal marks derived per course for the selected view
-    internal_marks: list[InternalMarkOut] = []
-    for row in display_rows:
-        t1 = min(20, max(0, round(row.internal_marks * 0.42)))
-        t2 = min(20, max(0, round(row.internal_marks * 0.38)))
-        assign = max(0, min(10, row.internal_marks - t1 - t2))
-        if t1 + t2 + assign != row.internal_marks:
-            t1 = max(0, min(20, row.internal_marks - t2 - assign))
-        internal_marks.append(
-            InternalMarkOut(
-                semester=row.semester,
-                subject_code=row.subject_code,
-                subject_name=row.subject_name,
-                test1_marks=t1,
-                test2_marks=t2,
-                assignment_marks=assign,
-                total_internal=row.internal_marks,
-                max_internal=50,
-                status="PASS" if row.internal_marks >= 25 else "RETEST",
+    all_internal_rows = list(
+        db.scalars(
+            select(StudentInternalMark)
+            .where(StudentInternalMark.student_id == sp.id)
+            .order_by(
+                StudentInternalMark.semester.desc(),
+                StudentInternalMark.assessment_name.asc(),
+                StudentInternalMark.subject_code.asc(),
             )
+        ).all()
+    )
+    internal_sems = sorted({r.semester for r in all_internal_rows} | {sp.semester}, reverse=True)
+    target_internal_sem = (
+        internal_semester
+        if internal_semester is not None
+        else (selected_sem if selected_sem is not None else sp.semester)
+    )
+    filtered_internals = [r for r in all_internal_rows if r.semester == target_internal_sem]
+    internal_marks = [
+        InternalMarkOut(
+            semester=row.semester,
+            assessment_name=row.assessment_name,
+            subject_code=row.subject_code,
+            subject_name=row.subject_name,
+            marks_obtained=row.marks_obtained,
+            max_marks=row.max_marks,
+            updated_by=row.updated_by,
         )
+        for row in filtered_internals
+    ]
 
     # Department/semester specific internal seating & university exam schedule
     if sp.department.startswith("Computer Science"):
@@ -965,7 +976,9 @@ def get_exam_results(
     )
 
     return StudentExamResultsResponse(
+        current_semester=sp.semester,
         available_semesters=semesters,
+        internal_semesters=internal_sems,
         selected_semester=selected_sem,
         sgpa=sgpa,
         cgpa=cgpa,

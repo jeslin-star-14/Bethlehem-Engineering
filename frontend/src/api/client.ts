@@ -3,6 +3,7 @@ import type {
   AdminCreateStudentPayload,
   AdminOverview,
   AuthResponse,
+  FacultyInternalMarkRecord,
   FacultyMarkedRecord,
   FacultyRosterStudent,
   FacultyWorkspaceData,
@@ -245,9 +246,20 @@ export const studentApi = {
     );
   },
 
-  getExamResults(token: string, semester?: number): Promise<StudentExamResultsData> {
-    const qs = semester ? `?semester=${semester}` : '';
-    return request<StudentExamResultsData>(`/student/exam-results${qs}`, { method: 'GET' }, token);
+  getExamResults(
+    token: string,
+    semester?: number,
+    internalSemester?: number
+  ): Promise<StudentExamResultsData> {
+    const params = new URLSearchParams();
+    if (semester) params.set('semester', String(semester));
+    if (internalSemester) params.set('internal_semester', String(internalSemester));
+    const qs = params.toString();
+    return request<StudentExamResultsData>(
+      `/student/exam-results${qs ? `?${qs}` : ''}`,
+      { method: 'GET' },
+      token
+    );
   },
 
   listLeaves(token: string): Promise<LeaveApplicationItem[]> {
@@ -350,6 +362,48 @@ export const facultyApi = {
   }> {
     return request(
       '/faculty/attendance',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    );
+  },
+
+  listInternalMarks(
+    token: string,
+    department: string,
+    semester: number,
+    assessmentName?: string,
+    subjectCode?: string
+  ): Promise<FacultyInternalMarkRecord[]> {
+    const params = new URLSearchParams({ department, semester: String(semester) });
+    if (assessmentName) params.set('assessment_name', assessmentName);
+    if (subjectCode) params.set('subject_code', subjectCode);
+    return request<FacultyInternalMarkRecord[]>(
+      `/faculty/internal-marks?${params.toString()}`,
+      { method: 'GET' },
+      token
+    );
+  },
+
+  saveInternalMarks(
+    token: string,
+    payload: {
+      department: string;
+      semester: number;
+      assessment_name: string;
+      subject_code: string;
+      subject_name: string;
+      entries: Array<{ student_id: number; marks_obtained: number }>;
+    }
+  ): Promise<{
+    saved_count: number;
+    semester: number;
+    assessment_name: string;
+    subject_code: string;
+    subject_name: string;
+    updated_by: string;
+  }> {
+    return request(
+      '/faculty/internal-marks',
       { method: 'POST', body: JSON.stringify(payload) },
       token
     );

@@ -128,6 +128,10 @@ class StudentProfile(Base):
         back_populates="student",
         cascade="all, delete-orphan",
     )
+    internal_marks: Mapped[list["StudentInternalMark"]] = relationship(
+        back_populates="student",
+        cascade="all, delete-orphan",
+    )
     leave_applications: Mapped[list["LeaveApplication"]] = relationship(
         back_populates="student",
         cascade="all, delete-orphan",
@@ -399,6 +403,38 @@ class CourseAttendance(Base):
     )
 
     student: Mapped["StudentProfile"] = relationship(back_populates="course_attendance")
+
+
+class StudentInternalMark(Base):
+    """Per-semester internal assessment marks out of 50 entered by faculty for current semester."""
+
+    __tablename__ = "student_internal_marks"
+    __table_args__ = (
+        UniqueConstraint(
+            "student_id",
+            "semester",
+            "assessment_name",
+            "subject_code",
+            name="uq_student_sem_internal_subj",
+        ),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    student_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("student_profiles.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    semester: Mapped[int] = mapped_column(Integer, index=True, nullable=False)
+    assessment_name: Mapped[str] = mapped_column(String(60), default="Internal 1", nullable=False)
+    subject_code: Mapped[str] = mapped_column(String(30), index=True, nullable=False)
+    subject_name: Mapped[str] = mapped_column(String(160), nullable=False)
+    marks_obtained: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    max_marks: Mapped[int] = mapped_column(Integer, default=50, nullable=False)
+    updated_by: Mapped[str] = mapped_column(String(120), default="Faculty", nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )
+
+    student: Mapped["StudentProfile"] = relationship(back_populates="internal_marks")
 
 
 

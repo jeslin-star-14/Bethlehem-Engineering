@@ -167,6 +167,20 @@ export interface AttendanceRecordItem {
   marked_by: string;
 }
 
+export interface FacultyInternalMarkRecord {
+  id: number;
+  student_id: number;
+  reg_no: string;
+  student_name: string;
+  semester: number;
+  assessment_name: string;
+  subject_code: string;
+  subject_name: string;
+  marks_obtained: number;
+  max_marks: number;
+  updated_by: string;
+}
+
 export interface TimetableSlotItem {
   hour_number?: number;
   start_hour?: number;
@@ -327,14 +341,12 @@ export interface InternalSeatingItem {
 
 export interface InternalMarkItem {
   semester: number;
+  assessment_name: string;
   subject_code: string;
   subject_name: string;
-  test1_marks: number;
-  test2_marks: number;
-  assignment_marks: number;
-  total_internal: number;
-  max_internal: number;
-  status: string;
+  marks_obtained: number;
+  max_marks: number;
+  updated_by: string;
 }
 
 export interface HallTicketPaperItem {
@@ -371,7 +383,9 @@ export interface PracticalMarkItem {
 }
 
 export interface StudentExamResultsData {
+  current_semester?: number;
   available_semesters: number[];
+  internal_semesters?: number[];
   selected_semester: number | null;
   sgpa: number;
   cgpa: number;
@@ -497,4 +511,18 @@ export interface FacultyMarkedRecord {
   subject_name: string;
   status: 'PRESENT' | 'ABSENT' | 'OD' | 'MEDICAL' | string;
   marked_by: string;
+}
+
+export interface FacultyInternalMarkRecord {
+  id: number;
+  student_id: number;
+  reg_no: string;
+  student_name: string;
+  semester: number;
+  assessment_name: string;
+  subject_code: string;
+  subject_name: string;
+  marks_obtained: number;
+  max_marks: number;
+  updated_by: string;
 }

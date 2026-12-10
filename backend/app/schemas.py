@@ -338,6 +338,43 @@ class AttendanceRecordOut(BaseModel):
     marked_by: str
 
 
+class FacultyInternalMarkEntryIn(BaseModel):
+    student_id: int
+    marks_obtained: int = Field(..., ge=0, le=50)
+
+
+class FacultyInternalMarkSaveRequest(BaseModel):
+    department: str = Field(..., min_length=2, max_length=120)
+    semester: int = Field(..., ge=1, le=12)
+    assessment_name: str = Field(..., min_length=2, max_length=60)
+    subject_code: str = Field(..., min_length=2, max_length=30)
+    subject_name: str = Field(..., min_length=2, max_length=160)
+    entries: list[FacultyInternalMarkEntryIn] = Field(..., min_length=1)
+
+
+class FacultyInternalMarkSaveResponse(BaseModel):
+    saved_count: int
+    semester: int
+    assessment_name: str
+    subject_code: str
+    subject_name: str
+    updated_by: str
+
+
+class FacultyInternalMarkRecordOut(BaseModel):
+    id: int
+    student_id: int
+    reg_no: str
+    student_name: str
+    semester: int
+    assessment_name: str
+    subject_code: str
+    subject_name: str
+    marks_obtained: int
+    max_marks: int
+    updated_by: str
+
+
 class TimetableSlotOut(BaseModel):
     hour_number: int = 1
     start_hour: int = 9
@@ -542,14 +579,12 @@ class InternalSeatingOut(BaseModel):
 
 class InternalMarkOut(BaseModel):
     semester: int
+    assessment_name: str
     subject_code: str
     subject_name: str
-    test1_marks: int
-    test2_marks: int
-    assignment_marks: int
-    total_internal: int
-    max_internal: int = 50
-    status: str
+    marks_obtained: int
+    max_marks: int = 50
+    updated_by: str = "Faculty"
 
 
 class HallTicketPaperOut(BaseModel):
@@ -586,7 +621,9 @@ class PracticalMarkOut(BaseModel):
 
 
 class StudentExamResultsResponse(BaseModel):
+    current_semester: int = 4
     available_semesters: list[int]
+    internal_semesters: list[int] = Field(default_factory=list)
     selected_semester: int | None
     sgpa: float
     cgpa: float
@@ -752,3 +789,40 @@ class FacultyMarkedRecordOut(BaseModel):
     subject_name: str
     status: str
     marked_by: str
+
+
+class FacultyInternalMarkEntryIn(BaseModel):
+    student_id: int
+    marks_obtained: int = Field(..., ge=0, le=50)
+
+
+class FacultyInternalMarkSaveRequest(BaseModel):
+    department: str = Field(..., min_length=2, max_length=120)
+    semester: int = Field(..., ge=1, le=12)
+    assessment_name: str = Field(..., min_length=2, max_length=60)
+    subject_code: str = Field(..., min_length=2, max_length=30)
+    subject_name: str = Field(..., min_length=2, max_length=160)
+    entries: list[FacultyInternalMarkEntryIn] = Field(..., min_length=1)
+
+
+class FacultyInternalMarkSaveResponse(BaseModel):
+    saved_count: int
+    semester: int
+    assessment_name: str
+    subject_code: str
+    subject_name: str
+    updated_by: str
+
+
+class FacultyInternalMarkRecordOut(BaseModel):
+    id: int
+    student_id: int
+    reg_no: str
+    student_name: str
+    semester: int
+    assessment_name: str
+    subject_code: str
+    subject_name: str
+    marks_obtained: int
+    max_marks: int
+    updated_by: str

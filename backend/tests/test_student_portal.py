@@ -209,10 +209,74 @@ def test_exam_results_leave_feedback_and_rbac(client: TestClient):
     assert rdata["cgpa"] > 0
     assert all(row["semester"] == 4 for row in rdata["results"])
     assert len(rdata["internal_seating"]) >= 3
-    assert len(rdata["internal_marks"]) == len(rdata["results"])
+    assert len(rdata["internal_marks"]) >= 4
+    assert all(m["max_marks"] == 50 and "assessment_name" in m for m in rdata["internal_marks"])
     assert rdata["hall_ticket"] is not None
     assert rdata["hall_ticket"]["reg_no"] == "BET24CS001"
     assert len(rdata["practical_marks"]) >= 3
+
+    # Student can switch internal_semester to view past Sem 3 internal marks
+    sem3_res = client.get(
+        "/api/v1/student/exam-results",
+        params={"internal_semester": 3},
+        headers=headers,
+    ).json()
+    assert all(m["semester"] == 3 for m in sem3_res["internal_marks"])
+
+    # Faculty can update Sem 4 internal marks (/50) for a Sem 4 student, but NOT archived Sem 3
+    fac_login = client.post(
+        "/api/v1/auth/faculty/login",
+        json={"username": "FAC101", "password": "faculty123"},
+    )
+    assert fac_login.status_code == 200, fac_login.text
+    fac_headers = {"Authorization": f"Bearer {fac_login.json()['access_token']}"}
+    students = client.get(
+        "/api/v1/faculty/students",
+        params={"department": "Computer Science & Engineering", "semester": 4},
+        headers=fac_headers,
+    ).json()
+    stu_id = next(s["student_id"] for s in students if s["reg_no"] == "BET24CS001")
+
+    save_sem4 = client.post(
+        "/api/v1/faculty/internal-marks",
+        headers=fac_headers,
+        json={
+            "department": "Computer Science & Engineering",
+            "semester": 4,
+            "assessment_name": "Internal 3",
+            "subject_code": "CS401",
+            "subject_name": "Operating Systems",
+            "entries": [{"student_id": stu_id, "marks_obtained": 48}],
+        },
+    )
+    assert save_sem4.status_code == 200, save_sem4.text
+
+    updated_sem4 = client.get(
+        "/api/v1/student/exam-results",
+        params={"internal_semester": 4},
+        headers=headers,
+    ).json()
+    assert any(
+        m["assessment_name"] == "Internal 3"
+        and m["subject_code"] == "CS401"
+        and m["marks_obtained"] == 48
+        and m["max_marks"] == 50
+        for m in updated_sem4["internal_marks"]
+    )
+
+    reject_sem3 = client.post(
+        "/api/v1/faculty/internal-marks",
+        headers=fac_headers,
+        json={
+            "department": "Computer Science & Engineering",
+            "semester": 3,
+            "assessment_name": "Internal 1",
+            "subject_code": "CS301",
+            "subject_name": "Data Structures",
+            "entries": [{"student_id": stu_id, "marks_obtained": 40}],
+        },
+    )
+    assert reject_sem3.status_code == 400
 
     other = client.get("/api/v1/student/other-services", headers=headers)
     assert other.status_code == 200, other.text
