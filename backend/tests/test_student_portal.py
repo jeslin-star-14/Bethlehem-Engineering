@@ -73,7 +73,7 @@ def test_student_dashboard_and_class_attendance(client: TestClient):
     assert d["reg_no"] == "BET24CS001"
     assert d["total_classes"] >= 10
     assert d["overall_percentage"] > 0
-    assert d["credits_earned"] == 29
+    assert d["credits_earned"] == 51
     assert d["total_arrears"] == 0
     assert "photo_url" in d
     assert "Mon" in d["timetable"]
@@ -207,7 +207,161 @@ def test_exam_results_leave_feedback_and_rbac(client: TestClient):
     rdata = results.json()
     assert rdata["selected_semester"] == 4
     assert rdata["cgpa"] > 0
+    assert rdata["available_semesters"] == [4, 3, 2, 1]
+    assert rdata["internal_semesters"] == [4, 3, 2, 1]
     assert all(row["semester"] == 4 for row in rdata["results"])
+    assert len(rdata["internal_seating"]) >= 3
+    assert len(rdata["internal_marks"]) >= 4
+    assert all(m["max_marks"] == 50 and "assessment_name" in m for m in rdata["internal_marks"])
+    assert rdata["hall_ticket"] is not None
+    assert rdata["hall_ticket"]["reg_no"] == "BET24CS001"
+    assert "photo_url" in rdata["hall_ticket"]
+    assert len(rdata["hall_ticket"]["instructions"]) >= 3
+    assert len(rdata["hall_ticket"]["exams"]) >= 3
+    first_ht_exam = rdata["hall_ticket"]["exams"][0]
+    assert first_ht_exam["exam_date"]
+    assert first_ht_exam["subject_code"]
+    assert first_ht_exam["venue"]
+    assert first_ht_exam["seat_no"]
+    assert len(rdata["practical_marks"]) >= 3
+
+    # Student can switch internal_semester to view past Sem 3 internal marks
+    sem3_res = client.get(
+        "/api/v1/student/exam-results",
+        params={"internal_semester": 3},
+        headers=headers,
+    ).json()
+    assert all(m["semester"] == 3 for m in sem3_res["internal_marks"])
+
+    # Faculty can update Sem 4 internal marks (/50) for a Sem 4 student, but NOT archived Sem 3
+    fac_login = client.post(
+        "/api/v1/auth/faculty/login",
+        json={"username": "FAC101", "password": "faculty123"},
+    )
+    assert fac_login.status_code == 200, fac_login.text
+    fac_headers = {"Authorization": f"Bearer {fac_login.json()['access_token']}"}
+    students = client.get(
+        "/api/v1/faculty/students",
+        params={"department": "Computer Science & Engineering", "semester": 4},
+        headers=fac_headers,
+    ).json()
+    stu_id = next(s["student_id"] for s in students if s["reg_no"] == "BET24CS001")
+
+    save_sem4 = client.post(
+        "/api/v1/faculty/internal-marks",
+        headers=fac_headers,
+        json={
+            "department": "Computer Science & Engineering",
+            "semester": 4,
+            "assessment_name": "Internal 3",
+            "subject_code": "CS401",
+            "subject_name": "Operating Systems",
+            "entries": [{"student_id": stu_id, "marks_obtained": 48}],
+        },
+    )
+    assert save_sem4.status_code == 200, save_sem4.text
+
+    updated_sem4 = client.get(
+        "/api/v1/student/exam-results",
+        params={"internal_semester": 4},
+        headers=headers,
+    ).json()
+    assert any(
+        m["assessment_name"] == "Internal 3"
+        and m["subject_code"] == "CS401"
+        and m["marks_obtained"] == 48
+        and m["max_marks"] == 50
+        for m in updated_sem4["internal_marks"]
+    )
+
+    reject_sem3 = client.post(
+        "/api/v1/faculty/internal-marks",
+        headers=fac_headers,
+        json={
+            "department": "Computer Science & Engineering",
+            "semester": 3,
+            "assessment_name": "Internal 1",
+            "subject_code": "CS301",
+            "subject_name": "Data Structures",
+            "entries": [{"student_id": stu_id, "marks_obtained": 40}],
+        },
+    )
+    assert reject_sem3.status_code == 400
+
+    # Practicum limits (10-15) & individual practicum marks updated by faculty
+    cs401l = next(p for p in updated_sem4["practical_marks"] if p["subject_code"] == "CS401L")
+    assert 10 <= cs401l["practicum_limit"] <= 15
+    assert len(cs401l["practicums"]) == cs401l["practicum_limit"]
+
+    # Reject limit outside 10-15
+    bad_limit = client.put(
+        "/api/v1/faculty/practicums/limit",
+        headers=fac_headers,
+        json={
+            "department": "Computer Science & Engineering",
+            "semester": 4,
+            "subject_code": "CS401L",
+            "subject_name": "Operating Systems Lab",
+            "practicum_limit": 16,
+            "max_marks_per_practicum": 10,
+        },
+    )
+    assert bad_limit.status_code == 422
+
+    # Faculty sets limit to 14 and updates Practicum 14 individual mark
+    good_limit = client.put(
+        "/api/v1/faculty/practicums/limit",
+        headers=fac_headers,
+        json={
+            "department": "Computer Science & Engineering",
+            "semester": 4,
+            "subject_code": "CS401L",
+            "subject_name": "Operating Systems Lab",
+            "practicum_limit": 14,
+            "max_marks_per_practicum": 10,
+        },
+    )
+    assert good_limit.status_code == 200, good_limit.text
+    assert good_limit.json()["practicum_limit"] == 14
+
+    save_prac = client.post(
+        "/api/v1/faculty/practicums/marks",
+        headers=fac_headers,
+        json={
+            "department": "Computer Science & Engineering",
+            "semester": 4,
+            "student_id": stu_id,
+            "subject_code": "CS401L",
+            "subject_name": "Operating Systems Lab",
+            "entries": [
+                {"practicum_number": 14, "practicum_title": "Banker's Algorithm Lab", "marks_obtained": 9}
+            ],
+        },
+    )
+    assert save_prac.status_code == 200, save_prac.text
+
+    after_prac = client.get("/api/v1/student/exam-results", headers=headers).json()
+    cs401l_after = next(p for p in after_prac["practical_marks"] if p["subject_code"] == "CS401L")
+    assert cs401l_after["practicum_limit"] == 14
+    assert len(cs401l_after["practicums"]) == 14
+    p14 = next(item for item in cs401l_after["practicums"] if item["practicum_number"] == 14)
+    assert p14["practicum_title"] == "Banker's Algorithm Lab"
+    assert p14["marks_obtained"] == 9
+    assert after_prac["practical_semesters"] == [4, 3, 2, 1]
+
+    prac_sem3 = client.get(
+        "/api/v1/student/exam-results",
+        params={"practical_semester": 3},
+        headers=headers,
+    ).json()
+    assert all(p["semester"] == 3 for p in prac_sem3["practical_marks"])
+
+    # Automatic CGPA, latest SGPA, and Sem 1 -> Current Sem SGPA progression
+    assert after_prac["latest_sgpa_semester"] == 4
+    assert after_prac["latest_sgpa"] > 0
+    assert [row["semester"] for row in after_prac["semester_gpa_history"]] == [1, 2, 3, 4]
+    assert after_prac["semester_gpa_history"][-1]["cumulative_cgpa"] == after_prac["cgpa"]
+    assert all(row["published"] is True for row in after_prac["semester_gpa_history"])
 
     other = client.get("/api/v1/student/other-services", headers=headers)
     assert other.status_code == 200, other.text

@@ -14,10 +14,13 @@ from app.models import (
     CourseAttendance,
     ExamResult,
     HostelRoommate,
+    LabPracticumConfig,
     LeaveApplication,
     StudentEvent,
     StudentEventAlert,
     StudentFeedback,
+    StudentInternalMark,
+    StudentPracticumMark,
     StudentProfile,
     TimetableSlot,
     User,
@@ -26,9 +29,16 @@ from app.schemas import (
     AttendanceRecordOut,
     EventBellToggleOut,
     ExamResultOut,
+    HallTicketOut,
+    HallTicketPaperOut,
     HostelRoommateOut,
+    InternalMarkOut,
+    InternalSeatingOut,
     LeaveApplicationCreate,
     LeaveApplicationOut,
+    PracticalMarkOut,
+    PracticumItemOut,
+    SemesterGpaSummaryOut,
     StudentAttendanceResponse,
     StudentDashboardResponse,
     StudentExamResultsResponse,
@@ -727,11 +737,13 @@ def get_course_wise_attendance(
 @router.get("/exam-results", response_model=StudentExamResultsResponse)
 def get_exam_results(
     semester: int | None = Query(default=None),
+    internal_semester: int | None = Query(default=None),
+    practical_semester: int | None = Query(default=None),
     ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
     db: Session = Depends(get_db),
 ) -> StudentExamResultsResponse:
-    """Return examination results and GPA calculation for the student."""
-    _user, sp = ctx
+    """Return examination results, internal seating, internal marks, hall ticket, and practical marks."""
+    user, sp = ctx
     all_results = list(
         db.scalars(
             select(ExamResult)
@@ -754,15 +766,392 @@ def get_exam_results(
     passed_count = sum(1 for r in display_rows if r.result_status.upper() == "PASS")
     failed_count = sum(1 for r in display_rows if r.result_status.upper() != "PASS")
 
+    # Automatic semester-by-semester SGPA & running CGPA progression (Sem 1 -> Current/Published)
+    results_by_sem: dict[int, list[ExamResult]] = defaultdict(list)
+    for row in all_results:
+        results_by_sem[row.semester].append(row)
+    max_sem = max([sp.semester] + list(results_by_sem.keys())) if (all_results or sp.semester) else 1
+    semester_gpa_history: list[SemesterGpaSummaryOut] = []
+    for sem_num in range(1, max_sem + 1):
+        sem_rows = results_by_sem.get(sem_num, [])
+        upto_rows = [r for r in all_results if r.semester <= sem_num]
+        sem_sgpa = _compute_gpa(sem_rows)
+        running_cgpa = _compute_gpa(upto_rows)
+        sem_credits = sum(r.credits for r in sem_rows if r.result_status.upper() == "PASS")
+        sem_passed = sum(1 for r in sem_rows if r.result_status.upper() == "PASS")
+        sem_arrears = sum(1 for r in sem_rows if r.result_status.upper() != "PASS")
+        semester_gpa_history.append(
+            SemesterGpaSummaryOut(
+                semester=sem_num,
+                term_label=f"{'Even Sem' if sem_num % 2 == 0 else 'Odd Sem'} (Sem {sem_num})",
+                sgpa=sem_sgpa,
+                cumulative_cgpa=running_cgpa,
+                credits=sem_credits,
+                passed_count=sem_passed,
+                arrears_count=sem_arrears,
+                published=len(sem_rows) > 0,
+            )
+        )
+    latest_pub = next((item for item in reversed(semester_gpa_history) if item.published), None)
+    latest_sgpa = latest_pub.sgpa if latest_pub else 0.0
+    latest_sgpa_semester = latest_pub.semester if latest_pub else None
+    total_credits_all = sum(r.credits for r in all_results if r.result_status.upper() == "PASS")
+    total_passed_all = sum(1 for r in all_results if r.result_status.upper() == "PASS")
+    total_arrears_all = sum(1 for r in all_results if r.result_status.upper() != "PASS")
+
+    all_internal_rows = list(
+        db.scalars(
+            select(StudentInternalMark)
+            .where(StudentInternalMark.student_id == sp.id)
+            .order_by(
+                StudentInternalMark.semester.desc(),
+                StudentInternalMark.assessment_name.asc(),
+                StudentInternalMark.subject_code.asc(),
+            )
+        ).all()
+    )
+    internal_sems = sorted({r.semester for r in all_internal_rows} | {sp.semester}, reverse=True)
+    target_internal_sem = (
+        internal_semester
+        if internal_semester is not None
+        else (selected_sem if selected_sem is not None else sp.semester)
+    )
+    filtered_internals = [r for r in all_internal_rows if r.semester == target_internal_sem]
+    internal_marks = [
+        InternalMarkOut(
+            semester=row.semester,
+            assessment_name=row.assessment_name,
+            subject_code=row.subject_code,
+            subject_name=row.subject_name,
+            marks_obtained=row.marks_obtained,
+            max_marks=row.max_marks,
+            updated_by=row.updated_by,
+        )
+        for row in filtered_internals
+    ]
+
+    # Department/semester specific internal seating & university exam schedule
+    if sp.department.startswith("Computer Science"):
+        seating_rows = [
+            InternalSeatingOut(
+                exam_date="2026-12-16",
+                session_time="09:30 AM - 11:00 AM",
+                subject_code="CS401",
+                subject_name="Operating Systems",
+                hall="Academic Block A - Hall 201",
+                seat_no="A-14",
+            ),
+            InternalSeatingOut(
+                exam_date="2026-12-17",
+                session_time="09:30 AM - 11:00 AM",
+                subject_code="CS402",
+                subject_name="Database Management Systems",
+                hall="Academic Block A - Hall 201",
+                seat_no="A-14",
+            ),
+            InternalSeatingOut(
+                exam_date="2026-12-18",
+                session_time="09:30 AM - 11:00 AM",
+                subject_code="CS403",
+                subject_name="Computer Networks",
+                hall="Academic Block A - Hall 203",
+                seat_no="B-09",
+            ),
+            InternalSeatingOut(
+                exam_date="2026-12-19",
+                session_time="09:30 AM - 11:00 AM",
+                subject_code="CS404",
+                subject_name="Design & Analysis of Algorithms",
+                hall="Academic Block A - Hall 203",
+                seat_no="B-09",
+            ),
+            InternalSeatingOut(
+                exam_date="2026-12-21",
+                session_time="09:30 AM - 11:00 AM",
+                subject_code="CS405",
+                subject_name="Software Engineering",
+                hall="Academic Block A - Hall 205",
+                seat_no="C-04",
+            ),
+        ]
+        practical_rows = [
+            PracticalMarkOut(
+                semester=4,
+                subject_code="CS401L",
+                subject_name="Operating Systems Lab",
+                record_viva_marks=46,
+                lab_exam_marks=44,
+                total_marks=90,
+                max_marks=100,
+                grade="O",
+                result_status="PASS",
+            ),
+            PracticalMarkOut(
+                semester=4,
+                subject_code="CS402L",
+                subject_name="Database Management Systems Lab",
+                record_viva_marks=44,
+                lab_exam_marks=42,
+                total_marks=86,
+                max_marks=100,
+                grade="A+",
+                result_status="PASS",
+            ),
+            PracticalMarkOut(
+                semester=4,
+                subject_code="CS404L",
+                subject_name="Algorithms Lab",
+                record_viva_marks=43,
+                lab_exam_marks=40,
+                total_marks=83,
+                max_marks=100,
+                grade="A+",
+                result_status="PASS",
+            ),
+            PracticalMarkOut(
+                semester=4,
+                subject_code="CS405L",
+                subject_name="Software Engineering Lab",
+                record_viva_marks=45,
+                lab_exam_marks=41,
+                total_marks=86,
+                max_marks=100,
+                grade="A+",
+                result_status="PASS",
+            ),
+            PracticalMarkOut(
+                semester=3,
+                subject_code="CS301L",
+                subject_name="Data Structures Lab",
+                record_viva_marks=47,
+                lab_exam_marks=44,
+                total_marks=91,
+                max_marks=100,
+                grade="O",
+                result_status="PASS",
+            ),
+            PracticalMarkOut(
+                semester=3,
+                subject_code="CS304L",
+                subject_name="Object Oriented Programming Lab",
+                record_viva_marks=45,
+                lab_exam_marks=42,
+                total_marks=87,
+                max_marks=100,
+                grade="A+",
+                result_status="PASS",
+            ),
+            PracticalMarkOut(
+                semester=2,
+                subject_code="CS202L",
+                subject_name="C Programming Lab",
+                record_viva_marks=44,
+                lab_exam_marks=41,
+                total_marks=85,
+                max_marks=100,
+                grade="A+",
+                result_status="PASS",
+            ),
+            PracticalMarkOut(
+                semester=1,
+                subject_code="CS101L",
+                subject_name="Python Programming Lab",
+                record_viva_marks=46,
+                lab_exam_marks=45,
+                total_marks=91,
+                max_marks=100,
+                grade="O",
+                result_status="PASS",
+            ),
+        ]
+    else:
+        seating_rows = [
+            InternalSeatingOut(
+                exam_date="2026-12-16",
+                session_time="09:30 AM - 11:00 AM",
+                subject_code="EC201",
+                subject_name="Electronic Circuits",
+                hall="Academic Block B - Hall 104",
+                seat_no="D-11",
+            ),
+            InternalSeatingOut(
+                exam_date="2026-12-17",
+                session_time="09:30 AM - 11:00 AM",
+                subject_code="EC202",
+                subject_name="Signals & Systems",
+                hall="Academic Block B - Hall 104",
+                seat_no="D-11",
+            ),
+            InternalSeatingOut(
+                exam_date="2026-12-18",
+                session_time="09:30 AM - 11:00 AM",
+                subject_code="EC203",
+                subject_name="Digital Logic Design",
+                hall="Academic Block B - Hall 106",
+                seat_no="E-06",
+            ),
+        ]
+        practical_rows = [
+            PracticalMarkOut(
+                semester=2,
+                subject_code="EC211",
+                subject_name="Analog Electronics Lab",
+                record_viva_marks=44,
+                lab_exam_marks=41,
+                total_marks=85,
+                max_marks=100,
+                grade="A+",
+                result_status="PASS",
+            ),
+            PracticalMarkOut(
+                semester=2,
+                subject_code="EC212",
+                subject_name="Digital Design Lab",
+                record_viva_marks=45,
+                lab_exam_marks=43,
+                total_marks=88,
+                max_marks=100,
+                grade="A+",
+                result_status="PASS",
+            ),
+        ]
+
+    existing_prac_keys = {(p.semester, p.subject_code.upper()) for p in practical_rows}
+    for er in all_results:
+        if any(tok in er.exam_type.lower() for tok in ("practical", "lab")):
+            key = (er.semester, er.subject_code.upper())
+            if key not in existing_prac_keys:
+                practical_rows.append(
+                    PracticalMarkOut(
+                        semester=er.semester,
+                        subject_code=er.subject_code,
+                        subject_name=er.subject_name,
+                        record_viva_marks=er.internal_marks,
+                        lab_exam_marks=er.external_marks,
+                        total_marks=er.total_marks,
+                        max_marks=er.max_marks,
+                        grade=er.grade,
+                        result_status=er.result_status,
+                    )
+                )
+                existing_prac_keys.add(key)
+
+    practical_sems = sorted({p.semester for p in practical_rows} | {sp.semester}, reverse=True)
+    target_prac_sem = practical_semester if practical_semester is not None else selected_sem
+    if target_prac_sem is not None:
+        practical_rows = [p for p in practical_rows if p.semester == target_prac_sem]
+
+    # Attach faculty-configured practicum limits (10-15) & individual practicum marks from SQLite
+    lab_configs = list(
+        db.scalars(
+            select(LabPracticumConfig).where(
+                func.lower(LabPracticumConfig.department) == sp.department.strip().lower()
+            )
+        ).all()
+    )
+    config_map = {(c.semester, c.subject_code.upper()): c for c in lab_configs}
+    prac_mark_rows = list(
+        db.scalars(
+            select(StudentPracticumMark)
+            .where(StudentPracticumMark.student_id == sp.id)
+            .order_by(StudentPracticumMark.practicum_number.asc())
+        ).all()
+    )
+    marks_by_lab: dict[tuple[int, str], dict[int, StudentPracticumMark]] = defaultdict(dict)
+    for pm in prac_mark_rows:
+        marks_by_lab[(pm.semester, pm.subject_code.upper())][pm.practicum_number] = pm
+
+    for p in practical_rows:
+        key = (p.semester, p.subject_code.upper())
+        cfg = config_map.get(key)
+        limit = cfg.practicum_limit if cfg else 10
+        max_per = cfg.max_marks_per_practicum if cfg else 10
+        saved_map = marks_by_lab.get(key, {})
+        items: list[PracticumItemOut] = []
+        for num in range(1, limit + 1):
+            row = saved_map.get(num)
+            items.append(
+                PracticumItemOut(
+                    practicum_number=num,
+                    practicum_title=row.practicum_title if row else f"Practicum {num}",
+                    marks_obtained=row.marks_obtained if row else 0,
+                    max_marks=row.max_marks if row else max_per,
+                    updated_by=row.updated_by if row else (cfg.updated_by if cfg else "Faculty"),
+                )
+            )
+        p.practicum_limit = limit
+        p.practicum_scored = sum(i.marks_obtained for i in items)
+        p.practicum_max = limit * max_per
+        p.practicums = items
+
+    current_term = _current_academic_term(sp.semester)
+    att_records = list(
+        db.scalars(
+            select(AttendanceRecord).where(
+                AttendanceRecord.student_id == sp.id,
+                AttendanceRecord.academic_term == current_term,
+            )
+        ).all()
+    )
+    _pres, _att, _od, _abs, _tot, actual_pct, od_corrected_pct, _sum = _summarize_attendance(
+        att_records
+    )
+    eligible = od_corrected_pct >= MIN_REQUIRED_ATTENDANCE
+
+    hall_ticket = HallTicketOut(
+        student_name=user.full_name,
+        reg_no=sp.reg_no,
+        department=sp.department,
+        programme=sp.programme,
+        semester=sp.semester,
+        photo_url=sp.photo_url,
+        exam_session="Nov / Dec 2026 University Examinations",
+        attendance_percentage=f"{od_corrected_pct:.2f}% (Actual: {actual_pct:.2f}%)",
+        eligible=eligible,
+        status_label="Eligible — Ready for Hall Ticket Preview & Download"
+        if eligible
+        else "Hold — Attendance below 75% threshold",
+        exams=[
+            HallTicketPaperOut(
+                exam_date=item.exam_date,
+                session_time="FN",
+                subject_code=item.subject_code,
+                subject_name=item.subject_name,
+                venue=item.hall,
+                seat_no=item.seat_no,
+            )
+            for item in seating_rows
+        ],
+        instructions=[
+            "Candidates must report to the examination hall at least 20 minutes before the commencement of the exam.",
+            "Bring this Hall Ticket and a valid College Identity Card to every examination session.",
+            "Obtain the Invigilator's signature in the corresponding exam row inside the examination hall.",
+            "Mobile phones, smartwatches, and unauthorized electronic gadgets are strictly prohibited inside the exam hall.",
+        ],
+    )
+
     return StudentExamResultsResponse(
+        current_semester=sp.semester,
         available_semesters=semesters,
+        internal_semesters=internal_sems,
+        practical_semesters=practical_sems,
         selected_semester=selected_sem,
         sgpa=sgpa,
         cgpa=cgpa,
+        latest_sgpa=latest_sgpa,
+        latest_sgpa_semester=latest_sgpa_semester,
         total_credits=total_credits,
+        total_credits_all=total_credits_all,
         passed_count=passed_count,
+        total_passed_all=total_passed_all,
         failed_count=failed_count,
+        total_arrears_all=total_arrears_all,
+        semester_gpa_history=semester_gpa_history,
         results=[ExamResultOut.model_validate(r) for r in display_rows],
+        internal_seating=seating_rows,
+        internal_marks=internal_marks,
+        hall_ticket=hall_ticket,
+        practical_marks=practical_rows,
     )
 
 

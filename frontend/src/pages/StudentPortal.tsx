@@ -7,6 +7,8 @@ import {
   CalendarCheck,
   CalendarPlus,
   CreditCard,
+  Download,
+  Eye,
   FolderKanban,
   LayoutDashboard,
   MessageSquare,
@@ -15,8 +17,11 @@ import {
 } from 'lucide-react';
 import { ApiError, studentApi } from '../api/client';
 import { PortalBrandLogo } from '../components/BrandLogo';
+import { PortalLoadingCard } from '../components/LoadingState';
+import { BRAND_CONFIG } from '../config/brand';
 import { useAuth } from '../context/AuthContext';
 import type {
+  HallTicketDetails,
   LeaveApplicationItem,
   StudentAttendanceData,
   StudentDashboardData,
@@ -187,6 +192,7 @@ function StatusText({ value }: { value: string }) {
     upper === 'APPROVED' ||
     upper === 'ELIGIBLE' ||
     upper === 'REVIEWED' ||
+    upper === 'PUBLISHED' ||
     upper === 'HOSTELER'
   ) {
     return <span className="sp-status ok">{value}</span>;
@@ -232,21 +238,40 @@ function DashboardSection({ token }: { token: string }) {
   const checkedOnAppOpenRef = useRef(false);
 
   useEffect(() => {
-    studentApi
-      .getDashboard(token)
-      .then((res) => {
-        setData(res);
-        const list = res.upcoming_events || [];
-        setEvents(list);
-        if (!checkedOnAppOpenRef.current) {
-          checkedOnAppOpenRef.current = true;
-          const belledNear = list.filter((item) => item.alert_enabled && item.is_near);
-          if (belledNear.length > 0) {
-            setPopupEvents(belledNear);
+    let active = true;
+    const loadDashboard = () => {
+      studentApi
+        .getDashboard(token)
+        .then((res) => {
+          if (!active) return;
+          setError(null);
+          setData(res);
+          const list = res.upcoming_events || [];
+          setEvents(list);
+          if (!checkedOnAppOpenRef.current) {
+            checkedOnAppOpenRef.current = true;
+            const belledNear = list.filter((item) => item.alert_enabled && item.is_near);
+            if (belledNear.length > 0) {
+              setPopupEvents(belledNear);
+            }
           }
-        }
-      })
-      .catch((err) => setError(err instanceof ApiError ? err.message : 'Unable to load dashboard.'));
+        })
+        .catch((err) => {
+          if (!active) return;
+          setError(err instanceof ApiError ? err.message : 'Unable to load dashboard.');
+        });
+    };
+    loadDashboard();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') loadDashboard();
+    };
+    window.addEventListener('focus', loadDashboard);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', loadDashboard);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [token]);
 
   useEffect(() => {
@@ -261,7 +286,7 @@ function DashboardSection({ token }: { token: string }) {
   }, [popupEvents]);
 
   if (error) return <div className="form-error">{error}</div>;
-  if (!data) return <div className="sp-panel">Loading student summary...</div>;
+  if (!data) return <PortalLoadingCard label="Loading student summary..." />;
 
   const handleToggleBell = async (eventId: number) => {
     setBellError(null);
@@ -507,7 +532,7 @@ function PersonalInfoSection({ token }: { token: string }) {
   }, [token]);
 
   if (error) return <div className="form-error">{error}</div>;
-  if (!info) return <div className="sp-panel">Loading personal information...</div>;
+  if (!info) return <PortalLoadingCard label="Loading personal information..." />;
 
   return (
     <div className="sp-section-stack">
@@ -705,7 +730,7 @@ function HostelSection({ token }: { token: string }) {
   }, [token]);
 
   if (error) return <div className="form-error">{error}</div>;
-  if (!info) return <div className="sp-panel">Loading hostel details...</div>;
+  if (!info) return <PortalLoadingCard label="Loading hostel details..." />;
 
   return (
     <div className="sp-section-stack">
@@ -898,7 +923,7 @@ function ClassAttendanceSection({ token }: { token: string }) {
   }, [token, subTab, requestedTerm]);
 
   if (error) return <div className="form-error">{error}</div>;
-  if (!data) return <div className="sp-panel">Loading class attendance records...</div>;
+  if (!data) return <PortalLoadingCard label="Loading class attendance records..." />;
 
   const terms = data.academic_terms?.length
     ? data.academic_terms
@@ -930,11 +955,9 @@ function ClassAttendanceSection({ token }: { token: string }) {
   });
   const startDay = weekDays[0].dateObj;
   const endDay = weekDays[6].dateObj;
-  const weekRangeLabel = `${String(startDay.getDate()).padStart(2, '0')} ${
-    CALENDAR_SHORT_MONTHS[startDay.getMonth()]
-  } – ${String(endDay.getDate()).padStart(2, '0')} ${
-    CALENDAR_SHORT_MONTHS[endDay.getMonth()]
-  } ${endDay.getFullYear()}`;
+  const weekRangeLabel = `${String(startDay.getDate()).padStart(2, '0')} ${CALENDAR_SHORT_MONTHS[startDay.getMonth()]
+    } – ${String(endDay.getDate()).padStart(2, '0')} ${CALENDAR_SHORT_MONTHS[endDay.getMonth()]
+    } ${endDay.getFullYear()}`;
   const liveClockLabel = `${_formatCalendarDayHeader(now)} ${now.getFullYear()} · ${now.toLocaleTimeString(
     [],
     {
@@ -1340,102 +1363,928 @@ function ClassAttendanceSection({ token }: { token: string }) {
   );
 }
 
+type ExamSubTab =
+  | 'internal_seating'
+  | 'internal_marks'
+  | 'exam_result'
+  | 'hall_ticket'
+  | 'practical_mark'
+  | 'cgpa_sgpa';
+
+function _formatSemesterOption(sem: number): string {
+  return `${sem % 2 === 0 ? 'Even Sem' : 'Odd Sem'} (Sem ${sem})`;
+}
+
+function _escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function _formatExamSession(sessionTime: string): string {
+  const upper = (sessionTime || '').trim().toUpperCase();
+  if (upper === 'AN' || upper.includes('PM')) {
+    return 'AN';
+  }
+  return 'FN';
+}
+
+function _buildHallTicketHtml(ht: HallTicketDetails, origin: string): string {
+  const logoSrc = `${origin}/college-logo.png`;
+  const photoBlock = ht.photo_url
+    ? `<img src="${_escapeHtml(ht.photo_url)}" alt="${_escapeHtml(ht.student_name)}" class="photo-img" />`
+    : `<div class="photo-placeholder">Candidate Photo<br/><span>(Affix Stamp Size)</span></div>`;
+
+  const rowsHtml = ht.exams
+    .map(
+      (ex) => `
+      <tr>
+        <td>${_escapeHtml(ex.exam_date)}<div class="sub">${_escapeHtml(_formatExamSession(ex.session_time))}</div></td>
+        <td class="mono">${_escapeHtml(ex.subject_code)}</td>
+        <td>${_escapeHtml(ex.subject_name)}</td>
+        <td>${_escapeHtml(ex.venue)}</td>
+        <td class="mono seat-col"><strong>${_escapeHtml(ex.seat_no)}</strong></td>
+        <td class="sign-box"></td>
+      </tr>`
+    )
+    .join('');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Hall Ticket - ${_escapeHtml(ht.reg_no)}</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; margin: 0; padding: 12mm 0; background: #e5e7eb; }
+  .sheet { width: 210mm; min-height: 297mm; max-width: 100%; margin: 0 auto; background: #ffffff; border: 1.5px solid #1b365d; padding: 14mm 15mm; box-sizing: border-box; display: flex; flex-direction: column; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12); }
+  .banner { display: flex; align-items: center; gap: 16px; border-bottom: 2px solid #1b365d; padding-bottom: 12px; margin-bottom: 16px; }
+  .banner img { width: 64px; height: 64px; object-fit: contain; }
+  .banner-text h1 { margin: 0; font-size: 19px; color: #1b365d; letter-spacing: 0.03em; text-transform: uppercase; }
+  .banner-text p { margin: 3px 0 0; font-size: 13px; font-weight: 600; color: #374151; }
+  .profile-row { display: flex; justify-content: space-between; gap: 18px; margin-bottom: 16px; align-items: flex-start; }
+  .kv-table { flex: 1; border-collapse: collapse; font-size: 13px; }
+  .kv-table td { padding: 4px 8px 4px 0; vertical-align: top; }
+  .kv-k { color: #4b5563; width: 135px; font-weight: 500; }
+  .kv-v { font-weight: 600; color: #111827; }
+  .photo-frame { width: 110px; height: 130px; border: 1px solid #9ca3af; display: flex; align-items: center; justify-content: center; text-align: center; background: #f9fafb; flex-shrink: 0; overflow: hidden; }
+  .photo-img { width: 100%; height: 100%; object-fit: cover; }
+  .photo-placeholder { font-size: 11px; color: #6b7280; padding: 6px; line-height: 1.35; }
+  table.exam-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+  table.exam-table th, table.exam-table td { border: 1px solid #cbd5e1; padding: 8px 9px; text-align: left; }
+  table.exam-table th { background: #f1f5f9; color: #1b365d; font-size: 11.5px; text-transform: uppercase; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .seat-col { white-space: nowrap; text-align: center !important; min-width: 72px; }
+  .sub { font-size: 11px; color: #4b5563; font-weight: 600; margin-top: 2px; }
+  .sign-box { width: 120px; height: 28px; }
+  .sigs { display: flex; justify-content: space-between; margin-top: auto; padding-top: 40px; font-size: 12.5px; font-weight: 600; color: #1f2937; }
+  .sig-col { text-align: center; min-width: 190px; border-top: 1px solid #6b7280; padding-top: 6px; }
+  @media print { body { margin: 0; padding: 0; background: #ffffff; } .sheet { width: 100%; min-height: 273mm; box-shadow: none; border: 1.5px solid #1b365d; page-break-after: avoid; } }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="banner">
+      <img src="${_escapeHtml(logoSrc)}" alt="College Crest" />
+      <div class="banner-text">
+        <h1>${_escapeHtml(BRAND_CONFIG.institutionName)} College of ${_escapeHtml(BRAND_CONFIG.institutionSubtitle)}</h1>
+        <p>UNIVERSITY EXAMINATION HALL TICKET · ${_escapeHtml(ht.exam_session)}</p>
+      </div>
+    </div>
+    <div class="profile-row">
+      <table class="kv-table">
+        <tr><td class="kv-k">Student Name</td><td>:</td><td class="kv-v">${_escapeHtml(ht.student_name)}</td></tr>
+        <tr><td class="kv-k">Register Number</td><td>:</td><td class="kv-v mono">${_escapeHtml(ht.reg_no)}</td></tr>
+        <tr><td class="kv-k">Programme</td><td>:</td><td class="kv-v">${_escapeHtml(ht.programme)}</td></tr>
+        <tr><td class="kv-k">Department</td><td>:</td><td class="kv-v">${_escapeHtml(ht.department)}</td></tr>
+        <tr><td class="kv-k">Semester</td><td>:</td><td class="kv-v">Semester ${ht.semester}</td></tr>
+        <tr><td class="kv-k">Attendance</td><td>:</td><td class="kv-v">${_escapeHtml(ht.attendance_percentage)}</td></tr>
+      </table>
+      <div class="photo-frame">${photoBlock}</div>
+    </div>
+    <table class="exam-table">
+      <thead>
+        <tr>
+          <th>Date of Exam</th>
+          <th>Course Code</th>
+          <th>Subject</th>
+          <th>Venue</th>
+          <th class="seat-col">Seat</th>
+          <th>Invigilator Sign</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+    <div class="sigs">
+      <div class="sig-col">Signature of the Candidate</div>
+      <div class="sig-col">Controller of Examinations</div>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
 function ExamResultSection({ token }: { token: string }) {
   const [data, setData] = useState<StudentExamResultsData | null>(null);
+  const [subTab, setSubTab] = useState<ExamSubTab>(() => {
+    const saved = sessionStorage.getItem('bethlehem_student_exam_subtab');
+    return saved === 'internal_seating' ||
+      saved === 'internal_marks' ||
+      saved === 'exam_result' ||
+      saved === 'hall_ticket' ||
+      saved === 'practical_mark' ||
+      saved === 'cgpa_sgpa'
+      ? saved
+      : 'exam_result';
+  });
   const [selectedSemester, setSelectedSemester] = useState<string>('ALL');
+  const [internalSemester, setInternalSemester] = useState<number | undefined>(undefined);
+  const [practicalSemester, setPracticalSemester] = useState<number | undefined>(undefined);
+  const [showHallTicketPreview, setShowHallTicketPreview] = useState(false);
+  const [expandedLabKey, setExpandedLabKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
+  const handleDownloadHallTicket = (ht: HallTicketDetails) => {
+    const html = _buildHallTicketHtml(ht, window.location.origin);
+    const printWin = window.open('', '_blank', 'width=940,height=780');
+    if (printWin) {
+      printWin.document.open();
+      printWin.document.write(html);
+      printWin.document.close();
+      printWin.focus();
+      window.setTimeout(() => {
+        printWin.print();
+      }, 250);
+      return;
+    }
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `HallTicket_${ht.reg_no}.html`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
+
+  const handleSelectExamSubTab = (next: ExamSubTab) => {
+    sessionStorage.setItem('bethlehem_student_exam_subtab', next);
+    setSubTab(next);
+  };
+
   useEffect(() => {
+    let active = true;
     const semParam = selectedSemester === 'ALL' ? undefined : Number(selectedSemester);
-    studentApi
-      .getExamResults(token, semParam)
-      .then((res) => {
-        setError(null);
-        setData(res);
-      })
-      .catch((err) =>
-        setError(err instanceof ApiError ? err.message : 'Unable to load exam results.')
-      );
-  }, [token, selectedSemester]);
+    const loadResults = () => {
+      studentApi
+        .getExamResults(token, semParam, internalSemester, practicalSemester)
+        .then((res) => {
+          if (!active) return;
+          setError(null);
+          setData(res);
+          if (internalSemester === undefined && res.current_semester) {
+            setInternalSemester(res.current_semester);
+          }
+          if (practicalSemester === undefined && res.current_semester) {
+            setPracticalSemester(res.current_semester);
+          }
+        })
+        .catch((err) => {
+          if (!active) return;
+          setError(err instanceof ApiError ? err.message : 'Unable to load exam results.');
+        });
+    };
+
+    loadResults();
+    const timerId = window.setInterval(loadResults, 20000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') loadResults();
+    };
+    window.addEventListener('focus', loadResults);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      active = false;
+      window.clearInterval(timerId);
+      window.removeEventListener('focus', loadResults);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [token, subTab, selectedSemester, internalSemester, practicalSemester]);
 
   if (error) return <div className="form-error">{error}</div>;
-  if (!data) return <div className="sp-panel">Loading examination results...</div>;
+  if (!data) return <PortalLoadingCard label="Loading examination results..." />;
+
+  const seatingRows = data.internal_seating || [];
+  const internalMarks = data.internal_marks || [];
+  const internalSemOptions = data.internal_semesters?.length
+    ? data.internal_semesters
+    : data.available_semesters;
+  const activeInternalSem = internalSemester ?? data.current_semester ?? internalSemOptions[0] ?? 4;
+  const practicalSemOptions = data.practical_semesters?.length
+    ? data.practical_semesters
+    : data.available_semesters;
+  const activePracticalSem = practicalSemester ?? data.current_semester ?? practicalSemOptions[0] ?? 4;
+  const hallTicket = data.hall_ticket;
+  const practicalMarks = data.practical_marks || [];
 
   return (
     <div className="sp-section-stack">
       <div className="sp-section-header">
         <div>
           <h1 className="sp-page-title">Exam Result</h1>
-          <p className="sp-page-subtitle">
-            CGPA: {data.cgpa.toFixed(2)} · Credits: {data.total_credits} · Passed:{' '}
-            {data.passed_count} ·{' '}
-            <span className="sp-arrear-text">Arrears: {data.failed_count}</span>
-          </p>
         </div>
 
-        <div className="sp-filter-inline">
-          <label htmlFor="result-sem-select">Semester</label>
-          <select
-            id="result-sem-select"
-            className="plain-input sp-select-compact"
-            value={selectedSemester}
-            onChange={(e) => setSelectedSemester(e.target.value)}
-          >
-            <option value="ALL">All Semesters</option>
-            {data.available_semesters.map((sem) => (
-              <option key={sem} value={String(sem)}>
-                Semester {sem}
-              </option>
-            ))}
-          </select>
-        </div>
+        {subTab === 'exam_result' && (
+          <div className="sp-filter-inline">
+            <label htmlFor="result-sem-select">Semester</label>
+            <select
+              id="result-sem-select"
+              className="plain-input sp-select-compact"
+              value={selectedSemester}
+              onChange={(e) => setSelectedSemester(e.target.value)}
+            >
+              <option value="ALL">All Semesters</option>
+              {data.available_semesters.map((sem) => (
+                <option key={sem} value={String(sem)}>
+                  {_formatSemesterOption(sem)}
+                </option>
+              ))}
+            </select>
+          </div>
+        )}
       </div>
 
-      <div className="sp-panel">
-        <div className="table-wrap">
-          <table className="sp-table">
-            <thead>
-              <tr>
-                <th>Sem</th>
-                <th>Exam Type</th>
-                <th>Code</th>
-                <th>Subject</th>
-                <th>Credits</th>
-                <th>Internal</th>
-                <th>External</th>
-                <th>Total</th>
-                <th>Grade</th>
-                <th>Result</th>
-              </tr>
-            </thead>
-            <tbody>
-              {data.results.map((r) => {
-                const isArrear = r.result_status.toUpperCase() !== 'PASS';
-                return (
-                  <tr key={r.id} className={isArrear ? 'sp-arrear-row' : undefined}>
-                    <td>Sem {r.semester}</td>
-                    <td>{r.exam_type}</td>
-                    <td className="sp-mono">{r.subject_code}</td>
-                    <td>{r.subject_name}</td>
-                    <td className="sp-num">{r.credits}</td>
-                    <td className="sp-num">{r.internal_marks} / 50</td>
-                    <td className="sp-num">{r.external_marks} / 50</td>
-                    <td className="sp-num">
-                      <strong>
-                        {r.total_marks} / {r.max_marks}
-                      </strong>
-                    </td>
-                    <td className="sp-num">{r.grade}</td>
-                    <td>
-                      <StatusText value={r.result_status} />
+      <nav className="sp-subnav" aria-label="Examination Sections">
+        <button
+          type="button"
+          className={`sp-subnav-btn ${subTab === 'internal_seating' ? 'active' : ''}`}
+          onClick={() => handleSelectExamSubTab('internal_seating')}
+        >
+          Internal Seating
+        </button>
+        <button
+          type="button"
+          className={`sp-subnav-btn ${subTab === 'internal_marks' ? 'active' : ''}`}
+          onClick={() => handleSelectExamSubTab('internal_marks')}
+        >
+          Internal Marks
+        </button>
+        <button
+          type="button"
+          className={`sp-subnav-btn ${subTab === 'exam_result' ? 'active' : ''}`}
+          onClick={() => handleSelectExamSubTab('exam_result')}
+        >
+          Exam Result
+        </button>
+        <button
+          type="button"
+          className={`sp-subnav-btn ${subTab === 'hall_ticket' ? 'active' : ''}`}
+          onClick={() => handleSelectExamSubTab('hall_ticket')}
+        >
+          Hall Ticket
+        </button>
+        <button
+          type="button"
+          className={`sp-subnav-btn ${subTab === 'practical_mark' ? 'active' : ''}`}
+          onClick={() => handleSelectExamSubTab('practical_mark')}
+        >
+          Practical Mark
+        </button>
+        <button
+          type="button"
+          className={`sp-subnav-btn ${subTab === 'cgpa_sgpa' ? 'active' : ''}`}
+          onClick={() => handleSelectExamSubTab('cgpa_sgpa')}
+        >
+          CGPA &amp; SGPA
+        </button>
+      </nav>
+
+      {subTab === 'internal_seating' && (
+        <div className="sp-panel">
+          <h2 className="sp-panel-title">Internal Assessment Seating Arrangement</h2>
+          <div className="table-wrap">
+            <table className="sp-table">
+              <thead>
+                <tr>
+                  <th>Exam Date</th>
+                  <th>Session</th>
+                  <th>Subject Code</th>
+                  <th>Subject Name</th>
+                  <th>Exam Hall</th>
+                  <th>Seat No</th>
+                </tr>
+              </thead>
+              <tbody>
+                {seatingRows.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="sp-empty-cell">
+                      Internal exam seating has not been published yet.
                     </td>
                   </tr>
-                );
-              })}
-            </tbody>
-          </table>
+                ) : (
+                  seatingRows.map((row) => (
+                    <tr key={`${row.exam_date}-${row.subject_code}`}>
+                      <td className="sp-num">{row.exam_date}</td>
+                      <td className="sp-num">{row.session_time}</td>
+                      <td className="sp-mono">{row.subject_code}</td>
+                      <td>{row.subject_name}</td>
+                      <td>{row.hall}</td>
+                      <td className="sp-mono">
+                        <strong>{row.seat_no}</strong>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
         </div>
-      </div>
+      )}
+
+      {subTab === 'internal_marks' && (
+        <div className="sp-panel">
+          <div className="sp-panel-head-row">
+            <div>
+              <h2 className="sp-panel-title">Internal Assessment Marks</h2>
+              <p className="sp-page-subtitle">
+                {activeInternalSem === (data.current_semester ?? 4)
+                  ? `Current Semester (Semester ${activeInternalSem}) — updated by faculty`
+                  : `Semester ${activeInternalSem} (Archived Read-Only)`}
+              </p>
+            </div>
+            <div className="sp-filter-inline">
+              <label htmlFor="internal-sem-select">Semester</label>
+              <select
+                id="internal-sem-select"
+                className="plain-input sp-select-compact"
+                value={activeInternalSem}
+                onChange={(e) => setInternalSemester(Number(e.target.value))}
+              >
+                {internalSemOptions.map((sem) => (
+                  <option key={sem} value={sem}>
+                    {_formatSemesterOption(sem)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="table-wrap">
+            <table className="sp-table">
+              <thead>
+                <tr>
+                  <th>Code</th>
+                  <th>Subject</th>
+                  <th>Internal</th>
+                  <th>Marks</th>
+                </tr>
+              </thead>
+              <tbody>
+                {internalMarks.length === 0 ? (
+                  <tr>
+                    <td colSpan={4} className="sp-empty-cell">
+                      No internal marks updated yet for Semester {activeInternalSem}.
+                    </td>
+                  </tr>
+                ) : (
+                  internalMarks.map((row) => (
+                    <tr key={`int-${row.semester}-${row.assessment_name}-${row.subject_code}`}>
+                      <td className="sp-mono">{row.subject_code}</td>
+                      <td>{row.subject_name}</td>
+                      <td>{row.assessment_name}</td>
+                      <td className="sp-num">
+                        <strong>
+                          {row.marks_obtained} / {row.max_marks}
+                        </strong>
+                      </td>
+                    </tr>
+                  ))
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {subTab === 'exam_result' && (
+        <div className="sp-panel">
+          <div className="table-wrap">
+            <table className="sp-table">
+              <thead>
+                <tr>
+                  <th>Sem</th>
+                  <th>Exam Type</th>
+                  <th>Code</th>
+                  <th>Subject</th>
+                  <th>Credits</th>
+                  <th>Grade</th>
+                </tr>
+              </thead>
+              <tbody>
+                {data.results.map((r) => {
+                  const isArrear = r.result_status.toUpperCase() !== 'PASS';
+                  return (
+                    <tr key={r.id} className={isArrear ? 'sp-arrear-row' : undefined}>
+                      <td>Sem {r.semester}</td>
+                      <td>{r.exam_type}</td>
+                      <td className="sp-mono">{r.subject_code}</td>
+                      <td>{r.subject_name}</td>
+                      <td className="sp-num">{r.credits}</td>
+                      <td className="sp-num">
+                        <span
+                          className={`sp-grade-circle ${isArrear ? 'fail' : 'pass'}`}
+                          title={r.result_status}
+                        >
+                          {r.grade}
+                        </span>
+                      </td>
+                    </tr>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {subTab === 'hall_ticket' && (
+        <div className="sp-section-stack">
+          <div className="sp-panel">
+            <h2 className="sp-panel-title">University Examination Hall Ticket</h2>
+            {!hallTicket ? (
+              <p className="muted-copy">Hall ticket details are not available yet.</p>
+            ) : (
+              <div className="sp-inline-kv-list">
+                <div className="sp-inline-kv-row">
+                  <span className="sp-inline-k">Student Name</span>
+                  <span className="sp-inline-sep">:</span>
+                  <span className="sp-inline-v">{hallTicket.student_name}</span>
+                </div>
+                <div className="sp-inline-kv-row">
+                  <span className="sp-inline-k">Register Number</span>
+                  <span className="sp-inline-sep">:</span>
+                  <span className="sp-inline-v sp-mono">{hallTicket.reg_no}</span>
+                </div>
+                <div className="sp-inline-kv-row">
+                  <span className="sp-inline-k">Programme</span>
+                  <span className="sp-inline-sep">:</span>
+                  <span className="sp-inline-v">{hallTicket.programme}</span>
+                </div>
+                <div className="sp-inline-kv-row">
+                  <span className="sp-inline-k">Department</span>
+                  <span className="sp-inline-sep">:</span>
+                  <span className="sp-inline-v">{hallTicket.department}</span>
+                </div>
+                <div className="sp-inline-kv-row">
+                  <span className="sp-inline-k">Semester</span>
+                  <span className="sp-inline-sep">:</span>
+                  <span className="sp-inline-v">Semester {hallTicket.semester}</span>
+                </div>
+                <div className="sp-inline-kv-row">
+                  <span className="sp-inline-k">Exam Session</span>
+                  <span className="sp-inline-sep">:</span>
+                  <span className="sp-inline-v">{hallTicket.exam_session}</span>
+                </div>
+                <div className="sp-inline-kv-row">
+                  <span className="sp-inline-k">Attendance</span>
+                  <span className="sp-inline-sep">:</span>
+                  <span className="sp-inline-v">{hallTicket.attendance_percentage}</span>
+                </div>
+                <div className="sp-inline-kv-row">
+                  <span className="sp-inline-k">Eligibility</span>
+                  <span className="sp-inline-sep">:</span>
+                  <span className="sp-inline-v">
+                    <StatusText value={hallTicket.eligible ? 'Eligible' : 'Low Attendance'} /> —{' '}
+                    {hallTicket.status_label}
+                  </span>
+                </div>
+              </div>
+            )}
+          </div>
+
+          {hallTicket && hallTicket.exams.length > 0 && (
+            <div className="sp-panel">
+              <div className="sp-panel-head-row">
+                <h2 className="sp-panel-title">Registered Theory Examinations</h2>
+                <div className="sp-ht-actions">
+                  <button
+                    type="button"
+                    className="sp-day-btn sp-ht-action-btn"
+                    onClick={() => setShowHallTicketPreview(true)}
+                  >
+                    <Eye size={14} />
+                    <span>Preview</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-admin-dark sp-btn sp-ht-action-btn"
+                    onClick={() => handleDownloadHallTicket(hallTicket)}
+                  >
+                    <Download size={14} />
+                    <span>Download Hall Ticket</span>
+                  </button>
+                </div>
+              </div>
+
+              <div className="table-wrap">
+                <table className="sp-table">
+                  <thead>
+                    <tr>
+                      <th>Exam Date</th>
+                      <th>Session</th>
+                      <th>Course Code</th>
+                      <th>Subject</th>
+                      <th>Venue</th>
+                      <th className="sp-ht-seat-col">Seat</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {hallTicket.exams.map((ex) => (
+                      <tr key={`ht-${ex.exam_date}-${ex.subject_code}`}>
+                        <td className="sp-num">{ex.exam_date}</td>
+                        <td className="sp-num">{_formatExamSession(ex.session_time)}</td>
+                        <td className="sp-mono">{ex.subject_code}</td>
+                        <td>{ex.subject_name}</td>
+                        <td>{ex.venue}</td>
+                        <td className="sp-mono sp-ht-seat-col">
+                          <strong>{ex.seat_no}</strong>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          )}
+
+          {showHallTicketPreview && hallTicket && (
+            <div
+              className="sp-modal-backdrop"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="sp-ht-preview-title"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setShowHallTicketPreview(false);
+              }}
+            >
+              <div className="sp-modal-box sp-ht-modal-box">
+                <div className="sp-modal-header">
+                  <div className="sp-modal-title-wrap">
+                    <h2 id="sp-ht-preview-title">Hall Ticket Preview</h2>
+                  </div>
+                  <button
+                    type="button"
+                    className="sp-drawer-close"
+                    onClick={() => setShowHallTicketPreview(false)}
+                    aria-label="Close hall ticket preview"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+
+                <div className="sp-modal-body">
+                  <div className="sp-ht-sheet">
+                    <div className="sp-ht-banner">
+                      <img src="/college-logo.png" alt="College Crest" className="sp-ht-logo" />
+                      <div>
+                        <div className="sp-ht-clg-name">
+                          {BRAND_CONFIG.institutionName} College of {BRAND_CONFIG.institutionSubtitle}
+                        </div>
+                        <div className="sp-ht-session">
+                          University Examination Hall Ticket · {hallTicket.exam_session}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="sp-ht-profile-row">
+                      <div className="sp-inline-kv-list sp-ht-kv">
+                        <div className="sp-inline-kv-row">
+                          <span className="sp-inline-k">Student Name</span>
+                          <span className="sp-inline-sep">:</span>
+                          <span className="sp-inline-v">{hallTicket.student_name}</span>
+                        </div>
+                        <div className="sp-inline-kv-row">
+                          <span className="sp-inline-k">Register Number</span>
+                          <span className="sp-inline-sep">:</span>
+                          <span className="sp-inline-v sp-mono">{hallTicket.reg_no}</span>
+                        </div>
+                        <div className="sp-inline-kv-row">
+                          <span className="sp-inline-k">Programme</span>
+                          <span className="sp-inline-sep">:</span>
+                          <span className="sp-inline-v">{hallTicket.programme}</span>
+                        </div>
+                        <div className="sp-inline-kv-row">
+                          <span className="sp-inline-k">Department</span>
+                          <span className="sp-inline-sep">:</span>
+                          <span className="sp-inline-v">{hallTicket.department}</span>
+                        </div>
+                        <div className="sp-inline-kv-row">
+                          <span className="sp-inline-k">Semester</span>
+                          <span className="sp-inline-sep">:</span>
+                          <span className="sp-inline-v">Semester {hallTicket.semester}</span>
+                        </div>
+                      </div>
+
+                      <StudentPhotoSquare
+                        photoUrl={hallTicket.photo_url}
+                        studentName={hallTicket.student_name}
+                      />
+                    </div>
+
+                    <div className="table-wrap">
+                      <table className="sp-table sp-ht-preview-table">
+                        <thead>
+                          <tr>
+                            <th>Date of Exam</th>
+                            <th>Course Code</th>
+                            <th>Subject</th>
+                            <th>Venue</th>
+                            <th className="sp-ht-seat-col">Seat</th>
+                            <th>Invigilator Sign</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {hallTicket.exams.map((ex) => (
+                            <tr key={`prev-${ex.exam_date}-${ex.subject_code}`}>
+                              <td className="sp-num">
+                                <div>{ex.exam_date}</div>
+                                <div className="sp-ht-session-sub">
+                                  {_formatExamSession(ex.session_time)}
+                                </div>
+                              </td>
+                              <td className="sp-mono">{ex.subject_code}</td>
+                              <td>{ex.subject_name}</td>
+                              <td>{ex.venue}</td>
+                              <td className="sp-mono sp-ht-seat-col">
+                                <strong>{ex.seat_no}</strong>
+                              </td>
+                              <td className="sp-ht-sign-cell" />
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="sp-ht-signatures">
+                      <div className="sp-ht-sig-col">Signature of the Candidate</div>
+                      <div className="sp-ht-sig-col">Controller of Examinations</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="sp-modal-footer">
+                  <button
+                    type="button"
+                    className="sp-day-btn"
+                    onClick={() => setShowHallTicketPreview(false)}
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-admin-dark sp-btn sp-ht-action-btn"
+                    onClick={() => handleDownloadHallTicket(hallTicket)}
+                  >
+                    <Download size={14} />
+                    <span>Download / Print Hall Ticket</span>
+                  </button>
+                </div>
+              </div>
+            </div>
+          )}
+        </div>
+      )}
+
+      {subTab === 'practical_mark' && (
+        <div className="sp-panel">
+          <div className="sp-panel-head-row">
+            <div>
+              <h2 className="sp-panel-title">Practical / Laboratory Marks</h2>
+              <p className="sp-page-subtitle">
+                {_formatSemesterOption(activePracticalSem)}
+              </p>
+            </div>
+            <div className="sp-filter-inline">
+              <label htmlFor="practical-sem-select">Semester</label>
+              <select
+                id="practical-sem-select"
+                className="plain-input sp-select-compact"
+                value={activePracticalSem}
+                onChange={(e) => {
+                  setPracticalSemester(Number(e.target.value));
+                  setExpandedLabKey(null);
+                }}
+              >
+                {practicalSemOptions.map((sem) => (
+                  <option key={sem} value={sem}>
+                    {_formatSemesterOption(sem)}
+                  </option>
+                ))}
+              </select>
+            </div>
+          </div>
+
+          <div className="table-wrap">
+            <table className="sp-table">
+              <thead>
+                <tr>
+                  <th>Lab Code</th>
+                  <th>Practical / Lab Course</th>
+                  <th>Record &amp; Viva / 50</th>
+                  <th>Lab Exam / 50</th>
+                  <th>Practicum (10–15)</th>
+                  <th>Total</th>
+                </tr>
+              </thead>
+              <tbody>
+                {practicalMarks.length === 0 ? (
+                  <tr>
+                    <td colSpan={6} className="sp-empty-cell">
+                      No practical exam marks published for {_formatSemesterOption(activePracticalSem)}.
+                    </td>
+                  </tr>
+                ) : (
+                  practicalMarks.map((p) => {
+                    const rowKey = `${p.semester}:${p.subject_code}`;
+                    const isExpanded = expandedLabKey === rowKey;
+                    const pracList = p.practicums || [];
+                    const pracLimit = p.practicum_limit ?? pracList.length;
+                    const pracScored = p.practicum_scored ?? 0;
+                    const pracMax = p.practicum_max ?? pracLimit * 10;
+                    return (
+                      <React.Fragment key={`prac-${rowKey}`}>
+                        <tr>
+                          <td className="sp-mono">{p.subject_code}</td>
+                          <td>{p.subject_name}</td>
+                          <td className="sp-num">{p.record_viva_marks}</td>
+                          <td className="sp-num">{p.lab_exam_marks}</td>
+                          <td className="sp-num">
+                            <div className="sp-ht-actions">
+                              <span>
+                                <strong>{pracScored}</strong> / {pracMax} ({pracLimit})
+                              </span>
+                              <button
+                                type="button"
+                                className="sp-day-btn"
+                                onClick={() =>
+                                  setExpandedLabKey((prev) => (prev === rowKey ? null : rowKey))
+                                }
+                              >
+                                {isExpanded ? 'Hide Practicums' : 'View Practicums'}
+                              </button>
+                            </div>
+                          </td>
+                          <td className="sp-num">
+                            <strong>
+                              {p.total_marks} / {p.max_marks}
+                            </strong>
+                          </td>
+                        </tr>
+                        {isExpanded && (
+                          <tr>
+                            <td colSpan={6} style={{ background: '#f8fafc', padding: '12px 16px' }}>
+                              <div style={{ marginBottom: 8, fontWeight: 600, fontSize: 12.5 }}>
+                                {p.subject_code} — Individual Practicum Marks ({pracLimit} Practicums)
+                              </div>
+                              <div className="table-wrap">
+                                <table className="sp-table">
+                                  <thead>
+                                    <tr>
+                                      <th>Practicum #</th>
+                                      <th>Experiment / Practicum Title</th>
+                                      <th>Marks</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {pracList.map((pr) => (
+                                      <tr key={`${rowKey}-p-${pr.practicum_number}`}>
+                                        <td className="sp-mono">#{pr.practicum_number}</td>
+                                        <td>{pr.practicum_title}</td>
+                                        <td className="sp-num">
+                                          <strong>
+                                            {pr.marks_obtained} / {pr.max_marks}
+                                          </strong>
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })
+                )}
+              </tbody>
+            </table>
+          </div>
+        </div>
+      )}
+
+      {subTab === 'cgpa_sgpa' && (() => {
+        const gpaHistory = data.semester_gpa_history || [];
+        const latestSgpa = data.latest_sgpa ?? data.sgpa;
+        const latestSemLabel = data.latest_sgpa_semester
+          ? _formatSemesterOption(data.latest_sgpa_semester)
+          : 'Latest Semester';
+        const totalCreditsAll = data.total_credits_all ?? data.total_credits;
+        const totalArrearsAll = data.total_arrears_all ?? data.failed_count;
+        return (
+          <div className="sp-section-stack">
+            <div className="sp-panel">
+              <div className="sp-panel-head-row">
+                <div>
+                  <h2 className="sp-panel-title">Academic Performance Summary</h2>
+                  <p className="sp-page-subtitle">
+                    Actual CGPA, latest published SGPA, and automatic semester progression from
+                    Semester 1 onward.
+                  </p>
+                </div>
+              </div>
+
+              <div className="sp-att-summary-strip">
+                <div className="sp-att-stat-box">
+                  <span>Actual CGPA</span>
+                  <strong>{data.cgpa.toFixed(2)}</strong>
+                </div>
+                <div className="sp-att-stat-box">
+                  <span>Last SGPA ({latestSemLabel})</span>
+                  <strong>{latestSgpa.toFixed(2)}</strong>
+                </div>
+                <div className="sp-att-stat-box">
+                  <span>Total Credits Earned</span>
+                  <strong>{totalCreditsAll}</strong>
+                </div>
+                <div className="sp-att-stat-box">
+                  <span>Active Arrears</span>
+                  <strong className="sp-arrear-value">{totalArrearsAll}</strong>
+                </div>
+              </div>
+
+              <div className="table-wrap">
+                <table className="sp-table">
+                  <thead>
+                    <tr>
+                      <th>Semester</th>
+                      <th>Credits Earned</th>
+                      <th>Passed Subjects</th>
+                      <th>Arrears</th>
+                      <th>SGPA</th>
+                      <th>Cumulative CGPA</th>
+                      <th>Result Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {gpaHistory.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="sp-empty-cell">
+                          No semester GPA records published yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      gpaHistory.map((row) => (
+                        <tr
+                          key={`gpa-sem-${row.semester}`}
+                          className={row.arrears_count > 0 ? 'sp-arrear-row' : undefined}
+                        >
+                          <td>
+                            <strong>{row.term_label}</strong>
+                          </td>
+                          <td className="sp-num">{row.published ? row.credits : '-'}</td>
+                          <td className="sp-num">{row.published ? row.passed_count : '-'}</td>
+                          <td className="sp-num">
+                            {row.published ? (
+                              <span className={row.arrears_count > 0 ? 'sp-arrear-text' : undefined}>
+                                {row.arrears_count}
+                              </span>
+                            ) : (
+                              '-'
+                            )}
+                          </td>
+                          <td className="sp-num">
+                            <strong>{row.published ? row.sgpa.toFixed(2) : '-'}</strong>
+                          </td>
+                          <td className="sp-num">
+                            <strong>{row.published ? row.cumulative_cgpa.toFixed(2) : '-'}</strong>
+                          </td>
+                          <td>
+                            <StatusText value={row.published ? 'Published' : 'Awaiting Result'} />
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
@@ -1574,7 +2423,7 @@ function ApplyLeaveSection({ token }: { token: string }) {
       <div className="sp-panel">
         <h2 className="sp-panel-title">Leave Application History</h2>
         {loading ? (
-          <p className="muted-copy">Loading leave applications...</p>
+          <PortalLoadingCard label="Loading leave applications..." compact />
         ) : (
           <div className="table-wrap">
             <table className="sp-table">
@@ -1630,7 +2479,7 @@ function FeesSection({ token }: { token: string }) {
   }, [token]);
 
   if (error) return <div className="form-error">{error}</div>;
-  if (!data) return <div className="sp-panel">Loading fee ledger...</div>;
+  if (!data) return <PortalLoadingCard label="Loading fee ledger..." />;
 
   return (
     <div className="sp-section-stack">
@@ -1713,7 +2562,7 @@ function OtherServicesSection({ token }: { token: string }) {
   }, [token]);
 
   if (error) return <div className="form-error">{error}</div>;
-  if (!data) return <div className="sp-panel">Loading student services...</div>;
+  if (!data) return <PortalLoadingCard label="Loading student services..." />;
 
   return (
     <div className="sp-section-stack">
@@ -1913,7 +2762,7 @@ function FeedbackSection({ token }: { token: string }) {
       <div className="sp-panel">
         <h2 className="sp-panel-title">Submitted Feedback History</h2>
         {loading ? (
-          <p className="muted-copy">Loading feedback history...</p>
+          <PortalLoadingCard label="Loading feedback history..." compact />
         ) : (
           <div className="table-wrap">
             <table className="sp-table">

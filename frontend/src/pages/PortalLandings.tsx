@@ -8,6 +8,7 @@ import {
 } from 'lucide-react';
 import { adminApi, ApiError, authApi } from '../api/client';
 import { InstitutionLogo, PortalBrandLogo } from '../components/BrandLogo';
+import { PortalLoadingCard } from '../components/LoadingState';
 import { useAuth } from '../context/AuthContext';
 import type { AdminOverview, ParentPortalPreview } from '../types/auth';
 import { StudentPortalView } from './StudentPortal';
@@ -151,7 +152,7 @@ function ParentPortalView({ token }: { token: string }) {
   }, [token]);
 
   if (error) return <div className="form-error">{error}</div>;
-  if (!preview) return <div className="portal-card">Loading Parent Portal...</div>;
+  if (!preview) return <PortalLoadingCard label="Loading Parent Portal..." />;
 
   return (
     <div className="portal-grid">

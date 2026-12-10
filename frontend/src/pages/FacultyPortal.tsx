@@ -1,10 +1,12 @@
 import React, { useCallback, useEffect, useMemo, useState } from 'react';
 import {
+  Award,
   CalendarCheck,
   CalendarPlus,
   CheckCircle2,
   Clock,
   Fingerprint,
+  FlaskConical,
   LayoutDashboard,
   Users,
   X,
@@ -13,13 +15,15 @@ import { ApiError, facultyApi, timetableApi } from '../api/client';
 import { PortalBrandLogo } from '../components/BrandLogo';
 import { useAuth } from '../context/AuthContext';
 import type {
+  FacultyInternalMarkRecord,
   FacultyMarkedRecord,
+  FacultyPracticumConfig,
   FacultyRosterStudent,
   FacultyWorkspaceData,
   TimetableSlotRecord,
 } from '../types/auth';
 
-type FacultySectionKey = 'overview' | 'attendance' | 'timetable';
+type FacultySectionKey = 'overview' | 'attendance' | 'timetable' | 'internal_marks' | 'practicums';
 type MarkCode = 'PRESENT' | 'ABSENT' | 'OD' | 'MEDICAL';
 
 const TIMETABLE_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const;
@@ -83,7 +87,11 @@ export function FacultyPortalView({
 
   const [section, setSection] = useState<FacultySectionKey>(() => {
     const saved = sessionStorage.getItem('bethlehem_faculty_tab');
-    return saved === 'attendance' || saved === 'timetable' || saved === 'overview'
+    return saved === 'attendance' ||
+      saved === 'timetable' ||
+      saved === 'internal_marks' ||
+      saved === 'practicums' ||
+      saved === 'overview'
       ? saved
       : 'attendance';
   });
@@ -113,6 +121,28 @@ export function FacultyPortalView({
   const [editTime, setEditTime] = useState<string>(DEFAULT_HOUR_TIMES[5].time);
   const [ttSaving, setTtSaving] = useState(false);
   const [ttMessage, setTtMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+
+  // Faculty Internal Marks Entry state
+  const [assessName, setAssessName] = useState<string>('Internal 1');
+  const [imSubjectCode, setImSubjectCode] = useState<string>('CS401');
+  const [imSubjectName, setImSubjectName] = useState<string>('Operating Systems');
+  const [savedInternalMarks, setSavedInternalMarks] = useState<FacultyInternalMarkRecord[]>([]);
+  const [internalValues, setInternalValues] = useState<Record<number, string>>({});
+  const [imSaving, setImSaving] = useState(false);
+  const [imMessage, setImMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+
+  // Faculty Practicum Config & Marks state
+  const [labConfigs, setLabConfigs] = useState<FacultyPracticumConfig[]>([]);
+  const [labCode, setLabCode] = useState<string>('CS401L');
+  const [labName, setLabName] = useState<string>('Operating Systems Lab');
+  const [practicumLimit, setPracticumLimit] = useState<number>(12);
+  const [maxPerPracticum, setMaxPerPracticum] = useState<number>(10);
+  const [pracStudentId, setPracStudentId] = useState<number | ''>('');
+  const [pracEntries, setPracEntries] = useState<
+    Array<{ practicum_number: number; practicum_title: string; marks_obtained: number }>
+  >([]);
+  const [pracSaving, setPracSaving] = useState(false);
+  const [pracMessage, setPracMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
     if (!token) return;
@@ -168,6 +198,191 @@ export function FacultyPortalView({
   useEffect(() => {
     reloadClassContext();
   }, [reloadClassContext]);
+
+  const reloadInternalMarks = useCallback(async () => {
+    if (!token || !department) return;
+    try {
+      const rows = await facultyApi.listInternalMarks(token, department, semester);
+      setSavedInternalMarks(rows);
+      const nextInputs: Record<number, string> = {};
+      for (const st of students) {
+        const match = rows.find(
+          (r) =>
+            r.student_id === st.student_id &&
+            r.assessment_name.toLowerCase() === assessName.trim().toLowerCase() &&
+            r.subject_code.toUpperCase() === imSubjectCode.trim().toUpperCase()
+        );
+        nextInputs[st.student_id] = match ? String(match.marks_obtained) : '';
+      }
+      setInternalValues(nextInputs);
+    } catch {
+      // ignore if student list empty
+    }
+  }, [token, department, semester, students, assessName, imSubjectCode]);
+
+  useEffect(() => {
+    if (section === 'internal_marks') {
+      void reloadInternalMarks();
+    }
+  }, [section, reloadInternalMarks]);
+
+  const reloadPracticums = useCallback(async () => {
+    if (!token || !department) return;
+    const chosenStudentId =
+      typeof pracStudentId === 'number'
+        ? pracStudentId
+        : students[0]?.student_id;
+    try {
+      const ov = await facultyApi.getPracticums(
+        token,
+        department,
+        semester,
+        labCode || undefined,
+        chosenStudentId
+      );
+      setLabConfigs(ov.configs);
+      setLabCode(ov.selected_config.subject_code);
+      setLabName(ov.selected_config.subject_name);
+      setPracticumLimit(ov.selected_config.practicum_limit);
+      setMaxPerPracticum(ov.selected_config.max_marks_per_practicum);
+      if (chosenStudentId && pracStudentId === '') {
+        setPracStudentId(chosenStudentId);
+      }
+      setPracEntries(
+        ov.marks.map((m) => ({
+          practicum_number: m.practicum_number,
+          practicum_title: m.practicum_title,
+          marks_obtained: m.marks_obtained,
+        }))
+      );
+    } catch {
+      // ignore initial empty load
+    }
+  }, [token, department, semester, labCode, pracStudentId, students]);
+
+  useEffect(() => {
+    if (section === 'practicums') {
+      void reloadPracticums();
+    }
+  }, [section, reloadPracticums]);
+
+  const handleUpdatePracticumLimit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!labCode.trim() || !labName.trim()) {
+      setPracMessage({ kind: 'err', text: 'Lab code and subject name are required.' });
+      return;
+    }
+    try {
+      setPracSaving(true);
+      setPracMessage(null);
+      const updated = await facultyApi.updatePracticumLimit(token, {
+        department,
+        semester,
+        subject_code: labCode.trim().toUpperCase(),
+        subject_name: labName.trim(),
+        practicum_limit: practicumLimit,
+        max_marks_per_practicum: maxPerPracticum,
+      });
+      await reloadPracticums();
+      setPracMessage({
+        kind: 'ok',
+        text: `Updated ${updated.subject_code} practicum limit to ${updated.practicum_limit} practicums.`,
+      });
+    } catch (err) {
+      setPracMessage({
+        kind: 'err',
+        text: err instanceof ApiError ? err.message : 'Unable to update practicum limit.',
+      });
+    } finally {
+      setPracSaving(false);
+    }
+  };
+
+  const handleSavePracticumMarks = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (typeof pracStudentId !== 'number') {
+      setPracMessage({ kind: 'err', text: 'Select a student first.' });
+      return;
+    }
+    try {
+      setPracSaving(true);
+      setPracMessage(null);
+      await facultyApi.savePracticumMarks(token, {
+        department,
+        semester,
+        student_id: pracStudentId,
+        subject_code: labCode.trim().toUpperCase(),
+        subject_name: labName.trim(),
+        entries: pracEntries,
+      });
+      await reloadPracticums();
+      setPracMessage({
+        kind: 'ok',
+        text: `Saved ${pracEntries.length} practicum mark(s) for ${labCode.toUpperCase()}.`,
+      });
+    } catch (err) {
+      setPracMessage({
+        kind: 'err',
+        text: err instanceof ApiError ? err.message : 'Unable to save practicum marks.',
+      });
+    } finally {
+      setPracSaving(false);
+    }
+  };
+
+  const handleSaveInternalMarks = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!students.length) {
+      setImMessage({ kind: 'err', text: 'No active students found in this semester.' });
+      return;
+    }
+    if (!imSubjectCode.trim() || !imSubjectName.trim()) {
+      setImMessage({ kind: 'err', text: 'Subject code and subject name are required.' });
+      return;
+    }
+    const entries: Array<{ student_id: number; marks_obtained: number }> = [];
+    for (const st of students) {
+      const raw = (internalValues[st.student_id] ?? '').trim();
+      if (raw === '') continue;
+      const num = Number(raw);
+      if (Number.isNaN(num) || num < 0 || num > 50) {
+        setImMessage({
+          kind: 'err',
+          text: `Marks for ${st.reg_no} must be between 0 and 50.`,
+        });
+        return;
+      }
+      entries.push({ student_id: st.student_id, marks_obtained: Math.round(num) });
+    }
+    if (entries.length === 0) {
+      setImMessage({ kind: 'err', text: 'Enter at least one student mark (0–50) to save.' });
+      return;
+    }
+    try {
+      setImSaving(true);
+      setImMessage(null);
+      const res = await facultyApi.saveInternalMarks(token, {
+        department,
+        semester,
+        assessment_name: assessName,
+        subject_code: imSubjectCode.trim().toUpperCase(),
+        subject_name: imSubjectName.trim(),
+        entries,
+      });
+      await reloadInternalMarks();
+      setImMessage({
+        kind: 'ok',
+        text: `Updated ${res.assessment_name} (${res.subject_code}) out of 50 for ${res.saved_count} student(s) in Semester ${res.semester}.`,
+      });
+    } catch (err) {
+      setImMessage({
+        kind: 'err',
+        text: err instanceof ApiError ? err.message : 'Unable to save internal marks.',
+      });
+    } finally {
+      setImSaving(false);
+    }
+  };
 
   const slotMap = useMemo(() => {
     const map = new Map<string, TimetableSlotRecord>();
@@ -321,6 +536,8 @@ export function FacultyPortalView({
   const canManageTimetable = workspace?.can_manage_timetable ?? session?.user.role === 'HOD';
   const navItems: Array<{ key: FacultySectionKey; label: string; icon: React.ReactNode }> = [
     { key: 'attendance', label: 'Mark Class Attendance', icon: <CalendarCheck size={16} /> },
+    { key: 'internal_marks', label: 'Internal Marks (/ 50)', icon: <Award size={16} /> },
+    { key: 'practicums', label: 'Practicum Marks (10–15)', icon: <FlaskConical size={16} /> },
     {
       key: 'timetable',
       label: canManageTimetable ? 'HOD Timetable Setup' : 'Class Timetable',
@@ -423,7 +640,7 @@ export function FacultyPortalView({
                   >
                     {semOptions.map((s) => (
                       <option key={s} value={s}>
-                        Semester {s}
+                        {s % 2 === 0 ? 'Even Sem' : 'Odd Sem'} (Sem {s})
                       </option>
                     ))}
                   </select>
@@ -677,7 +894,7 @@ export function FacultyPortalView({
                     >
                       {semOptions.map((s) => (
                         <option key={s} value={s}>
-                          Semester {s}
+                          {s % 2 === 0 ? 'Even Sem' : 'Odd Sem'} (Sem {s})
                         </option>
                       ))}
                     </select>
@@ -832,6 +1049,397 @@ export function FacultyPortalView({
                 </table>
               </div>
             </div>
+          </div>
+        )}
+
+        {section === 'internal_marks' && (
+          <div className="sp-section-stack">
+            <div className="sp-section-header">
+              <div>
+                <h1 className="sp-page-title">Internal Assessment Marks</h1>
+                <p className="sp-page-subtitle">
+                  Choose the internal assessment and update student marks out of 50. Only each
+                  student&apos;s active semester marks can be updated.
+                </p>
+              </div>
+            </div>
+
+            <form className="sp-panel" onSubmit={handleSaveInternalMarks}>
+              <div className="fp-controls-grid">
+                <label className="fp-field">
+                  <span>Department</span>
+                  <select
+                    className="plain-input"
+                    value={department}
+                    onChange={(e) => setDepartment(e.target.value)}
+                    disabled={deptOptions.length <= 1}
+                  >
+                    {deptOptions.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="fp-field">
+                  <span>Current Semester</span>
+                  <select
+                    className="plain-input"
+                    value={semester}
+                    onChange={(e) => setSemester(Number(e.target.value))}
+                  >
+                    {semOptions.map((s) => (
+                      <option key={s} value={s}>
+                        {s % 2 === 0 ? 'Even Sem' : 'Odd Sem'} (Sem {s})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="fp-field">
+                  <span>Internal Assessment</span>
+                  <select
+                    className="plain-input"
+                    value={assessName}
+                    onChange={(e) => setAssessName(e.target.value)}
+                  >
+                    <option value="Internal 1">Internal 1</option>
+                    <option value="Internal 2">Internal 2</option>
+                    <option value="Internal 3">Internal 3</option>
+                    <option value="Model Exam">Model Exam</option>
+                  </select>
+                </label>
+
+                <label className="fp-field">
+                  <span>Subject Code</span>
+                  <input
+                    type="text"
+                    className="plain-input"
+                    value={imSubjectCode}
+                    onChange={(e) => setImSubjectCode(e.target.value.toUpperCase())}
+                    placeholder="e.g. CS401"
+                    required
+                  />
+                </label>
+
+                <label className="fp-field">
+                  <span>Subject Name</span>
+                  <input
+                    type="text"
+                    className="plain-input"
+                    value={imSubjectName}
+                    onChange={(e) => setImSubjectName(e.target.value)}
+                    placeholder="e.g. Operating Systems"
+                    required
+                  />
+                </label>
+              </div>
+
+              <div className="table-wrap">
+                <table className="sp-table">
+                  <thead>
+                    <tr>
+                      <th>Register No</th>
+                      <th>Student Name</th>
+                      <th>Internal</th>
+                      <th>Marks (/ 50)</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {students.length === 0 ? (
+                      <tr>
+                        <td colSpan={4} className="sp-empty-cell">
+                          No active students found in Semester {semester}.
+                        </td>
+                      </tr>
+                    ) : (
+                      students.map((st) => (
+                        <tr key={`im-st-${st.student_id}`}>
+                          <td className="sp-mono">{st.reg_no}</td>
+                          <td>{st.full_name}</td>
+                          <td>{assessName}</td>
+                          <td>
+                            <input
+                              type="number"
+                              min={0}
+                              max={50}
+                              className="plain-input sp-select-compact"
+                              style={{ width: 96 }}
+                              placeholder="0 - 50"
+                              value={internalValues[st.student_id] ?? ''}
+                              onChange={(e) =>
+                                setInternalValues((prev) => ({
+                                  ...prev,
+                                  [st.student_id]: e.target.value,
+                                }))
+                              }
+                            />
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+
+              {imMessage && (
+                <div className={imMessage.kind === 'ok' ? 'form-success' : 'form-error'}>
+                  {imMessage.text}
+                </div>
+              )}
+
+              <div className="fp-actions-row">
+                <button type="submit" className="btn-admin-dark sp-btn" disabled={imSaving || students.length === 0}>
+                  {imSaving ? 'Saving...' : 'Save Internal Marks'}
+                </button>
+              </div>
+            </form>
+
+            <div className="sp-panel">
+              <h2 className="sp-panel-title">Saved Semester {semester} Internal Marks</h2>
+              <div className="table-wrap">
+                <table className="sp-table">
+                  <thead>
+                    <tr>
+                      <th>Register No</th>
+                      <th>Code</th>
+                      <th>Subject</th>
+                      <th>Internal</th>
+                      <th>Marks</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {savedInternalMarks.length === 0 ? (
+                      <tr>
+                        <td colSpan={5} className="sp-empty-cell">
+                          No internal marks recorded yet for Semester {semester}.
+                        </td>
+                      </tr>
+                    ) : (
+                      savedInternalMarks.map((row) => (
+                        <tr key={`im-saved-${row.id}`}>
+                          <td className="sp-mono">{row.reg_no}</td>
+                          <td className="sp-mono">{row.subject_code}</td>
+                          <td>{row.subject_name}</td>
+                          <td>{row.assessment_name}</td>
+                          <td className="sp-num">
+                            <strong>
+                              {row.marks_obtained} / {row.max_marks}
+                            </strong>
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        )}
+
+        {section === 'practicums' && (
+          <div className="sp-section-stack">
+            <div className="sp-section-header">
+              <div>
+                <h1 className="sp-page-title">Practicum Limit &amp; Individual Marks</h1>
+                <p className="sp-page-subtitle">
+                  Set each lab&apos;s practicum count limit (10–15) and update individual practicum
+                  marks for students.
+                </p>
+              </div>
+            </div>
+
+            <form className="sp-panel" onSubmit={handleUpdatePracticumLimit}>
+              <h2 className="sp-panel-title">1. Lab Practicum Limit (10 – 15 Practicums)</h2>
+              <div className="fp-controls-grid">
+                <label className="fp-field">
+                  <span>Department</span>
+                  <select
+                    className="plain-input"
+                    value={department}
+                    onChange={(e) => setDepartment(e.target.value)}
+                    disabled={deptOptions.length <= 1}
+                  >
+                    {deptOptions.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="fp-field">
+                  <span>Semester</span>
+                  <select
+                    className="plain-input"
+                    value={semester}
+                    onChange={(e) => setSemester(Number(e.target.value))}
+                  >
+                    {semOptions.map((s) => (
+                      <option key={s} value={s}>
+                        {s % 2 === 0 ? 'Even Sem' : 'Odd Sem'} (Sem {s})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="fp-field">
+                  <span>Lab Subject</span>
+                  <select
+                    className="plain-input"
+                    value={labCode}
+                    onChange={(e) => {
+                      const code = e.target.value;
+                      setLabCode(code);
+                      const cfg = labConfigs.find((c) => c.subject_code === code);
+                      if (cfg) {
+                        setLabName(cfg.subject_name);
+                        setPracticumLimit(cfg.practicum_limit);
+                        setMaxPerPracticum(cfg.max_marks_per_practicum);
+                      }
+                    }}
+                  >
+                    {labConfigs.length === 0 ? (
+                      <option value={labCode}>{labCode}</option>
+                    ) : (
+                      labConfigs.map((cfg) => (
+                        <option key={cfg.subject_code} value={cfg.subject_code}>
+                          {cfg.subject_code} · {cfg.subject_name}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </label>
+
+                <label className="fp-field">
+                  <span>Practicum Limit (10 to 15)</span>
+                  <select
+                    className="plain-input"
+                    value={practicumLimit}
+                    onChange={(e) => setPracticumLimit(Number(e.target.value))}
+                  >
+                    {[10, 11, 12, 13, 14, 15].map((n) => (
+                      <option key={n} value={n}>
+                        {n} Practicums
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="fp-field">
+                  <span>Max Marks / Practicum</span>
+                  <input
+                    type="number"
+                    min={5}
+                    max={50}
+                    className="plain-input"
+                    value={maxPerPracticum}
+                    onChange={(e) => setMaxPerPracticum(Number(e.target.value))}
+                  />
+                </label>
+              </div>
+
+              <div className="fp-actions-row">
+                <button type="submit" className="btn-admin-dark sp-btn" disabled={pracSaving}>
+                  {pracSaving ? 'Updating...' : 'Update Practicum Limit'}
+                </button>
+              </div>
+            </form>
+
+            <form className="sp-panel" onSubmit={handleSavePracticumMarks}>
+              <div className="sp-panel-head-row">
+                <h2 className="sp-panel-title">
+                  2. Individual Practicum Marks ({labCode} · {practicumLimit} Practicums)
+                </h2>
+                <div className="sp-filter-inline">
+                  <label htmlFor="prac-student-select">Student</label>
+                  <select
+                    id="prac-student-select"
+                    className="plain-input sp-select-compact"
+                    value={pracStudentId}
+                    onChange={(e) => setPracStudentId(Number(e.target.value))}
+                  >
+                    {students.map((st) => (
+                      <option key={st.student_id} value={st.student_id}>
+                        {st.reg_no} · {st.full_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="table-wrap">
+                <table className="sp-table">
+                  <thead>
+                    <tr>
+                      <th>Practicum #</th>
+                      <th>Practicum Title</th>
+                      <th>Marks (0 – {maxPerPracticum})</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pracEntries.map((entry, idx) => (
+                      <tr key={`fp-prac-${entry.practicum_number}`}>
+                        <td className="sp-mono">#{entry.practicum_number}</td>
+                        <td>
+                          <input
+                            type="text"
+                            className="plain-input"
+                            value={entry.practicum_title}
+                            onChange={(e) => {
+                              const nextVal = e.target.value;
+                              setPracEntries((prev) =>
+                                prev.map((it, i) =>
+                                  i === idx ? { ...it, practicum_title: nextVal } : it
+                                )
+                              );
+                            }}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="number"
+                            min={0}
+                            max={maxPerPracticum}
+                            className="plain-input sp-select-compact"
+                            style={{ width: 92 }}
+                            value={entry.marks_obtained}
+                            onChange={(e) => {
+                              const nextNum = Math.max(
+                                0,
+                                Math.min(maxPerPracticum, Number(e.target.value) || 0)
+                              );
+                              setPracEntries((prev) =>
+                                prev.map((it, i) =>
+                                  i === idx ? { ...it, marks_obtained: nextNum } : it
+                                )
+                              );
+                            }}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {pracMessage && (
+                <div className={pracMessage.kind === 'ok' ? 'form-success' : 'form-error'}>
+                  {pracMessage.text}
+                </div>
+              )}
+
+              <div className="fp-actions-row">
+                <button
+                  type="submit"
+                  className="btn-admin-dark sp-btn"
+                  disabled={pracSaving || typeof pracStudentId !== 'number'}
+                >
+                  {pracSaving ? 'Saving...' : 'Save Practicum Marks'}
+                </button>
+              </div>
+            </form>
           </div>
         )}
 

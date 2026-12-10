@@ -29,8 +29,17 @@ function AppRoutes() {
   if (loading) {
     return (
       <div className="loading-screen">
-        <div className="loading-spinner" />
-        <p>Loading {BRAND_CONFIG.portalName}...</p>
+        <div className="loading-screen-card">
+          <img
+            src="/college-logo.png"
+            alt={BRAND_CONFIG.institutionName}
+            style={{ width: 48, height: 48, objectFit: 'contain' }}
+          />
+          <div className="loading-spinner" />
+          <p style={{ margin: 0, fontWeight: 600, color: '#1b365d' }}>
+            Loading {BRAND_CONFIG.portalName}...
+          </p>
+        </div>
       </div>
     );
   }

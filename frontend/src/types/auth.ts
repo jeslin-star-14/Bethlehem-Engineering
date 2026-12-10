@@ -167,6 +167,36 @@ export interface AttendanceRecordItem {
   marked_by: string;
 }
 
+export interface FacultyInternalMarkRecord {
+  id: number;
+  student_id: number;
+  reg_no: string;
+  student_name: string;
+  semester: number;
+  assessment_name: string;
+  subject_code: string;
+  subject_name: string;
+  marks_obtained: number;
+  max_marks: number;
+  updated_by: string;
+}
+
+export interface FacultyPracticumConfig {
+  department: string;
+  semester: number;
+  subject_code: string;
+  subject_name: string;
+  practicum_limit: number;
+  max_marks_per_practicum: number;
+  updated_by: string;
+}
+
+export interface FacultyPracticumOverviewData {
+  configs: FacultyPracticumConfig[];
+  selected_config: FacultyPracticumConfig;
+  marks: PracticumItem[];
+}
+
 export interface TimetableSlotItem {
   hour_number?: number;
   start_hour?: number;
@@ -316,15 +346,122 @@ export interface ExamResultItem {
   result_status: string;
 }
 
+export interface InternalSeatingItem {
+  exam_date: string;
+  session_time: string;
+  subject_code: string;
+  subject_name: string;
+  hall: string;
+  seat_no: string;
+}
+
+export interface InternalMarkItem {
+  semester: number;
+  assessment_name: string;
+  subject_code: string;
+  subject_name: string;
+  marks_obtained: number;
+  max_marks: number;
+  updated_by: string;
+}
+
+export interface FacultyPracticumConfig {
+  department: string;
+  semester: number;
+  subject_code: string;
+  subject_name: string;
+  practicum_limit: number;
+  max_marks_per_practicum: number;
+  updated_by: string;
+}
+
+export interface FacultyPracticumOverviewData {
+  configs: FacultyPracticumConfig[];
+  selected_config: FacultyPracticumConfig;
+  marks: PracticumItem[];
+}
+
+export interface HallTicketPaperItem {
+  exam_date: string;
+  session_time: string;
+  subject_code: string;
+  subject_name: string;
+  venue: string;
+  seat_no: string;
+}
+
+export interface HallTicketDetails {
+  student_name: string;
+  reg_no: string;
+  department: string;
+  programme: string;
+  semester: number;
+  photo_url?: string | null;
+  exam_session: string;
+  attendance_percentage: string;
+  eligible: boolean;
+  status_label: string;
+  exams: HallTicketPaperItem[];
+  instructions?: string[];
+}
+
+export interface PracticumItem {
+  practicum_number: number;
+  practicum_title: string;
+  marks_obtained: number;
+  max_marks: number;
+  updated_by: string;
+}
+
+export interface PracticalMarkItem {
+  semester: number;
+  subject_code: string;
+  subject_name: string;
+  record_viva_marks: number;
+  lab_exam_marks: number;
+  total_marks: number;
+  max_marks: number;
+  grade: string;
+  result_status: string;
+  practicum_limit?: number;
+  practicum_scored?: number;
+  practicum_max?: number;
+  practicums?: PracticumItem[];
+}
+
+export interface SemesterGpaSummary {
+  semester: number;
+  term_label: string;
+  sgpa: number;
+  cumulative_cgpa: number;
+  credits: number;
+  passed_count: number;
+  arrears_count: number;
+  published: boolean;
+}
+
 export interface StudentExamResultsData {
+  current_semester?: number;
   available_semesters: number[];
+  internal_semesters?: number[];
+  practical_semesters?: number[];
   selected_semester: number | null;
   sgpa: number;
   cgpa: number;
+  latest_sgpa?: number;
+  latest_sgpa_semester?: number | null;
   total_credits: number;
+  total_credits_all?: number;
   passed_count: number;
+  total_passed_all?: number;
   failed_count: number;
+  total_arrears_all?: number;
+  semester_gpa_history?: SemesterGpaSummary[];
   results: ExamResultItem[];
+  internal_seating?: InternalSeatingItem[];
+  internal_marks?: InternalMarkItem[];
+  hall_ticket?: HallTicketDetails | null;
+  practical_marks?: PracticalMarkItem[];
 }
 
 export interface LeaveApplicationItem {
@@ -439,4 +576,34 @@ export interface FacultyMarkedRecord {
   subject_name: string;
   status: 'PRESENT' | 'ABSENT' | 'OD' | 'MEDICAL' | string;
   marked_by: string;
+}
+
+export interface FacultyInternalMarkRecord {
+  id: number;
+  student_id: number;
+  reg_no: string;
+  student_name: string;
+  semester: number;
+  assessment_name: string;
+  subject_code: string;
+  subject_name: string;
+  marks_obtained: number;
+  max_marks: number;
+  updated_by: string;
+}
+
+export interface FacultyPracticumConfig {
+  department: string;
+  semester: number;
+  subject_code: string;
+  subject_name: string;
+  practicum_limit: number;
+  max_marks_per_practicum: number;
+  updated_by: string;
+}
+
+export interface FacultyPracticumOverviewData {
+  configs: FacultyPracticumConfig[];
+  selected_config: FacultyPracticumConfig;
+  marks: PracticumItem[];
 }

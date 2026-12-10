@@ -1177,17 +1177,32 @@ code {
   flex-direction: column;
   align-items: center;
   justify-content: center;
+  gap: 14px;
   color: var(--ink-muted);
   font-size: 14.5px;
+  background: var(--bg-app);
+}
+
+.loading-screen-card {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  background: #ffffff;
+  border: 1px solid #d5dbe3;
+  border-radius: 6px;
+  padding: 26px 34px;
+  box-shadow: 0 6px 22px rgba(27, 54, 93, 0.08);
 }
 
 .loading-spinner {
-  width: 28px;
-  height: 28px;
-  border: 2.5px solid var(--border-hairline);
+  width: 30px;
+  height: 30px;
+  border: 3px solid #e2e6ee;
   border-top-color: var(--accent-navy);
+  border-right-color: var(--accent-burgundy);
   border-radius: 50%;
-  animation: spin 0.7s linear infinite;
+  animation: spin 0.75s linear infinite;
 }
 
 @keyframes spin {
@@ -1196,114 +1211,117 @@ code {
   }
 }
 
-/* Faculty & HOD Workspace Controls */
-.fp-controls-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.fp-field {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.fp-field > span {
-  font-size: 12px;
-  font-weight: 600;
-  color: #4b5563;
-}
-
-.fp-toolbar-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.fp-mark-group {
-  display: inline-flex;
-  gap: 6px;
-}
-
-.fp-mark-btn {
-  width: 34px;
-  height: 30px;
-  border-radius: 4px;
-  border: 1px solid #d1d5db;
+/* In-Portal Animated Loader & Shimmer Skeletons */
+.sp-loader-card {
+  position: relative;
+  overflow: hidden;
   background: #ffffff;
-  color: #374151;
-  font-weight: 600;
-  font-size: 12.5px;
-  cursor: pointer;
+  border: 1px solid #d5dbe3;
+  border-radius: 4px;
+  padding: 20px 22px 22px;
 }
 
-.fp-mark-btn.ok.active {
-  background: #dcfce7;
-  border-color: #15803d;
-  color: #166534;
+.sp-loader-track {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 3px;
+  background: #e9edf3;
+  overflow: hidden;
 }
 
-.fp-mark-btn.bad.active {
-  background: #fee2e2;
-  border-color: #b91c1c;
-  color: #991b1b;
+.sp-loader-bar {
+  width: 38%;
+  height: 100%;
+  background: linear-gradient(90deg, var(--accent-navy), #3b6cb7);
+  animation: sp-slide 1.25s ease-in-out infinite;
 }
 
-.fp-mark-btn.warn.active {
-  background: #fef3c7;
-  border-color: #b45309;
-  color: #92400e;
+@keyframes sp-slide {
+  0% {
+    transform: translateX(-110%);
+  }
+  100% {
+    transform: translateX(300%);
+  }
 }
 
-.fp-mark-btn.info.active {
-  background: #dbeafe;
-  border-color: #1d4ed8;
-  color: #1e40af;
-}
-
-.fp-actions-row {
+.sp-loader-head {
   display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 14px;
-}
-
-.fp-tt-editor {
-  background: #f8fafc;
-  border: 1px solid #e2e6ee;
-  border-radius: 6px;
-  padding: 14px;
+  align-items: center;
+  gap: 11px;
   margin-bottom: 16px;
 }
 
-.fp-tt-clickable {
-  cursor: pointer;
+.sp-loader-ring {
+  width: 18px;
+  height: 18px;
+  border: 2.5px solid #dbe2ec;
+  border-top-color: var(--accent-navy);
+  border-radius: 50%;
+  flex-shrink: 0;
+  animation: spin 0.7s linear infinite;
 }
 
-.fp-tt-clickable:hover {
-  background: #f1f5f9 !important;
+.sp-loader-label {
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent-navy);
+  letter-spacing: 0.01em;
 }
 
-.fp-tt-selected {
-  outline: 2px solid var(--accent-navy);
-  outline-offset: -2px;
-  background: #eef2f7 !important;
+.sp-skeleton-stack {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
 }
 
-.fp-empty-hint {
-  font-size: 11px;
-  color: #94a3b8;
+.sp-skeleton-cards {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 12px;
+  margin-bottom: 4px;
+}
+
+.sp-skeleton-block,
+.sp-skeleton-line {
+  background: linear-gradient(90deg, #eef2f7 25%, #f8fafc 50%, #eef2f7 75%);
+  background-size: 200% 100%;
+  animation: sp-shimmer 1.35s ease-in-out infinite;
+  border-radius: 4px;
+}
+
+.sp-skeleton-block {
+  height: 58px;
+}
+
+.sp-skeleton-line {
+  height: 13px;
+}
+
+.sp-skeleton-line.w-85 {
+  width: 85%;
+}
+
+.sp-skeleton-line.w-70 {
+  width: 70%;
+}
+
+.sp-skeleton-line.w-60 {
+  width: 55%;
+}
+
+@keyframes sp-shimmer {
+  0% {
+    background-position: 200% 0;
+  }
+  100% {
+    background-position: -200% 0;
+  }
 }
 
 @media (max-width: 960px) {
-  .fp-controls-grid {
-    grid-template-columns: 1fr;
-  }
   .split-page {
     grid-template-columns: 1fr;
   }
@@ -1860,6 +1878,30 @@ code {
 
 .sp-status.info {
   color: #1d4ed8;
+}
+
+.sp-grade-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.sp-grade-circle.pass {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.sp-grade-circle.fail {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
 }
 
 .sp-att-legend {
@@ -2669,6 +2711,176 @@ code {
   color: #94a3b8;
 }
 
+/* Hall Ticket Preview & Admit Card */
+.sp-ht-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sp-ht-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sp-ht-modal-box {
+  width: min(230mm, 95vw);
+  max-height: 92vh;
+}
+
+.sp-ht-sheet {
+  width: 100%;
+  max-width: 210mm;
+  margin: 0 auto;
+  border: 1.5px solid var(--accent-navy);
+  border-radius: 2px;
+  padding: 11mm 13mm;
+  background: #ffffff;
+  box-sizing: border-box;
+}
+
+.sp-ht-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 2px solid var(--accent-navy);
+  padding-bottom: 10px;
+  margin-bottom: 10px;
+}
+
+.sp-ht-logo {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.sp-ht-banner-center {
+  flex: 1;
+  text-align: center;
+  padding-right: 54px;
+}
+
+.sp-ht-clg-name {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--accent-navy);
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+}
+
+.sp-ht-session {
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #4b5563;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-top: 3px;
+}
+
+.sp-ht-doc-strip {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid var(--accent-navy);
+  padding: 7px 12px;
+  margin-bottom: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-navy);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sp-ht-doc-sess {
+  font-weight: 600;
+  color: #374151;
+  text-transform: none;
+  letter-spacing: 0;
+}
+
+.sp-ht-profile-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 16px;
+  border: 1px solid #cbd5e1;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+  background: #ffffff;
+}
+
+.sp-ht-kv {
+  flex: 1;
+}
+
+.sp-ht-preview-table th {
+  background: var(--accent-navy) !important;
+  color: #ffffff !important;
+  border: 1px solid #1b365d;
+  font-size: 11px;
+  padding: 7px 8px;
+}
+
+.sp-ht-preview-table td {
+  border: 1px solid #cbd5e1;
+  font-size: 12px;
+  padding: 7px 8px;
+}
+
+.sp-ht-preview-table tbody tr:nth-child(even) td {
+  background: #f9fafb;
+}
+
+.sp-ht-date-col {
+  white-space: nowrap;
+}
+
+.sp-ht-sess-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--accent-navy);
+  background: #e8eef6;
+  border: 1px solid #cbd5e1;
+  border-radius: 3px;
+}
+
+.sp-ht-seat-col {
+  white-space: nowrap;
+  text-align: center !important;
+  min-width: 72px;
+}
+
+.sp-ht-sign-cell {
+  width: 115px;
+  height: 28px;
+}
+
+.sp-ht-signatures {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 46px;
+  gap: 16px;
+}
+
+.sp-ht-sig-col {
+  min-width: 180px;
+  border-top: 1px solid #6b7280;
+  padding-top: 6px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
 @media (max-width: 960px) {
   .fp-controls-grid {
     grid-template-columns: 1fr;
@@ -2792,5 +3004,19 @@ code {
   .sp-inline-kv-row {
     grid-template-columns: 132px 12px minmax(0, 1fr);
     font-size: 13.5px;
+  }
+
+  .sp-ht-profile-row {
+    flex-direction: column-reverse;
+  }
+
+  .sp-ht-sheet {
+    min-height: auto;
+    padding: 14px;
+  }
+
+  .sp-ht-signatures {
+    flex-direction: column;
+    gap: 28px;
   }
 }

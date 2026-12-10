@@ -3,11 +3,15 @@ import type {
   AdminCreateStudentPayload,
   AdminOverview,
   AuthResponse,
+  FacultyInternalMarkRecord,
   FacultyMarkedRecord,
+  FacultyPracticumConfig,
+  FacultyPracticumOverviewData,
   FacultyRosterStudent,
   FacultyWorkspaceData,
   LeaveApplicationItem,
   ParentPortalPreview,
+  PracticumItem,
   StudentAttendanceData,
   StudentDashboardData,
   StudentExamResultsData,
@@ -245,9 +249,22 @@ export const studentApi = {
     );
   },
 
-  getExamResults(token: string, semester?: number): Promise<StudentExamResultsData> {
-    const qs = semester ? `?semester=${semester}` : '';
-    return request<StudentExamResultsData>(`/student/exam-results${qs}`, { method: 'GET' }, token);
+  getExamResults(
+    token: string,
+    semester?: number,
+    internalSemester?: number,
+    practicalSemester?: number
+  ): Promise<StudentExamResultsData> {
+    const params = new URLSearchParams();
+    if (semester) params.set('semester', String(semester));
+    if (internalSemester) params.set('internal_semester', String(internalSemester));
+    if (practicalSemester) params.set('practical_semester', String(practicalSemester));
+    const qs = params.toString();
+    return request<StudentExamResultsData>(
+      `/student/exam-results${qs ? `?${qs}` : ''}`,
+      { method: 'GET' },
+      token
+    );
   },
 
   listLeaves(token: string): Promise<LeaveApplicationItem[]> {
@@ -350,6 +367,101 @@ export const facultyApi = {
   }> {
     return request(
       '/faculty/attendance',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    );
+  },
+
+  listInternalMarks(
+    token: string,
+    department: string,
+    semester: number,
+    assessmentName?: string,
+    subjectCode?: string
+  ): Promise<FacultyInternalMarkRecord[]> {
+    const params = new URLSearchParams({ department, semester: String(semester) });
+    if (assessmentName) params.set('assessment_name', assessmentName);
+    if (subjectCode) params.set('subject_code', subjectCode);
+    return request<FacultyInternalMarkRecord[]>(
+      `/faculty/internal-marks?${params.toString()}`,
+      { method: 'GET' },
+      token
+    );
+  },
+
+  saveInternalMarks(
+    token: string,
+    payload: {
+      department: string;
+      semester: number;
+      assessment_name: string;
+      subject_code: string;
+      subject_name: string;
+      entries: Array<{ student_id: number; marks_obtained: number }>;
+    }
+  ): Promise<{
+    saved_count: number;
+    semester: number;
+    assessment_name: string;
+    subject_code: string;
+    subject_name: string;
+    updated_by: string;
+  }> {
+    return request(
+      '/faculty/internal-marks',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    );
+  },
+
+  getPracticums(
+    token: string,
+    department: string,
+    semester: number,
+    subjectCode?: string,
+    studentId?: number
+  ): Promise<FacultyPracticumOverviewData> {
+    const params = new URLSearchParams({ department, semester: String(semester) });
+    if (subjectCode) params.set('subject_code', subjectCode);
+    if (studentId) params.set('student_id', String(studentId));
+    return request<FacultyPracticumOverviewData>(
+      `/faculty/practicums?${params.toString()}`,
+      { method: 'GET' },
+      token
+    );
+  },
+
+  updatePracticumLimit(
+    token: string,
+    payload: {
+      department: string;
+      semester: number;
+      subject_code: string;
+      subject_name: string;
+      practicum_limit: number;
+      max_marks_per_practicum: number;
+    }
+  ): Promise<FacultyPracticumConfig> {
+    return request<FacultyPracticumConfig>(
+      '/faculty/practicums/limit',
+      { method: 'PUT', body: JSON.stringify(payload) },
+      token
+    );
+  },
+
+  savePracticumMarks(
+    token: string,
+    payload: {
+      department: string;
+      semester: number;
+      student_id: number;
+      subject_code: string;
+      subject_name: string;
+      entries: Array<{ practicum_number: number; practicum_title?: string; marks_obtained: number }>;
+    }
+  ): Promise<PracticumItem[]> {
+    return request<PracticumItem[]>(
+      '/faculty/practicums/marks',
       { method: 'POST', body: JSON.stringify(payload) },
       token
     );

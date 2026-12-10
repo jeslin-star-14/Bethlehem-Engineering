@@ -531,15 +531,106 @@ class ExamResultOut(BaseModel):
     result_status: str
 
 
+class InternalSeatingOut(BaseModel):
+    exam_date: str
+    session_time: str
+    subject_code: str
+    subject_name: str
+    hall: str
+    seat_no: str
+
+
+class InternalMarkOut(BaseModel):
+    semester: int
+    assessment_name: str
+    subject_code: str
+    subject_name: str
+    marks_obtained: int
+    max_marks: int = 50
+    updated_by: str = "Faculty"
+
+
+class HallTicketPaperOut(BaseModel):
+    exam_date: str
+    session_time: str
+    subject_code: str
+    subject_name: str
+    venue: str
+    seat_no: str
+
+
+class HallTicketOut(BaseModel):
+    student_name: str
+    reg_no: str
+    department: str
+    programme: str
+    semester: int
+    photo_url: str | None = None
+    exam_session: str
+    attendance_percentage: str
+    eligible: bool
+    status_label: str
+    exams: list[HallTicketPaperOut] = Field(default_factory=list)
+    instructions: list[str] = Field(default_factory=list)
+
+
+class PracticumItemOut(BaseModel):
+    practicum_number: int
+    practicum_title: str
+    marks_obtained: int
+    max_marks: int
+    updated_by: str = "Faculty"
+
+
+class PracticalMarkOut(BaseModel):
+    semester: int
+    subject_code: str
+    subject_name: str
+    record_viva_marks: int
+    lab_exam_marks: int
+    total_marks: int
+    max_marks: int = 100
+    grade: str
+    result_status: str
+    practicum_limit: int = 12
+    practicum_scored: int = 0
+    practicum_max: int = 120
+    practicums: list[PracticumItemOut] = Field(default_factory=list)
+
+
+class SemesterGpaSummaryOut(BaseModel):
+    semester: int
+    term_label: str
+    sgpa: float
+    cumulative_cgpa: float
+    credits: int
+    passed_count: int
+    arrears_count: int
+    published: bool = True
+
+
 class StudentExamResultsResponse(BaseModel):
+    current_semester: int = 4
     available_semesters: list[int]
+    internal_semesters: list[int] = Field(default_factory=list)
+    practical_semesters: list[int] = Field(default_factory=list)
     selected_semester: int | None
     sgpa: float
     cgpa: float
+    latest_sgpa: float = 0.0
+    latest_sgpa_semester: int | None = None
     total_credits: int
+    total_credits_all: int = 0
     passed_count: int
+    total_passed_all: int = 0
     failed_count: int
+    total_arrears_all: int = 0
+    semester_gpa_history: list[SemesterGpaSummaryOut] = Field(default_factory=list)
     results: list[ExamResultOut]
+    internal_seating: list[InternalSeatingOut] = Field(default_factory=list)
+    internal_marks: list[InternalMarkOut] = Field(default_factory=list)
+    hall_ticket: HallTicketOut | None = None
+    practical_marks: list[PracticalMarkOut] = Field(default_factory=list)
 
 
 class LeaveApplicationCreate(BaseModel):
@@ -694,3 +785,80 @@ class FacultyMarkedRecordOut(BaseModel):
     subject_name: str
     status: str
     marked_by: str
+
+
+class FacultyInternalMarkEntryIn(BaseModel):
+    student_id: int
+    marks_obtained: int = Field(..., ge=0, le=50)
+
+
+class FacultyInternalMarkSaveRequest(BaseModel):
+    department: str = Field(..., min_length=2, max_length=120)
+    semester: int = Field(..., ge=1, le=12)
+    assessment_name: str = Field(..., min_length=2, max_length=60)
+    subject_code: str = Field(..., min_length=2, max_length=30)
+    subject_name: str = Field(..., min_length=2, max_length=160)
+    entries: list[FacultyInternalMarkEntryIn] = Field(..., min_length=1)
+
+
+class FacultyInternalMarkSaveResponse(BaseModel):
+    saved_count: int
+    semester: int
+    assessment_name: str
+    subject_code: str
+    subject_name: str
+    updated_by: str
+
+
+class FacultyInternalMarkRecordOut(BaseModel):
+    id: int
+    student_id: int
+    reg_no: str
+    student_name: str
+    semester: int
+    assessment_name: str
+    subject_code: str
+    subject_name: str
+    marks_obtained: int
+    max_marks: int
+    updated_by: str
+
+
+class FacultyPracticumConfigOut(BaseModel):
+    department: str
+    semester: int
+    subject_code: str
+    subject_name: str
+    practicum_limit: int
+    max_marks_per_practicum: int
+    updated_by: str
+
+
+class FacultyPracticumLimitRequest(BaseModel):
+    department: str = Field(..., min_length=2, max_length=120)
+    semester: int = Field(..., ge=1, le=12)
+    subject_code: str = Field(..., min_length=2, max_length=30)
+    subject_name: str = Field(..., min_length=2, max_length=160)
+    practicum_limit: int = Field(..., ge=10, le=15)
+    max_marks_per_practicum: int = Field(default=10, ge=5, le=50)
+
+
+class FacultyPracticumMarkEntryIn(BaseModel):
+    practicum_number: int = Field(..., ge=1, le=15)
+    practicum_title: str | None = Field(default=None, max_length=160)
+    marks_obtained: int = Field(..., ge=0, le=50)
+
+
+class FacultyPracticumSaveRequest(BaseModel):
+    department: str = Field(..., min_length=2, max_length=120)
+    semester: int = Field(..., ge=1, le=12)
+    student_id: int
+    subject_code: str = Field(..., min_length=2, max_length=30)
+    subject_name: str = Field(..., min_length=2, max_length=160)
+    entries: list[FacultyPracticumMarkEntryIn] = Field(..., min_length=1)
+
+
+class FacultyPracticumOverviewResponse(BaseModel):
+    configs: list[FacultyPracticumConfigOut]
+    selected_config: FacultyPracticumConfigOut
+    marks: list[PracticumItemOut]
