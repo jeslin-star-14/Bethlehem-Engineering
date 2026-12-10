@@ -17,6 +17,7 @@ import {
 } from 'lucide-react';
 import { ApiError, studentApi } from '../api/client';
 import { PortalBrandLogo } from '../components/BrandLogo';
+import { PortalLoadingCard } from '../components/LoadingState';
 import { BRAND_CONFIG } from '../config/brand';
 import { useAuth } from '../context/AuthContext';
 import type {
@@ -265,7 +266,7 @@ function DashboardSection({ token }: { token: string }) {
   }, [popupEvents]);
 
   if (error) return <div className="form-error">{error}</div>;
-  if (!data) return <div className="sp-panel">Loading student summary...</div>;
+  if (!data) return <PortalLoadingCard label="Loading student summary..." />;
 
   const handleToggleBell = async (eventId: number) => {
     setBellError(null);
@@ -511,7 +512,7 @@ function PersonalInfoSection({ token }: { token: string }) {
   }, [token]);
 
   if (error) return <div className="form-error">{error}</div>;
-  if (!info) return <div className="sp-panel">Loading personal information...</div>;
+  if (!info) return <PortalLoadingCard label="Loading personal information..." />;
 
   return (
     <div className="sp-section-stack">
@@ -709,7 +710,7 @@ function HostelSection({ token }: { token: string }) {
   }, [token]);
 
   if (error) return <div className="form-error">{error}</div>;
-  if (!info) return <div className="sp-panel">Loading hostel details...</div>;
+  if (!info) return <PortalLoadingCard label="Loading hostel details..." />;
 
   return (
     <div className="sp-section-stack">
@@ -902,7 +903,7 @@ function ClassAttendanceSection({ token }: { token: string }) {
   }, [token, subTab, requestedTerm]);
 
   if (error) return <div className="form-error">{error}</div>;
-  if (!data) return <div className="sp-panel">Loading class attendance records...</div>;
+  if (!data) return <PortalLoadingCard label="Loading class attendance records..." />;
 
   const terms = data.academic_terms?.length
     ? data.academic_terms
@@ -1542,7 +1543,7 @@ function ExamResultSection({ token }: { token: string }) {
   }, [token, selectedSemester, internalSemester, practicalSemester]);
 
   if (error) return <div className="form-error">{error}</div>;
-  if (!data) return <div className="sp-panel">Loading examination results...</div>;
+  if (!data) return <PortalLoadingCard label="Loading examination results..." />;
 
   const seatingRows = data.internal_seating || [];
   const internalMarks = data.internal_marks || [];
@@ -2312,7 +2313,7 @@ function ApplyLeaveSection({ token }: { token: string }) {
       <div className="sp-panel">
         <h2 className="sp-panel-title">Leave Application History</h2>
         {loading ? (
-          <p className="muted-copy">Loading leave applications...</p>
+          <PortalLoadingCard label="Loading leave applications..." compact />
         ) : (
           <div className="table-wrap">
             <table className="sp-table">
@@ -2368,7 +2369,7 @@ function FeesSection({ token }: { token: string }) {
   }, [token]);
 
   if (error) return <div className="form-error">{error}</div>;
-  if (!data) return <div className="sp-panel">Loading fee ledger...</div>;
+  if (!data) return <PortalLoadingCard label="Loading fee ledger..." />;
 
   return (
     <div className="sp-section-stack">
@@ -2451,7 +2452,7 @@ function OtherServicesSection({ token }: { token: string }) {
   }, [token]);
 
   if (error) return <div className="form-error">{error}</div>;
-  if (!data) return <div className="sp-panel">Loading student services...</div>;
+  if (!data) return <PortalLoadingCard label="Loading student services..." />;
 
   return (
     <div className="sp-section-stack">
@@ -2651,7 +2652,7 @@ function FeedbackSection({ token }: { token: string }) {
       <div className="sp-panel">
         <h2 className="sp-panel-title">Submitted Feedback History</h2>
         {loading ? (
-          <p className="muted-copy">Loading feedback history...</p>
+          <PortalLoadingCard label="Loading feedback history..." compact />
         ) : (
           <div className="table-wrap">
             <table className="sp-table">
