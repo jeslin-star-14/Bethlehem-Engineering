@@ -238,21 +238,40 @@ function DashboardSection({ token }: { token: string }) {
   const checkedOnAppOpenRef = useRef(false);
 
   useEffect(() => {
-    studentApi
-      .getDashboard(token)
-      .then((res) => {
-        setData(res);
-        const list = res.upcoming_events || [];
-        setEvents(list);
-        if (!checkedOnAppOpenRef.current) {
-          checkedOnAppOpenRef.current = true;
-          const belledNear = list.filter((item) => item.alert_enabled && item.is_near);
-          if (belledNear.length > 0) {
-            setPopupEvents(belledNear);
+    let active = true;
+    const loadDashboard = () => {
+      studentApi
+        .getDashboard(token)
+        .then((res) => {
+          if (!active) return;
+          setError(null);
+          setData(res);
+          const list = res.upcoming_events || [];
+          setEvents(list);
+          if (!checkedOnAppOpenRef.current) {
+            checkedOnAppOpenRef.current = true;
+            const belledNear = list.filter((item) => item.alert_enabled && item.is_near);
+            if (belledNear.length > 0) {
+              setPopupEvents(belledNear);
+            }
           }
-        }
-      })
-      .catch((err) => setError(err instanceof ApiError ? err.message : 'Unable to load dashboard.'));
+        })
+        .catch((err) => {
+          if (!active) return;
+          setError(err instanceof ApiError ? err.message : 'Unable to load dashboard.');
+        });
+    };
+    loadDashboard();
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') loadDashboard();
+    };
+    window.addEventListener('focus', loadDashboard);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      active = false;
+      window.removeEventListener('focus', loadDashboard);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
   }, [token]);
 
   useEffect(() => {
@@ -1527,23 +1546,42 @@ function ExamResultSection({ token }: { token: string }) {
   };
 
   useEffect(() => {
+    let active = true;
     const semParam = selectedSemester === 'ALL' ? undefined : Number(selectedSemester);
-    studentApi
-      .getExamResults(token, semParam, internalSemester, practicalSemester)
-      .then((res) => {
-        setError(null);
-        setData(res);
-        if (internalSemester === undefined && res.current_semester) {
-          setInternalSemester(res.current_semester);
-        }
-        if (practicalSemester === undefined && res.current_semester) {
-          setPracticalSemester(res.current_semester);
-        }
-      })
-      .catch((err) =>
-        setError(err instanceof ApiError ? err.message : 'Unable to load exam results.')
-      );
-  }, [token, selectedSemester, internalSemester, practicalSemester]);
+    const loadResults = () => {
+      studentApi
+        .getExamResults(token, semParam, internalSemester, practicalSemester)
+        .then((res) => {
+          if (!active) return;
+          setError(null);
+          setData(res);
+          if (internalSemester === undefined && res.current_semester) {
+            setInternalSemester(res.current_semester);
+          }
+          if (practicalSemester === undefined && res.current_semester) {
+            setPracticalSemester(res.current_semester);
+          }
+        })
+        .catch((err) => {
+          if (!active) return;
+          setError(err instanceof ApiError ? err.message : 'Unable to load exam results.');
+        });
+    };
+
+    loadResults();
+    const timerId = window.setInterval(loadResults, 20000);
+    const onVisible = () => {
+      if (document.visibilityState === 'visible') loadResults();
+    };
+    window.addEventListener('focus', loadResults);
+    document.addEventListener('visibilitychange', onVisible);
+    return () => {
+      active = false;
+      window.clearInterval(timerId);
+      window.removeEventListener('focus', loadResults);
+      document.removeEventListener('visibilitychange', onVisible);
+    };
+  }, [token, subTab, selectedSemester, internalSemester, practicalSemester]);
 
   if (error) return <div className="form-error">{error}</div>;
   if (!data) return <PortalLoadingCard label="Loading examination results..." />;

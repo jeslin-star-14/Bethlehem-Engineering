@@ -1016,6 +1016,26 @@ def get_exam_results(
             ),
         ]
 
+    existing_prac_keys = {(p.semester, p.subject_code.upper()) for p in practical_rows}
+    for er in all_results:
+        if any(tok in er.exam_type.lower() for tok in ("practical", "lab")):
+            key = (er.semester, er.subject_code.upper())
+            if key not in existing_prac_keys:
+                practical_rows.append(
+                    PracticalMarkOut(
+                        semester=er.semester,
+                        subject_code=er.subject_code,
+                        subject_name=er.subject_name,
+                        record_viva_marks=er.internal_marks,
+                        lab_exam_marks=er.external_marks,
+                        total_marks=er.total_marks,
+                        max_marks=er.max_marks,
+                        grade=er.grade,
+                        result_status=er.result_status,
+                    )
+                )
+                existing_prac_keys.add(key)
+
     practical_sems = sorted({p.semester for p in practical_rows} | {sp.semester}, reverse=True)
     target_prac_sem = practical_semester if practical_semester is not None else selected_sem
     if target_prac_sem is not None:
