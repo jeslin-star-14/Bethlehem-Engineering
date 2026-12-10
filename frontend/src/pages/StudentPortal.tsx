@@ -1489,6 +1489,7 @@ function ExamResultSection({ token }: { token: string }) {
   const [selectedSemester, setSelectedSemester] = useState<string>('ALL');
   const [internalSemester, setInternalSemester] = useState<number | undefined>(undefined);
   const [showHallTicketPreview, setShowHallTicketPreview] = useState(false);
+  const [expandedLabKey, setExpandedLabKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
   const handleDownloadHallTicket = (ht: HallTicketDetails) => {
@@ -2050,31 +2051,91 @@ function ExamResultSection({ token }: { token: string }) {
                   <th>Practical / Lab Course</th>
                   <th>Record &amp; Viva / 50</th>
                   <th>Lab Exam / 50</th>
+                  <th>Practicum (10–15)</th>
                   <th>Total</th>
                 </tr>
               </thead>
               <tbody>
                 {practicalMarks.length === 0 ? (
                   <tr>
-                    <td colSpan={6} className="sp-empty-cell">
+                    <td colSpan={7} className="sp-empty-cell">
                       No practical exam marks published for the selected semester.
                     </td>
                   </tr>
                 ) : (
-                  practicalMarks.map((p) => (
-                    <tr key={`prac-${p.semester}-${p.subject_code}`}>
-                      <td>Sem {p.semester}</td>
-                      <td className="sp-mono">{p.subject_code}</td>
-                      <td>{p.subject_name}</td>
-                      <td className="sp-num">{p.record_viva_marks}</td>
-                      <td className="sp-num">{p.lab_exam_marks}</td>
-                      <td className="sp-num">
-                        <strong>
-                          {p.total_marks} / {p.max_marks}
-                        </strong>
-                      </td>
-                    </tr>
-                  ))
+                  practicalMarks.map((p) => {
+                    const rowKey = `${p.semester}:${p.subject_code}`;
+                    const isExpanded = expandedLabKey === rowKey;
+                    const pracList = p.practicums || [];
+                    const pracLimit = p.practicum_limit ?? pracList.length;
+                    const pracScored = p.practicum_scored ?? 0;
+                    const pracMax = p.practicum_max ?? pracLimit * 10;
+                    return (
+                      <React.Fragment key={`prac-${rowKey}`}>
+                        <tr>
+                          <td>Sem {p.semester}</td>
+                          <td className="sp-mono">{p.subject_code}</td>
+                          <td>{p.subject_name}</td>
+                          <td className="sp-num">{p.record_viva_marks}</td>
+                          <td className="sp-num">{p.lab_exam_marks}</td>
+                          <td className="sp-num">
+                            <div className="sp-ht-actions">
+                              <span>
+                                <strong>{pracScored}</strong> / {pracMax} ({pracLimit})
+                              </span>
+                              <button
+                                type="button"
+                                className="sp-day-btn"
+                                onClick={() =>
+                                  setExpandedLabKey((prev) => (prev === rowKey ? null : rowKey))
+                                }
+                              >
+                                {isExpanded ? 'Hide Practicums' : 'View Practicums'}
+                              </button>
+                            </div>
+                          </td>
+                          <td className="sp-num">
+                            <strong>
+                              {p.total_marks} / {p.max_marks}
+                            </strong>
+                          </td>
+                        </tr>
+                        {isExpanded && (
+                          <tr>
+                            <td colSpan={7} style={{ background: '#f8fafc', padding: '12px 16px' }}>
+                              <div style={{ marginBottom: 8, fontWeight: 600, fontSize: 12.5 }}>
+                                {p.subject_code} — Individual Practicum Marks ({pracLimit} Practicums)
+                              </div>
+                              <div className="table-wrap">
+                                <table className="sp-table">
+                                  <thead>
+                                    <tr>
+                                      <th>Practicum #</th>
+                                      <th>Experiment / Practicum Title</th>
+                                      <th>Marks</th>
+                                    </tr>
+                                  </thead>
+                                  <tbody>
+                                    {pracList.map((pr) => (
+                                      <tr key={`${rowKey}-p-${pr.practicum_number}`}>
+                                        <td className="sp-mono">#{pr.practicum_number}</td>
+                                        <td>{pr.practicum_title}</td>
+                                        <td className="sp-num">
+                                          <strong>
+                                            {pr.marks_obtained} / {pr.max_marks}
+                                          </strong>
+                                        </td>
+                                      </tr>
+                                    ))}
+                                  </tbody>
+                                </table>
+                              </div>
+                            </td>
+                          </tr>
+                        )}
+                      </React.Fragment>
+                    );
+                  })
                 )}
               </tbody>
             </table>

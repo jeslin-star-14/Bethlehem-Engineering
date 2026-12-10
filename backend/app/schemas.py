@@ -338,43 +338,6 @@ class AttendanceRecordOut(BaseModel):
     marked_by: str
 
 
-class FacultyInternalMarkEntryIn(BaseModel):
-    student_id: int
-    marks_obtained: int = Field(..., ge=0, le=50)
-
-
-class FacultyInternalMarkSaveRequest(BaseModel):
-    department: str = Field(..., min_length=2, max_length=120)
-    semester: int = Field(..., ge=1, le=12)
-    assessment_name: str = Field(..., min_length=2, max_length=60)
-    subject_code: str = Field(..., min_length=2, max_length=30)
-    subject_name: str = Field(..., min_length=2, max_length=160)
-    entries: list[FacultyInternalMarkEntryIn] = Field(..., min_length=1)
-
-
-class FacultyInternalMarkSaveResponse(BaseModel):
-    saved_count: int
-    semester: int
-    assessment_name: str
-    subject_code: str
-    subject_name: str
-    updated_by: str
-
-
-class FacultyInternalMarkRecordOut(BaseModel):
-    id: int
-    student_id: int
-    reg_no: str
-    student_name: str
-    semester: int
-    assessment_name: str
-    subject_code: str
-    subject_name: str
-    marks_obtained: int
-    max_marks: int
-    updated_by: str
-
-
 class TimetableSlotOut(BaseModel):
     hour_number: int = 1
     start_hour: int = 9
@@ -611,6 +574,14 @@ class HallTicketOut(BaseModel):
     instructions: list[str] = Field(default_factory=list)
 
 
+class PracticumItemOut(BaseModel):
+    practicum_number: int
+    practicum_title: str
+    marks_obtained: int
+    max_marks: int
+    updated_by: str = "Faculty"
+
+
 class PracticalMarkOut(BaseModel):
     semester: int
     subject_code: str
@@ -621,6 +592,10 @@ class PracticalMarkOut(BaseModel):
     max_marks: int = 100
     grade: str
     result_status: str
+    practicum_limit: int = 12
+    practicum_scored: int = 0
+    practicum_max: int = 120
+    practicums: list[PracticumItemOut] = Field(default_factory=list)
 
 
 class StudentExamResultsResponse(BaseModel):
@@ -829,3 +804,43 @@ class FacultyInternalMarkRecordOut(BaseModel):
     marks_obtained: int
     max_marks: int
     updated_by: str
+
+
+class FacultyPracticumConfigOut(BaseModel):
+    department: str
+    semester: int
+    subject_code: str
+    subject_name: str
+    practicum_limit: int
+    max_marks_per_practicum: int
+    updated_by: str
+
+
+class FacultyPracticumLimitRequest(BaseModel):
+    department: str = Field(..., min_length=2, max_length=120)
+    semester: int = Field(..., ge=1, le=12)
+    subject_code: str = Field(..., min_length=2, max_length=30)
+    subject_name: str = Field(..., min_length=2, max_length=160)
+    practicum_limit: int = Field(..., ge=10, le=15)
+    max_marks_per_practicum: int = Field(default=10, ge=5, le=50)
+
+
+class FacultyPracticumMarkEntryIn(BaseModel):
+    practicum_number: int = Field(..., ge=1, le=15)
+    practicum_title: str | None = Field(default=None, max_length=160)
+    marks_obtained: int = Field(..., ge=0, le=50)
+
+
+class FacultyPracticumSaveRequest(BaseModel):
+    department: str = Field(..., min_length=2, max_length=120)
+    semester: int = Field(..., ge=1, le=12)
+    student_id: int
+    subject_code: str = Field(..., min_length=2, max_length=30)
+    subject_name: str = Field(..., min_length=2, max_length=160)
+    entries: list[FacultyPracticumMarkEntryIn] = Field(..., min_length=1)
+
+
+class FacultyPracticumOverviewResponse(BaseModel):
+    configs: list[FacultyPracticumConfigOut]
+    selected_config: FacultyPracticumConfigOut
+    marks: list[PracticumItemOut]

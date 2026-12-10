@@ -6,6 +6,7 @@ import {
   CheckCircle2,
   Clock,
   Fingerprint,
+  FlaskConical,
   LayoutDashboard,
   Users,
   X,
@@ -16,12 +17,13 @@ import { useAuth } from '../context/AuthContext';
 import type {
   FacultyInternalMarkRecord,
   FacultyMarkedRecord,
+  FacultyPracticumConfig,
   FacultyRosterStudent,
   FacultyWorkspaceData,
   TimetableSlotRecord,
 } from '../types/auth';
 
-type FacultySectionKey = 'overview' | 'attendance' | 'timetable' | 'internal_marks';
+type FacultySectionKey = 'overview' | 'attendance' | 'timetable' | 'internal_marks' | 'practicums';
 type MarkCode = 'PRESENT' | 'ABSENT' | 'OD' | 'MEDICAL';
 
 const TIMETABLE_DAYS = ['Mon', 'Tue', 'Wed', 'Thu', 'Fri'] as const;
@@ -88,6 +90,7 @@ export function FacultyPortalView({
     return saved === 'attendance' ||
       saved === 'timetable' ||
       saved === 'internal_marks' ||
+      saved === 'practicums' ||
       saved === 'overview'
       ? saved
       : 'attendance';
@@ -127,6 +130,19 @@ export function FacultyPortalView({
   const [internalValues, setInternalValues] = useState<Record<number, string>>({});
   const [imSaving, setImSaving] = useState(false);
   const [imMessage, setImMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
+
+  // Faculty Practicum Config & Marks state
+  const [labConfigs, setLabConfigs] = useState<FacultyPracticumConfig[]>([]);
+  const [labCode, setLabCode] = useState<string>('CS401L');
+  const [labName, setLabName] = useState<string>('Operating Systems Lab');
+  const [practicumLimit, setPracticumLimit] = useState<number>(12);
+  const [maxPerPracticum, setMaxPerPracticum] = useState<number>(10);
+  const [pracStudentId, setPracStudentId] = useState<number | ''>('');
+  const [pracEntries, setPracEntries] = useState<
+    Array<{ practicum_number: number; practicum_title: string; marks_obtained: number }>
+  >([]);
+  const [pracSaving, setPracSaving] = useState(false);
+  const [pracMessage, setPracMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
     if (!token) return;
@@ -209,6 +225,110 @@ export function FacultyPortalView({
       void reloadInternalMarks();
     }
   }, [section, reloadInternalMarks]);
+
+  const reloadPracticums = useCallback(async () => {
+    if (!token || !department) return;
+    const chosenStudentId =
+      typeof pracStudentId === 'number'
+        ? pracStudentId
+        : students[0]?.student_id;
+    try {
+      const ov = await facultyApi.getPracticums(
+        token,
+        department,
+        semester,
+        labCode || undefined,
+        chosenStudentId
+      );
+      setLabConfigs(ov.configs);
+      setLabCode(ov.selected_config.subject_code);
+      setLabName(ov.selected_config.subject_name);
+      setPracticumLimit(ov.selected_config.practicum_limit);
+      setMaxPerPracticum(ov.selected_config.max_marks_per_practicum);
+      if (chosenStudentId && pracStudentId === '') {
+        setPracStudentId(chosenStudentId);
+      }
+      setPracEntries(
+        ov.marks.map((m) => ({
+          practicum_number: m.practicum_number,
+          practicum_title: m.practicum_title,
+          marks_obtained: m.marks_obtained,
+        }))
+      );
+    } catch {
+      // ignore initial empty load
+    }
+  }, [token, department, semester, labCode, pracStudentId, students]);
+
+  useEffect(() => {
+    if (section === 'practicums') {
+      void reloadPracticums();
+    }
+  }, [section, reloadPracticums]);
+
+  const handleUpdatePracticumLimit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!labCode.trim() || !labName.trim()) {
+      setPracMessage({ kind: 'err', text: 'Lab code and subject name are required.' });
+      return;
+    }
+    try {
+      setPracSaving(true);
+      setPracMessage(null);
+      const updated = await facultyApi.updatePracticumLimit(token, {
+        department,
+        semester,
+        subject_code: labCode.trim().toUpperCase(),
+        subject_name: labName.trim(),
+        practicum_limit: practicumLimit,
+        max_marks_per_practicum: maxPerPracticum,
+      });
+      await reloadPracticums();
+      setPracMessage({
+        kind: 'ok',
+        text: `Updated ${updated.subject_code} practicum limit to ${updated.practicum_limit} practicums.`,
+      });
+    } catch (err) {
+      setPracMessage({
+        kind: 'err',
+        text: err instanceof ApiError ? err.message : 'Unable to update practicum limit.',
+      });
+    } finally {
+      setPracSaving(false);
+    }
+  };
+
+  const handleSavePracticumMarks = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (typeof pracStudentId !== 'number') {
+      setPracMessage({ kind: 'err', text: 'Select a student first.' });
+      return;
+    }
+    try {
+      setPracSaving(true);
+      setPracMessage(null);
+      await facultyApi.savePracticumMarks(token, {
+        department,
+        semester,
+        student_id: pracStudentId,
+        subject_code: labCode.trim().toUpperCase(),
+        subject_name: labName.trim(),
+        entries: pracEntries,
+      });
+      await reloadPracticums();
+      setPracMessage({
+        kind: 'ok',
+        text: `Saved ${pracEntries.length} practicum mark(s) for ${labCode.toUpperCase()}.`,
+      });
+    } catch (err) {
+      setPracMessage({
+        kind: 'err',
+        text: err instanceof ApiError ? err.message : 'Unable to save practicum marks.',
+      });
+    } finally {
+      setPracSaving(false);
+    }
+  };
 
   const handleSaveInternalMarks = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -417,6 +537,7 @@ export function FacultyPortalView({
   const navItems: Array<{ key: FacultySectionKey; label: string; icon: React.ReactNode }> = [
     { key: 'attendance', label: 'Mark Class Attendance', icon: <CalendarCheck size={16} /> },
     { key: 'internal_marks', label: 'Internal Marks (/ 50)', icon: <Award size={16} /> },
+    { key: 'practicums', label: 'Practicum Marks (10–15)', icon: <FlaskConical size={16} /> },
     {
       key: 'timetable',
       label: canManageTimetable ? 'HOD Timetable Setup' : 'Class Timetable',
@@ -1114,6 +1235,211 @@ export function FacultyPortalView({
                 </table>
               </div>
             </div>
+          </div>
+        )}
+
+        {section === 'practicums' && (
+          <div className="sp-section-stack">
+            <div className="sp-section-header">
+              <div>
+                <h1 className="sp-page-title">Practicum Limit &amp; Individual Marks</h1>
+                <p className="sp-page-subtitle">
+                  Set each lab&apos;s practicum count limit (10–15) and update individual practicum
+                  marks for students.
+                </p>
+              </div>
+            </div>
+
+            <form className="sp-panel" onSubmit={handleUpdatePracticumLimit}>
+              <h2 className="sp-panel-title">1. Lab Practicum Limit (10 – 15 Practicums)</h2>
+              <div className="fp-controls-grid">
+                <label className="fp-field">
+                  <span>Department</span>
+                  <select
+                    className="plain-input"
+                    value={department}
+                    onChange={(e) => setDepartment(e.target.value)}
+                    disabled={deptOptions.length <= 1}
+                  >
+                    {deptOptions.map((d) => (
+                      <option key={d} value={d}>
+                        {d}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="fp-field">
+                  <span>Semester</span>
+                  <select
+                    className="plain-input"
+                    value={semester}
+                    onChange={(e) => setSemester(Number(e.target.value))}
+                  >
+                    {semOptions.map((s) => (
+                      <option key={s} value={s}>
+                        {s % 2 === 0 ? 'Even Sem' : 'Odd Sem'} (Sem {s})
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="fp-field">
+                  <span>Lab Subject</span>
+                  <select
+                    className="plain-input"
+                    value={labCode}
+                    onChange={(e) => {
+                      const code = e.target.value;
+                      setLabCode(code);
+                      const cfg = labConfigs.find((c) => c.subject_code === code);
+                      if (cfg) {
+                        setLabName(cfg.subject_name);
+                        setPracticumLimit(cfg.practicum_limit);
+                        setMaxPerPracticum(cfg.max_marks_per_practicum);
+                      }
+                    }}
+                  >
+                    {labConfigs.length === 0 ? (
+                      <option value={labCode}>{labCode}</option>
+                    ) : (
+                      labConfigs.map((cfg) => (
+                        <option key={cfg.subject_code} value={cfg.subject_code}>
+                          {cfg.subject_code} · {cfg.subject_name}
+                        </option>
+                      ))
+                    )}
+                  </select>
+                </label>
+
+                <label className="fp-field">
+                  <span>Practicum Limit (10 to 15)</span>
+                  <select
+                    className="plain-input"
+                    value={practicumLimit}
+                    onChange={(e) => setPracticumLimit(Number(e.target.value))}
+                  >
+                    {[10, 11, 12, 13, 14, 15].map((n) => (
+                      <option key={n} value={n}>
+                        {n} Practicums
+                      </option>
+                    ))}
+                  </select>
+                </label>
+
+                <label className="fp-field">
+                  <span>Max Marks / Practicum</span>
+                  <input
+                    type="number"
+                    min={5}
+                    max={50}
+                    className="plain-input"
+                    value={maxPerPracticum}
+                    onChange={(e) => setMaxPerPracticum(Number(e.target.value))}
+                  />
+                </label>
+              </div>
+
+              <div className="fp-actions-row">
+                <button type="submit" className="btn-admin-dark sp-btn" disabled={pracSaving}>
+                  {pracSaving ? 'Updating...' : 'Update Practicum Limit'}
+                </button>
+              </div>
+            </form>
+
+            <form className="sp-panel" onSubmit={handleSavePracticumMarks}>
+              <div className="sp-panel-head-row">
+                <h2 className="sp-panel-title">
+                  2. Individual Practicum Marks ({labCode} · {practicumLimit} Practicums)
+                </h2>
+                <div className="sp-filter-inline">
+                  <label htmlFor="prac-student-select">Student</label>
+                  <select
+                    id="prac-student-select"
+                    className="plain-input sp-select-compact"
+                    value={pracStudentId}
+                    onChange={(e) => setPracStudentId(Number(e.target.value))}
+                  >
+                    {students.map((st) => (
+                      <option key={st.student_id} value={st.student_id}>
+                        {st.reg_no} · {st.full_name}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="table-wrap">
+                <table className="sp-table">
+                  <thead>
+                    <tr>
+                      <th>Practicum #</th>
+                      <th>Practicum Title</th>
+                      <th>Marks (0 – {maxPerPracticum})</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {pracEntries.map((entry, idx) => (
+                      <tr key={`fp-prac-${entry.practicum_number}`}>
+                        <td className="sp-mono">#{entry.practicum_number}</td>
+                        <td>
+                          <input
+                            type="text"
+                            className="plain-input"
+                            value={entry.practicum_title}
+                            onChange={(e) => {
+                              const nextVal = e.target.value;
+                              setPracEntries((prev) =>
+                                prev.map((it, i) =>
+                                  i === idx ? { ...it, practicum_title: nextVal } : it
+                                )
+                              );
+                            }}
+                          />
+                        </td>
+                        <td>
+                          <input
+                            type="number"
+                            min={0}
+                            max={maxPerPracticum}
+                            className="plain-input sp-select-compact"
+                            style={{ width: 92 }}
+                            value={entry.marks_obtained}
+                            onChange={(e) => {
+                              const nextNum = Math.max(
+                                0,
+                                Math.min(maxPerPracticum, Number(e.target.value) || 0)
+                              );
+                              setPracEntries((prev) =>
+                                prev.map((it, i) =>
+                                  i === idx ? { ...it, marks_obtained: nextNum } : it
+                                )
+                              );
+                            }}
+                          />
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+
+              {pracMessage && (
+                <div className={pracMessage.kind === 'ok' ? 'form-success' : 'form-error'}>
+                  {pracMessage.text}
+                </div>
+              )}
+
+              <div className="fp-actions-row">
+                <button
+                  type="submit"
+                  className="btn-admin-dark sp-btn"
+                  disabled={pracSaving || typeof pracStudentId !== 'number'}
+                >
+                  {pracSaving ? 'Saving...' : 'Save Practicum Marks'}
+                </button>
+              </div>
+            </form>
           </div>
         )}
 

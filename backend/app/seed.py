@@ -11,10 +11,12 @@ from app.models import (
     ExamResult,
     FacultyProfile,
     HostelRoommate,
+    LabPracticumConfig,
     LeaveApplication,
     StudentEvent,
     StudentFeedback,
     StudentInternalMark,
+    StudentPracticumMark,
     StudentProfile,
     TimetableSlot,
     User,
@@ -447,6 +449,50 @@ def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hostel
             )
         )
 
+    if profile.department.startswith("Computer Science"):
+        lab_specs = [
+            (4, "CS401L", "Operating Systems Lab", 12, 9),
+            (4, "CS402L", "Database Management Systems Lab", 10, 9),
+            (4, "CS404L", "Algorithms Lab", 12, 8),
+            (4, "CS405L", "Software Engineering Lab", 10, 9),
+            (3, "CS301L", "Data Structures Lab", 12, 9),
+            (3, "CS304L", "Object Oriented Programming Lab", 10, 9),
+            (2, "CS202L", "C Programming Lab", 10, 8),
+            (1, "CS101L", "Python Programming Lab", 12, 9),
+        ]
+    else:
+        lab_specs = [
+            (2, "EC211", "Analog Electronics Lab", 10, 9),
+            (2, "EC212", "Digital Design Lab", 12, 9),
+        ]
+
+    existing_prac_keys = set(
+        db.execute(
+            select(
+                StudentPracticumMark.semester,
+                StudentPracticumMark.subject_code,
+                StudentPracticumMark.practicum_number,
+            ).where(StudentPracticumMark.student_id == profile.id)
+        ).all()
+    )
+    for sem, code, _name, limit, base_score in lab_specs:
+        for num in range(1, limit + 1):
+            if (sem, code, num) in existing_prac_keys:
+                continue
+            score = min(10, max(6, base_score + (1 if num % 3 == 0 else 0) - (1 if num % 4 == 0 else 0)))
+            db.add(
+                StudentPracticumMark(
+                    student_id=profile.id,
+                    semester=sem,
+                    subject_code=code,
+                    practicum_number=num,
+                    practicum_title=f"Practicum {num}",
+                    marks_obtained=score,
+                    max_marks=10,
+                    updated_by="Lab Faculty",
+                )
+            )
+
     has_leaves = db.scalar(
         select(LeaveApplication.id).where(LeaveApplication.student_id == profile.id).limit(1)
     )
@@ -650,6 +696,45 @@ def _seed_timetable_slots(db: Session) -> None:
                 )
 
 
+def _seed_lab_practicum_configs(db: Session) -> None:
+    """Seed default lab practicum limits (10-15) per department, semester, and lab subject."""
+    defaults = [
+        ("Computer Science & Engineering", 4, "CS401L", "Operating Systems Lab", 12, 10),
+        ("Computer Science & Engineering", 4, "CS402L", "Database Management Systems Lab", 10, 10),
+        ("Computer Science & Engineering", 4, "CS404L", "Algorithms Lab", 12, 10),
+        ("Computer Science & Engineering", 4, "CS405L", "Software Engineering Lab", 10, 10),
+        ("Computer Science & Engineering", 3, "CS301L", "Data Structures Lab", 12, 10),
+        ("Computer Science & Engineering", 3, "CS304L", "Object Oriented Programming Lab", 10, 10),
+        ("Computer Science & Engineering", 2, "CS202L", "C Programming Lab", 10, 10),
+        ("Computer Science & Engineering", 1, "CS101L", "Python Programming Lab", 12, 10),
+        ("Electronics & Communication", 2, "EC211", "Analog Electronics Lab", 10, 10),
+        ("Electronics & Communication", 2, "EC212", "Digital Design Lab", 12, 10),
+    ]
+    existing = set(
+        db.execute(
+            select(
+                LabPracticumConfig.department,
+                LabPracticumConfig.semester,
+                LabPracticumConfig.subject_code,
+            )
+        ).all()
+    )
+    for dept, sem, code, name, limit, max_per in defaults:
+        if (dept, sem, code) in existing:
+            continue
+        db.add(
+            LabPracticumConfig(
+                department=dept,
+                semester=sem,
+                subject_code=code,
+                subject_name=name,
+                practicum_limit=limit,
+                max_marks_per_practicum=max_per,
+                updated_by="Department Faculty",
+            )
+        )
+
+
 def seed_initial_data(db: Session) -> None:
     """Seed initial Student Affairs admin, sample students, faculty, and student portal records."""
     existing_admin = db.scalar(select(User).where(User.username == "student.affairs"))
@@ -799,4 +884,5 @@ def seed_initial_data(db: Session) -> None:
 
     _seed_campus_events(db)
     _seed_timetable_slots(db)
+    _seed_lab_practicum_configs(db)
     db.commit()

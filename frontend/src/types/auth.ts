@@ -181,6 +181,22 @@ export interface FacultyInternalMarkRecord {
   updated_by: string;
 }
 
+export interface FacultyPracticumConfig {
+  department: string;
+  semester: number;
+  subject_code: string;
+  subject_name: string;
+  practicum_limit: number;
+  max_marks_per_practicum: number;
+  updated_by: string;
+}
+
+export interface FacultyPracticumOverviewData {
+  configs: FacultyPracticumConfig[];
+  selected_config: FacultyPracticumConfig;
+  marks: PracticumItem[];
+}
+
 export interface TimetableSlotItem {
   hour_number?: number;
   start_hour?: number;
@@ -349,6 +365,22 @@ export interface InternalMarkItem {
   updated_by: string;
 }
 
+export interface FacultyPracticumConfig {
+  department: string;
+  semester: number;
+  subject_code: string;
+  subject_name: string;
+  practicum_limit: number;
+  max_marks_per_practicum: number;
+  updated_by: string;
+}
+
+export interface FacultyPracticumOverviewData {
+  configs: FacultyPracticumConfig[];
+  selected_config: FacultyPracticumConfig;
+  marks: PracticumItem[];
+}
+
 export interface HallTicketPaperItem {
   exam_date: string;
   session_time: string;
@@ -373,6 +405,14 @@ export interface HallTicketDetails {
   instructions?: string[];
 }
 
+export interface PracticumItem {
+  practicum_number: number;
+  practicum_title: string;
+  marks_obtained: number;
+  max_marks: number;
+  updated_by: string;
+}
+
 export interface PracticalMarkItem {
   semester: number;
   subject_code: string;
@@ -383,6 +423,10 @@ export interface PracticalMarkItem {
   max_marks: number;
   grade: string;
   result_status: string;
+  practicum_limit?: number;
+  practicum_scored?: number;
+  practicum_max?: number;
+  practicums?: PracticumItem[];
 }
 
 export interface StudentExamResultsData {
@@ -528,4 +572,20 @@ export interface FacultyInternalMarkRecord {
   marks_obtained: number;
   max_marks: number;
   updated_by: string;
+}
+
+export interface FacultyPracticumConfig {
+  department: string;
+  semester: number;
+  subject_code: string;
+  subject_name: string;
+  practicum_limit: number;
+  max_marks_per_practicum: number;
+  updated_by: string;
+}
+
+export interface FacultyPracticumOverviewData {
+  configs: FacultyPracticumConfig[];
+  selected_config: FacultyPracticumConfig;
+  marks: PracticumItem[];
 }

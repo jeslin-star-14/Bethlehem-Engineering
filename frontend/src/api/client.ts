@@ -5,10 +5,13 @@ import type {
   AuthResponse,
   FacultyInternalMarkRecord,
   FacultyMarkedRecord,
+  FacultyPracticumConfig,
+  FacultyPracticumOverviewData,
   FacultyRosterStudent,
   FacultyWorkspaceData,
   LeaveApplicationItem,
   ParentPortalPreview,
+  PracticumItem,
   StudentAttendanceData,
   StudentDashboardData,
   StudentExamResultsData,
@@ -404,6 +407,59 @@ export const facultyApi = {
   }> {
     return request(
       '/faculty/internal-marks',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    );
+  },
+
+  getPracticums(
+    token: string,
+    department: string,
+    semester: number,
+    subjectCode?: string,
+    studentId?: number
+  ): Promise<FacultyPracticumOverviewData> {
+    const params = new URLSearchParams({ department, semester: String(semester) });
+    if (subjectCode) params.set('subject_code', subjectCode);
+    if (studentId) params.set('student_id', String(studentId));
+    return request<FacultyPracticumOverviewData>(
+      `/faculty/practicums?${params.toString()}`,
+      { method: 'GET' },
+      token
+    );
+  },
+
+  updatePracticumLimit(
+    token: string,
+    payload: {
+      department: string;
+      semester: number;
+      subject_code: string;
+      subject_name: string;
+      practicum_limit: number;
+      max_marks_per_practicum: number;
+    }
+  ): Promise<FacultyPracticumConfig> {
+    return request<FacultyPracticumConfig>(
+      '/faculty/practicums/limit',
+      { method: 'PUT', body: JSON.stringify(payload) },
+      token
+    );
+  },
+
+  savePracticumMarks(
+    token: string,
+    payload: {
+      department: string;
+      semester: number;
+      student_id: number;
+      subject_code: string;
+      subject_name: string;
+      entries: Array<{ practicum_number: number; practicum_title?: string; marks_obtained: number }>;
+    }
+  ): Promise<PracticumItem[]> {
+    return request<PracticumItem[]>(
+      '/faculty/practicums/marks',
       { method: 'POST', body: JSON.stringify(payload) },
       token
     );

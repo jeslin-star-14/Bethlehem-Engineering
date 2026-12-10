@@ -288,6 +288,66 @@ def test_exam_results_leave_feedback_and_rbac(client: TestClient):
     )
     assert reject_sem3.status_code == 400
 
+    # Practicum limits (10-15) & individual practicum marks updated by faculty
+    cs401l = next(p for p in updated_sem4["practical_marks"] if p["subject_code"] == "CS401L")
+    assert 10 <= cs401l["practicum_limit"] <= 15
+    assert len(cs401l["practicums"]) == cs401l["practicum_limit"]
+
+    # Reject limit outside 10-15
+    bad_limit = client.put(
+        "/api/v1/faculty/practicums/limit",
+        headers=fac_headers,
+        json={
+            "department": "Computer Science & Engineering",
+            "semester": 4,
+            "subject_code": "CS401L",
+            "subject_name": "Operating Systems Lab",
+            "practicum_limit": 16,
+            "max_marks_per_practicum": 10,
+        },
+    )
+    assert bad_limit.status_code == 422
+
+    # Faculty sets limit to 14 and updates Practicum 14 individual mark
+    good_limit = client.put(
+        "/api/v1/faculty/practicums/limit",
+        headers=fac_headers,
+        json={
+            "department": "Computer Science & Engineering",
+            "semester": 4,
+            "subject_code": "CS401L",
+            "subject_name": "Operating Systems Lab",
+            "practicum_limit": 14,
+            "max_marks_per_practicum": 10,
+        },
+    )
+    assert good_limit.status_code == 200, good_limit.text
+    assert good_limit.json()["practicum_limit"] == 14
+
+    save_prac = client.post(
+        "/api/v1/faculty/practicums/marks",
+        headers=fac_headers,
+        json={
+            "department": "Computer Science & Engineering",
+            "semester": 4,
+            "student_id": stu_id,
+            "subject_code": "CS401L",
+            "subject_name": "Operating Systems Lab",
+            "entries": [
+                {"practicum_number": 14, "practicum_title": "Banker's Algorithm Lab", "marks_obtained": 9}
+            ],
+        },
+    )
+    assert save_prac.status_code == 200, save_prac.text
+
+    after_prac = client.get("/api/v1/student/exam-results", headers=headers).json()
+    cs401l_after = next(p for p in after_prac["practical_marks"] if p["subject_code"] == "CS401L")
+    assert cs401l_after["practicum_limit"] == 14
+    assert len(cs401l_after["practicums"]) == 14
+    p14 = next(item for item in cs401l_after["practicums"] if item["practicum_number"] == 14)
+    assert p14["practicum_title"] == "Banker's Algorithm Lab"
+    assert p14["marks_obtained"] == 9
+
     other = client.get("/api/v1/student/other-services", headers=headers)
     assert other.status_code == 200, other.text
     assert "hall_ticket" in other.json()

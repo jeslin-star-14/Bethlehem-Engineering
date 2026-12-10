@@ -14,11 +14,13 @@ from app.models import (
     CourseAttendance,
     ExamResult,
     HostelRoommate,
+    LabPracticumConfig,
     LeaveApplication,
     StudentEvent,
     StudentEventAlert,
     StudentFeedback,
     StudentInternalMark,
+    StudentPracticumMark,
     StudentProfile,
     TimetableSlot,
     User,
@@ -35,6 +37,7 @@ from app.schemas import (
     LeaveApplicationCreate,
     LeaveApplicationOut,
     PracticalMarkOut,
+    PracticumItemOut,
     StudentAttendanceResponse,
     StudentDashboardResponse,
     StudentExamResultsResponse,
@@ -980,6 +983,49 @@ def get_exam_results(
 
     if selected_sem is not None:
         practical_rows = [p for p in practical_rows if p.semester == selected_sem]
+
+    # Attach faculty-configured practicum limits (10-15) & individual practicum marks from SQLite
+    lab_configs = list(
+        db.scalars(
+            select(LabPracticumConfig).where(
+                func.lower(LabPracticumConfig.department) == sp.department.strip().lower()
+            )
+        ).all()
+    )
+    config_map = {(c.semester, c.subject_code.upper()): c for c in lab_configs}
+    prac_mark_rows = list(
+        db.scalars(
+            select(StudentPracticumMark)
+            .where(StudentPracticumMark.student_id == sp.id)
+            .order_by(StudentPracticumMark.practicum_number.asc())
+        ).all()
+    )
+    marks_by_lab: dict[tuple[int, str], dict[int, StudentPracticumMark]] = defaultdict(dict)
+    for pm in prac_mark_rows:
+        marks_by_lab[(pm.semester, pm.subject_code.upper())][pm.practicum_number] = pm
+
+    for p in practical_rows:
+        key = (p.semester, p.subject_code.upper())
+        cfg = config_map.get(key)
+        limit = cfg.practicum_limit if cfg else 10
+        max_per = cfg.max_marks_per_practicum if cfg else 10
+        saved_map = marks_by_lab.get(key, {})
+        items: list[PracticumItemOut] = []
+        for num in range(1, limit + 1):
+            row = saved_map.get(num)
+            items.append(
+                PracticumItemOut(
+                    practicum_number=num,
+                    practicum_title=row.practicum_title if row else f"Practicum {num}",
+                    marks_obtained=row.marks_obtained if row else 0,
+                    max_marks=row.max_marks if row else max_per,
+                    updated_by=row.updated_by if row else (cfg.updated_by if cfg else "Faculty"),
+                )
+            )
+        p.practicum_limit = limit
+        p.practicum_scored = sum(i.marks_obtained for i in items)
+        p.practicum_max = limit * max_per
+        p.practicums = items
 
     current_term = _current_academic_term(sp.semester)
     att_records = list(
