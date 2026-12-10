@@ -2051,42 +2051,30 @@ function ExamResultSection({ token }: { token: string }) {
                   <th>Record &amp; Viva / 50</th>
                   <th>Lab Exam / 50</th>
                   <th>Total</th>
-                  <th>Grade</th>
-                  <th>Result</th>
                 </tr>
               </thead>
               <tbody>
                 {practicalMarks.length === 0 ? (
                   <tr>
-                    <td colSpan={8} className="sp-empty-cell">
+                    <td colSpan={6} className="sp-empty-cell">
                       No practical exam marks published for the selected semester.
                     </td>
                   </tr>
                 ) : (
-                  practicalMarks.map((p) => {
-                    const isArrear = p.result_status.toUpperCase() !== 'PASS';
-                    return (
-                      <tr
-                        key={`prac-${p.semester}-${p.subject_code}`}
-                        className={isArrear ? 'sp-arrear-row' : undefined}
-                      >
-                        <td>Sem {p.semester}</td>
-                        <td className="sp-mono">{p.subject_code}</td>
-                        <td>{p.subject_name}</td>
-                        <td className="sp-num">{p.record_viva_marks}</td>
-                        <td className="sp-num">{p.lab_exam_marks}</td>
-                        <td className="sp-num">
-                          <strong>
-                            {p.total_marks} / {p.max_marks}
-                          </strong>
-                        </td>
-                        <td className="sp-num">{p.grade}</td>
-                        <td>
-                          <StatusText value={p.result_status} />
-                        </td>
-                      </tr>
-                    );
-                  })
+                  practicalMarks.map((p) => (
+                    <tr key={`prac-${p.semester}-${p.subject_code}`}>
+                      <td>Sem {p.semester}</td>
+                      <td className="sp-mono">{p.subject_code}</td>
+                      <td>{p.subject_name}</td>
+                      <td className="sp-num">{p.record_viva_marks}</td>
+                      <td className="sp-num">{p.lab_exam_marks}</td>
+                      <td className="sp-num">
+                        <strong>
+                          {p.total_marks} / {p.max_marks}
+                        </strong>
+                      </td>
+                    </tr>
+                  ))
                 )}
               </tbody>
             </table>
