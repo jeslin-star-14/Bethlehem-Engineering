@@ -1001,10 +1001,11 @@ def get_exam_results(
         department=sp.department,
         programme=sp.programme,
         semester=sp.semester,
+        photo_url=sp.photo_url,
         exam_session="Nov / Dec 2026 University Examinations",
         attendance_percentage=f"{od_corrected_pct:.2f}% (Actual: {actual_pct:.2f}%)",
         eligible=eligible,
-        status_label="Eligible — Download opens 7 days before exam"
+        status_label="Eligible — Ready for Hall Ticket Preview & Download"
         if eligible
         else "Hold — Attendance below 75% threshold",
         exams=[
@@ -1013,9 +1014,16 @@ def get_exam_results(
                 session_time="10:00 AM - 01:00 PM",
                 subject_code=item.subject_code,
                 subject_name=item.subject_name,
-                venue="Main Examination Block",
+                venue=item.hall,
+                seat_no=item.seat_no,
             )
             for item in seating_rows
+        ],
+        instructions=[
+            "Candidates must report to the examination hall at least 20 minutes before the commencement of the exam.",
+            "Bring this Hall Ticket and a valid College Identity Card to every examination session.",
+            "Obtain the Invigilator's signature in the corresponding exam row inside the examination hall.",
+            "Mobile phones, smartwatches, and unauthorized electronic gadgets are strictly prohibited inside the exam hall.",
         ],
     )
 

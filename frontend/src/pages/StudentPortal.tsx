@@ -7,6 +7,8 @@ import {
   CalendarCheck,
   CalendarPlus,
   CreditCard,
+  Download,
+  Eye,
   FolderKanban,
   LayoutDashboard,
   MessageSquare,
@@ -15,8 +17,10 @@ import {
 } from 'lucide-react';
 import { ApiError, studentApi } from '../api/client';
 import { PortalBrandLogo } from '../components/BrandLogo';
+import { BRAND_CONFIG } from '../config/brand';
 import { useAuth } from '../context/AuthContext';
 import type {
+  HallTicketDetails,
   LeaveApplicationItem,
   StudentAttendanceData,
   StudentDashboardData,
@@ -1349,6 +1353,127 @@ function _formatSemesterOption(sem: number): string {
   return `${sem % 2 === 0 ? 'Even Sem' : 'Odd Sem'} (Sem ${sem})`;
 }
 
+function _escapeHtml(value: string): string {
+  return value
+    .replace(/&/g, '&amp;')
+    .replace(/</g, '&lt;')
+    .replace(/>/g, '&gt;')
+    .replace(/"/g, '&quot;')
+    .replace(/'/g, '&#39;');
+}
+
+function _buildHallTicketHtml(ht: HallTicketDetails, origin: string): string {
+  const logoSrc = `${origin}/college-logo.png`;
+  const photoBlock = ht.photo_url
+    ? `<img src="${_escapeHtml(ht.photo_url)}" alt="${_escapeHtml(ht.student_name)}" class="photo-img" />`
+    : `<div class="photo-placeholder">Candidate Photo<br/><span>(Affix Stamp Size)</span></div>`;
+
+  const rowsHtml = ht.exams
+    .map(
+      (ex) => `
+      <tr>
+        <td>${_escapeHtml(ex.exam_date)}<div class="sub">${_escapeHtml(ex.session_time)}</div></td>
+        <td class="mono">${_escapeHtml(ex.subject_code)}</td>
+        <td>${_escapeHtml(ex.subject_name)}</td>
+        <td>${_escapeHtml(ex.venue)}</td>
+        <td class="mono"><strong>${_escapeHtml(ex.seat_no)}</strong></td>
+        <td class="sign-box"></td>
+      </tr>`
+    )
+    .join('');
+
+  const instrHtml = (
+    ht.instructions?.length
+      ? ht.instructions
+      : [
+          'Candidates must report to the examination hall at least 20 minutes before the exam starts.',
+          'Bring this Hall Ticket and a valid College Identity Card to every session.',
+          "Obtain the Invigilator's signature in the corresponding row during the examination.",
+        ]
+  )
+    .map((line) => `<li>${_escapeHtml(line)}</li>`)
+    .join('');
+
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Hall Ticket - ${_escapeHtml(ht.reg_no)}</title>
+<style>
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; margin: 24px; }
+  .sheet { max-width: 860px; margin: 0 auto; border: 1.5px solid #1b365d; padding: 20px 24px; }
+  .banner { display: flex; align-items: center; gap: 16px; border-bottom: 2px solid #1b365d; padding-bottom: 12px; margin-bottom: 16px; }
+  .banner img { width: 64px; height: 64px; object-fit: contain; }
+  .banner-text h1 { margin: 0; font-size: 19px; color: #1b365d; letter-spacing: 0.03em; text-transform: uppercase; }
+  .banner-text p { margin: 3px 0 0; font-size: 13px; font-weight: 600; color: #374151; }
+  .profile-row { display: flex; justify-content: space-between; gap: 18px; margin-bottom: 16px; align-items: flex-start; }
+  .kv-table { flex: 1; border-collapse: collapse; font-size: 13px; }
+  .kv-table td { padding: 4px 8px 4px 0; vertical-align: top; }
+  .kv-k { color: #4b5563; width: 135px; font-weight: 500; }
+  .kv-v { font-weight: 600; color: #111827; }
+  .photo-frame { width: 110px; height: 130px; border: 1px solid #9ca3af; display: flex; align-items: center; justify-content: center; text-align: center; background: #f9fafb; flex-shrink: 0; overflow: hidden; }
+  .photo-img { width: 100%; height: 100%; object-fit: cover; }
+  .photo-placeholder { font-size: 11px; color: #6b7280; padding: 6px; line-height: 1.35; }
+  table.exam-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
+  table.exam-table th, table.exam-table td { border: 1px solid #cbd5e1; padding: 8px 9px; text-align: left; }
+  table.exam-table th { background: #f1f5f9; color: #1b365d; font-size: 11.5px; text-transform: uppercase; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .sub { font-size: 11px; color: #6b7280; margin-top: 2px; }
+  .sign-box { width: 120px; height: 28px; }
+  .instr { margin-top: 16px; border-top: 1px solid #e2e8f0; padding-top: 10px; }
+  .instr h3 { margin: 0 0 6px; font-size: 12.5px; text-transform: uppercase; color: #1b365d; }
+  .instr ol { margin: 0; padding-left: 18px; font-size: 12px; color: #374151; line-height: 1.5; }
+  .sigs { display: flex; justify-content: space-between; margin-top: 38px; padding-top: 10px; font-size: 12.5px; font-weight: 600; color: #1f2937; }
+  .sig-col { text-align: center; min-width: 190px; border-top: 1px solid #6b7280; padding-top: 6px; }
+  @media print { body { margin: 0; } .sheet { border: 1.5px solid #1b365d; } }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="banner">
+      <img src="${_escapeHtml(logoSrc)}" alt="College Crest" />
+      <div class="banner-text">
+        <h1>${_escapeHtml(BRAND_CONFIG.institutionName)} College of ${_escapeHtml(BRAND_CONFIG.institutionSubtitle)}</h1>
+        <p>UNIVERSITY EXAMINATION HALL TICKET · ${_escapeHtml(ht.exam_session)}</p>
+      </div>
+    </div>
+    <div class="profile-row">
+      <table class="kv-table">
+        <tr><td class="kv-k">Student Name</td><td>:</td><td class="kv-v">${_escapeHtml(ht.student_name)}</td></tr>
+        <tr><td class="kv-k">Register Number</td><td>:</td><td class="kv-v mono">${_escapeHtml(ht.reg_no)}</td></tr>
+        <tr><td class="kv-k">Programme</td><td>:</td><td class="kv-v">${_escapeHtml(ht.programme)}</td></tr>
+        <tr><td class="kv-k">Department</td><td>:</td><td class="kv-v">${_escapeHtml(ht.department)}</td></tr>
+        <tr><td class="kv-k">Semester</td><td>:</td><td class="kv-v">Semester ${ht.semester}</td></tr>
+        <tr><td class="kv-k">Attendance</td><td>:</td><td class="kv-v">${_escapeHtml(ht.attendance_percentage)}</td></tr>
+      </table>
+      <div class="photo-frame">${photoBlock}</div>
+    </div>
+    <table class="exam-table">
+      <thead>
+        <tr>
+          <th>Date of Exam</th>
+          <th>Course Code</th>
+          <th>Subject</th>
+          <th>Venue</th>
+          <th>Seat</th>
+          <th>Invigilator Sign</th>
+        </tr>
+      </thead>
+      <tbody>${rowsHtml}</tbody>
+    </table>
+    <div class="instr">
+      <h3>Instructions to Candidates</h3>
+      <ol>${instrHtml}</ol>
+    </div>
+    <div class="sigs">
+      <div class="sig-col">Signature of the Candidate</div>
+      <div class="sig-col">Controller of Examinations</div>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
 function ExamResultSection({ token }: { token: string }) {
   const [data, setData] = useState<StudentExamResultsData | null>(null);
   const [subTab, setSubTab] = useState<ExamSubTab>(() => {
@@ -1363,7 +1488,32 @@ function ExamResultSection({ token }: { token: string }) {
   });
   const [selectedSemester, setSelectedSemester] = useState<string>('ALL');
   const [internalSemester, setInternalSemester] = useState<number | undefined>(undefined);
+  const [showHallTicketPreview, setShowHallTicketPreview] = useState(false);
   const [error, setError] = useState<string | null>(null);
+
+  const handleDownloadHallTicket = (ht: HallTicketDetails) => {
+    const html = _buildHallTicketHtml(ht, window.location.origin);
+    const printWin = window.open('', '_blank', 'width=940,height=780');
+    if (printWin) {
+      printWin.document.open();
+      printWin.document.write(html);
+      printWin.document.close();
+      printWin.focus();
+      window.setTimeout(() => {
+        printWin.print();
+      }, 250);
+      return;
+    }
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    link.href = url;
+    link.download = `HallTicket_${ht.reg_no}.html`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    URL.revokeObjectURL(url);
+  };
 
   const handleSelectExamSubTab = (next: ExamSubTab) => {
     sessionStorage.setItem('bethlehem_student_exam_subtab', next);
@@ -1673,16 +1823,38 @@ function ExamResultSection({ token }: { token: string }) {
 
           {hallTicket && hallTicket.exams.length > 0 && (
             <div className="sp-panel">
-              <h2 className="sp-panel-title">Registered Theory Examinations</h2>
+              <div className="sp-panel-head-row">
+                <h2 className="sp-panel-title">Registered Theory Examinations</h2>
+                <div className="sp-ht-actions">
+                  <button
+                    type="button"
+                    className="sp-day-btn sp-ht-action-btn"
+                    onClick={() => setShowHallTicketPreview(true)}
+                  >
+                    <Eye size={14} />
+                    <span>Preview</span>
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-admin-dark sp-btn sp-ht-action-btn"
+                    onClick={() => handleDownloadHallTicket(hallTicket)}
+                  >
+                    <Download size={14} />
+                    <span>Download Hall Ticket</span>
+                  </button>
+                </div>
+              </div>
+
               <div className="table-wrap">
                 <table className="sp-table">
                   <thead>
                     <tr>
                       <th>Exam Date</th>
                       <th>Session</th>
-                      <th>Subject Code</th>
-                      <th>Subject Name</th>
+                      <th>Course Code</th>
+                      <th>Subject</th>
                       <th>Venue</th>
+                      <th>Seat</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1693,10 +1865,173 @@ function ExamResultSection({ token }: { token: string }) {
                         <td className="sp-mono">{ex.subject_code}</td>
                         <td>{ex.subject_name}</td>
                         <td>{ex.venue}</td>
+                        <td className="sp-mono">
+                          <strong>{ex.seat_no}</strong>
+                        </td>
                       </tr>
                     ))}
                   </tbody>
                 </table>
+              </div>
+
+              <div className="sp-ht-instructions">
+                <h3>Examination Instructions</h3>
+                <ol>
+                  {(hallTicket.instructions?.length
+                    ? hallTicket.instructions
+                    : [
+                        'Candidates must report to the examination hall at least 20 minutes before the exam starts.',
+                        'Bring this Hall Ticket and a valid College Identity Card to every examination session.',
+                        "Obtain the Invigilator's signature in the corresponding row during the examination.",
+                        'Mobile phones and unauthorized electronic gadgets are strictly prohibited.',
+                      ]
+                  ).map((line) => (
+                    <li key={line}>{line}</li>
+                  ))}
+                </ol>
+              </div>
+            </div>
+          )}
+
+          {showHallTicketPreview && hallTicket && (
+            <div
+              className="sp-modal-backdrop"
+              role="dialog"
+              aria-modal="true"
+              aria-labelledby="sp-ht-preview-title"
+              onClick={(e) => {
+                if (e.target === e.currentTarget) setShowHallTicketPreview(false);
+              }}
+            >
+              <div className="sp-modal-box sp-ht-modal-box">
+                <div className="sp-modal-header">
+                  <div className="sp-modal-title-wrap">
+                    <h2 id="sp-ht-preview-title">Hall Ticket Preview</h2>
+                  </div>
+                  <button
+                    type="button"
+                    className="sp-drawer-close"
+                    onClick={() => setShowHallTicketPreview(false)}
+                    aria-label="Close hall ticket preview"
+                  >
+                    <X size={16} />
+                  </button>
+                </div>
+
+                <div className="sp-modal-body">
+                  <div className="sp-ht-sheet">
+                    <div className="sp-ht-banner">
+                      <img src="/college-logo.png" alt="College Crest" className="sp-ht-logo" />
+                      <div>
+                        <div className="sp-ht-clg-name">
+                          {BRAND_CONFIG.institutionName} College of {BRAND_CONFIG.institutionSubtitle}
+                        </div>
+                        <div className="sp-ht-session">
+                          University Examination Hall Ticket · {hallTicket.exam_session}
+                        </div>
+                      </div>
+                    </div>
+
+                    <div className="sp-ht-profile-row">
+                      <div className="sp-inline-kv-list sp-ht-kv">
+                        <div className="sp-inline-kv-row">
+                          <span className="sp-inline-k">Student Name</span>
+                          <span className="sp-inline-sep">:</span>
+                          <span className="sp-inline-v">{hallTicket.student_name}</span>
+                        </div>
+                        <div className="sp-inline-kv-row">
+                          <span className="sp-inline-k">Register Number</span>
+                          <span className="sp-inline-sep">:</span>
+                          <span className="sp-inline-v sp-mono">{hallTicket.reg_no}</span>
+                        </div>
+                        <div className="sp-inline-kv-row">
+                          <span className="sp-inline-k">Programme</span>
+                          <span className="sp-inline-sep">:</span>
+                          <span className="sp-inline-v">{hallTicket.programme}</span>
+                        </div>
+                        <div className="sp-inline-kv-row">
+                          <span className="sp-inline-k">Department</span>
+                          <span className="sp-inline-sep">:</span>
+                          <span className="sp-inline-v">{hallTicket.department}</span>
+                        </div>
+                        <div className="sp-inline-kv-row">
+                          <span className="sp-inline-k">Semester</span>
+                          <span className="sp-inline-sep">:</span>
+                          <span className="sp-inline-v">Semester {hallTicket.semester}</span>
+                        </div>
+                      </div>
+
+                      <StudentPhotoSquare
+                        photoUrl={hallTicket.photo_url}
+                        studentName={hallTicket.student_name}
+                      />
+                    </div>
+
+                    <div className="table-wrap">
+                      <table className="sp-table sp-ht-preview-table">
+                        <thead>
+                          <tr>
+                            <th>Date of Exam</th>
+                            <th>Course Code</th>
+                            <th>Subject</th>
+                            <th>Venue</th>
+                            <th>Seat</th>
+                            <th>Invigilator Sign</th>
+                          </tr>
+                        </thead>
+                        <tbody>
+                          {hallTicket.exams.map((ex) => (
+                            <tr key={`prev-${ex.exam_date}-${ex.subject_code}`}>
+                              <td className="sp-num">
+                                <div>{ex.exam_date}</div>
+                                <div className="sp-ht-session-sub">{ex.session_time}</div>
+                              </td>
+                              <td className="sp-mono">{ex.subject_code}</td>
+                              <td>{ex.subject_name}</td>
+                              <td>{ex.venue}</td>
+                              <td className="sp-mono">
+                                <strong>{ex.seat_no}</strong>
+                              </td>
+                              <td className="sp-ht-sign-cell" />
+                            </tr>
+                          ))}
+                        </tbody>
+                      </table>
+                    </div>
+
+                    <div className="sp-ht-instructions">
+                      <h3>Instructions to Candidates</h3>
+                      <ol>
+                        {(hallTicket.instructions || []).map((line) => (
+                          <li key={`p-${line}`}>{line}</li>
+                        ))}
+                      </ol>
+                    </div>
+
+                    <div className="sp-ht-signatures">
+                      <div className="sp-ht-sig-col">Signature of the Candidate</div>
+                      <div className="sp-ht-sig-col">Controller of Examinations</div>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="sp-modal-footer">
+                  <button
+                    type="button"
+                    className="sp-day-btn"
+                    onClick={() => setShowHallTicketPreview(false)}
+                  >
+                    Close
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-admin-dark sp-btn sp-ht-action-btn"
+                    onClick={() => handleDownloadHallTicket(hallTicket)}
+                  >
+                    <Download size={14} />
+                    <span>Download / Print Hall Ticket</span>
+                  </button>
+                </div>
               </div>
             </div>
           )}

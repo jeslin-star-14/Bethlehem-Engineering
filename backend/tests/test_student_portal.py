@@ -215,6 +215,14 @@ def test_exam_results_leave_feedback_and_rbac(client: TestClient):
     assert all(m["max_marks"] == 50 and "assessment_name" in m for m in rdata["internal_marks"])
     assert rdata["hall_ticket"] is not None
     assert rdata["hall_ticket"]["reg_no"] == "BET24CS001"
+    assert "photo_url" in rdata["hall_ticket"]
+    assert len(rdata["hall_ticket"]["instructions"]) >= 3
+    assert len(rdata["hall_ticket"]["exams"]) >= 3
+    first_ht_exam = rdata["hall_ticket"]["exams"][0]
+    assert first_ht_exam["exam_date"]
+    assert first_ht_exam["subject_code"]
+    assert first_ht_exam["venue"]
+    assert first_ht_exam["seat_no"]
     assert len(rdata["practical_marks"]) >= 3
 
     # Student can switch internal_semester to view past Sem 3 internal marks

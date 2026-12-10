@@ -355,6 +355,7 @@ export interface HallTicketPaperItem {
   subject_code: string;
   subject_name: string;
   venue: string;
+  seat_no: string;
 }
 
 export interface HallTicketDetails {
@@ -363,11 +364,13 @@ export interface HallTicketDetails {
   department: string;
   programme: string;
   semester: number;
+  photo_url?: string | null;
   exam_session: string;
   attendance_percentage: string;
   eligible: boolean;
   status_label: string;
   exams: HallTicketPaperItem[];
+  instructions?: string[];
 }
 
 export interface PracticalMarkItem {

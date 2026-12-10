@@ -1196,114 +1196,7 @@ code {
   }
 }
 
-/* Faculty & HOD Workspace Controls */
-.fp-controls-grid {
-  display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 12px;
-  margin-bottom: 14px;
-}
-
-.fp-field {
-  display: flex;
-  flex-direction: column;
-  gap: 5px;
-}
-
-.fp-field > span {
-  font-size: 12px;
-  font-weight: 600;
-  color: #4b5563;
-}
-
-.fp-toolbar-row {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  justify-content: space-between;
-  gap: 10px;
-  margin-bottom: 12px;
-}
-
-.fp-mark-group {
-  display: inline-flex;
-  gap: 6px;
-}
-
-.fp-mark-btn {
-  width: 34px;
-  height: 30px;
-  border-radius: 4px;
-  border: 1px solid #d1d5db;
-  background: #ffffff;
-  color: #374151;
-  font-weight: 600;
-  font-size: 12.5px;
-  cursor: pointer;
-}
-
-.fp-mark-btn.ok.active {
-  background: #dcfce7;
-  border-color: #15803d;
-  color: #166534;
-}
-
-.fp-mark-btn.bad.active {
-  background: #fee2e2;
-  border-color: #b91c1c;
-  color: #991b1b;
-}
-
-.fp-mark-btn.warn.active {
-  background: #fef3c7;
-  border-color: #b45309;
-  color: #92400e;
-}
-
-.fp-mark-btn.info.active {
-  background: #dbeafe;
-  border-color: #1d4ed8;
-  color: #1e40af;
-}
-
-.fp-actions-row {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-  margin-top: 14px;
-}
-
-.fp-tt-editor {
-  background: #f8fafc;
-  border: 1px solid #e2e6ee;
-  border-radius: 6px;
-  padding: 14px;
-  margin-bottom: 16px;
-}
-
-.fp-tt-clickable {
-  cursor: pointer;
-}
-
-.fp-tt-clickable:hover {
-  background: #f1f5f9 !important;
-}
-
-.fp-tt-selected {
-  outline: 2px solid var(--accent-navy);
-  outline-offset: -2px;
-  background: #eef2f7 !important;
-}
-
-.fp-empty-hint {
-  font-size: 11px;
-  color: #94a3b8;
-}
-
 @media (max-width: 960px) {
-  .fp-controls-grid {
-    grid-template-columns: 1fr;
-  }
   .split-page {
     grid-template-columns: 1fr;
   }
@@ -2693,6 +2586,130 @@ code {
   color: #94a3b8;
 }
 
+/* Hall Ticket Preview & Admit Card */
+.sp-ht-actions {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.sp-ht-action-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.sp-ht-modal-box {
+  width: min(860px, 95vw);
+  max-height: 90vh;
+}
+
+.sp-ht-sheet {
+  border: 1.5px solid var(--accent-navy);
+  border-radius: 4px;
+  padding: 18px 20px;
+  background: #ffffff;
+}
+
+.sp-ht-banner {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  border-bottom: 2px solid var(--accent-navy);
+  padding-bottom: 10px;
+  margin-bottom: 14px;
+}
+
+.sp-ht-logo {
+  width: 54px;
+  height: 54px;
+  object-fit: contain;
+}
+
+.sp-ht-clg-name {
+  font-size: 17px;
+  font-weight: 700;
+  color: var(--accent-navy);
+  text-transform: uppercase;
+  letter-spacing: 0.02em;
+}
+
+.sp-ht-session {
+  font-size: 12.5px;
+  font-weight: 600;
+  color: #374151;
+  margin-top: 2px;
+}
+
+.sp-ht-profile-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-start;
+  gap: 16px;
+  margin-bottom: 14px;
+}
+
+.sp-ht-kv {
+  flex: 1;
+}
+
+.sp-ht-preview-table th,
+.sp-ht-preview-table td {
+  border: 1px solid #d5dbe3;
+  font-size: 12.5px;
+  padding: 7px 9px;
+}
+
+.sp-ht-session-sub {
+  font-size: 11px;
+  color: #6b7280;
+}
+
+.sp-ht-sign-cell {
+  width: 115px;
+  height: 30px;
+}
+
+.sp-ht-instructions {
+  margin-top: 14px;
+  border-top: 1px solid #e5e7eb;
+  padding-top: 10px;
+}
+
+.sp-ht-instructions h3 {
+  margin: 0 0 6px;
+  font-size: 12.5px;
+  font-weight: 700;
+  color: var(--accent-navy);
+  text-transform: uppercase;
+}
+
+.sp-ht-instructions ol {
+  margin: 0;
+  padding-left: 18px;
+  font-size: 12.5px;
+  color: #374151;
+  line-height: 1.5;
+}
+
+.sp-ht-signatures {
+  display: flex;
+  justify-content: space-between;
+  margin-top: 32px;
+  gap: 16px;
+}
+
+.sp-ht-sig-col {
+  min-width: 180px;
+  border-top: 1px solid #6b7280;
+  padding-top: 6px;
+  text-align: center;
+  font-size: 12px;
+  font-weight: 600;
+  color: #1f2937;
+}
+
 @media (max-width: 960px) {
   .fp-controls-grid {
     grid-template-columns: 1fr;
@@ -2816,5 +2833,14 @@ code {
   .sp-inline-kv-row {
     grid-template-columns: 132px 12px minmax(0, 1fr);
     font-size: 13.5px;
+  }
+
+  .sp-ht-profile-row {
+    flex-direction: column-reverse;
+  }
+
+  .sp-ht-signatures {
+    flex-direction: column;
+    gap: 28px;
   }
 }

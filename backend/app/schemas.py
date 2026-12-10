@@ -593,6 +593,7 @@ class HallTicketPaperOut(BaseModel):
     subject_code: str
     subject_name: str
     venue: str
+    seat_no: str
 
 
 class HallTicketOut(BaseModel):
@@ -601,11 +602,13 @@ class HallTicketOut(BaseModel):
     department: str
     programme: str
     semester: int
+    photo_url: str | None = None
     exam_session: str
     attendance_percentage: str
     eligible: bool
     status_label: str
     exams: list[HallTicketPaperOut] = Field(default_factory=list)
+    instructions: list[str] = Field(default_factory=list)
 
 
 class PracticalMarkOut(BaseModel):
