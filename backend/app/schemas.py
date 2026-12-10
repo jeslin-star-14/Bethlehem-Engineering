@@ -598,6 +598,17 @@ class PracticalMarkOut(BaseModel):
     practicums: list[PracticumItemOut] = Field(default_factory=list)
 
 
+class SemesterGpaSummaryOut(BaseModel):
+    semester: int
+    term_label: str
+    sgpa: float
+    cumulative_cgpa: float
+    credits: int
+    passed_count: int
+    arrears_count: int
+    published: bool = True
+
+
 class StudentExamResultsResponse(BaseModel):
     current_semester: int = 4
     available_semesters: list[int]
@@ -606,9 +617,15 @@ class StudentExamResultsResponse(BaseModel):
     selected_semester: int | None
     sgpa: float
     cgpa: float
+    latest_sgpa: float = 0.0
+    latest_sgpa_semester: int | None = None
     total_credits: int
+    total_credits_all: int = 0
     passed_count: int
+    total_passed_all: int = 0
     failed_count: int
+    total_arrears_all: int = 0
+    semester_gpa_history: list[SemesterGpaSummaryOut] = Field(default_factory=list)
     results: list[ExamResultOut]
     internal_seating: list[InternalSeatingOut] = Field(default_factory=list)
     internal_marks: list[InternalMarkOut] = Field(default_factory=list)

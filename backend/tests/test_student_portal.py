@@ -356,6 +356,13 @@ def test_exam_results_leave_feedback_and_rbac(client: TestClient):
     ).json()
     assert all(p["semester"] == 3 for p in prac_sem3["practical_marks"])
 
+    # Automatic CGPA, latest SGPA, and Sem 1 -> Current Sem SGPA progression
+    assert after_prac["latest_sgpa_semester"] == 4
+    assert after_prac["latest_sgpa"] > 0
+    assert [row["semester"] for row in after_prac["semester_gpa_history"]] == [1, 2, 3, 4]
+    assert after_prac["semester_gpa_history"][-1]["cumulative_cgpa"] == after_prac["cgpa"]
+    assert all(row["published"] is True for row in after_prac["semester_gpa_history"])
+
     other = client.get("/api/v1/student/other-services", headers=headers)
     assert other.status_code == 200, other.text
     assert "hall_ticket" in other.json()

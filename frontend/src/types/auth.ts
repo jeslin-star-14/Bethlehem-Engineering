@@ -429,6 +429,17 @@ export interface PracticalMarkItem {
   practicums?: PracticumItem[];
 }
 
+export interface SemesterGpaSummary {
+  semester: number;
+  term_label: string;
+  sgpa: number;
+  cumulative_cgpa: number;
+  credits: number;
+  passed_count: number;
+  arrears_count: number;
+  published: boolean;
+}
+
 export interface StudentExamResultsData {
   current_semester?: number;
   available_semesters: number[];
@@ -437,9 +448,15 @@ export interface StudentExamResultsData {
   selected_semester: number | null;
   sgpa: number;
   cgpa: number;
+  latest_sgpa?: number;
+  latest_sgpa_semester?: number | null;
   total_credits: number;
+  total_credits_all?: number;
   passed_count: number;
+  total_passed_all?: number;
   failed_count: number;
+  total_arrears_all?: number;
+  semester_gpa_history?: SemesterGpaSummary[];
   results: ExamResultItem[];
   internal_seating?: InternalSeatingItem[];
   internal_marks?: InternalMarkItem[];

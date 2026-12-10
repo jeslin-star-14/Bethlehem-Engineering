@@ -38,6 +38,7 @@ from app.schemas import (
     LeaveApplicationOut,
     PracticalMarkOut,
     PracticumItemOut,
+    SemesterGpaSummaryOut,
     StudentAttendanceResponse,
     StudentDashboardResponse,
     StudentExamResultsResponse,
@@ -765,6 +766,39 @@ def get_exam_results(
     passed_count = sum(1 for r in display_rows if r.result_status.upper() == "PASS")
     failed_count = sum(1 for r in display_rows if r.result_status.upper() != "PASS")
 
+    # Automatic semester-by-semester SGPA & running CGPA progression (Sem 1 -> Current/Published)
+    results_by_sem: dict[int, list[ExamResult]] = defaultdict(list)
+    for row in all_results:
+        results_by_sem[row.semester].append(row)
+    max_sem = max([sp.semester] + list(results_by_sem.keys())) if (all_results or sp.semester) else 1
+    semester_gpa_history: list[SemesterGpaSummaryOut] = []
+    for sem_num in range(1, max_sem + 1):
+        sem_rows = results_by_sem.get(sem_num, [])
+        upto_rows = [r for r in all_results if r.semester <= sem_num]
+        sem_sgpa = _compute_gpa(sem_rows)
+        running_cgpa = _compute_gpa(upto_rows)
+        sem_credits = sum(r.credits for r in sem_rows if r.result_status.upper() == "PASS")
+        sem_passed = sum(1 for r in sem_rows if r.result_status.upper() == "PASS")
+        sem_arrears = sum(1 for r in sem_rows if r.result_status.upper() != "PASS")
+        semester_gpa_history.append(
+            SemesterGpaSummaryOut(
+                semester=sem_num,
+                term_label=f"{'Even Sem' if sem_num % 2 == 0 else 'Odd Sem'} (Sem {sem_num})",
+                sgpa=sem_sgpa,
+                cumulative_cgpa=running_cgpa,
+                credits=sem_credits,
+                passed_count=sem_passed,
+                arrears_count=sem_arrears,
+                published=len(sem_rows) > 0,
+            )
+        )
+    latest_pub = next((item for item in reversed(semester_gpa_history) if item.published), None)
+    latest_sgpa = latest_pub.sgpa if latest_pub else 0.0
+    latest_sgpa_semester = latest_pub.semester if latest_pub else None
+    total_credits_all = sum(r.credits for r in all_results if r.result_status.upper() == "PASS")
+    total_passed_all = sum(1 for r in all_results if r.result_status.upper() == "PASS")
+    total_arrears_all = sum(1 for r in all_results if r.result_status.upper() != "PASS")
+
     all_internal_rows = list(
         db.scalars(
             select(StudentInternalMark)
@@ -1084,9 +1118,15 @@ def get_exam_results(
         selected_semester=selected_sem,
         sgpa=sgpa,
         cgpa=cgpa,
+        latest_sgpa=latest_sgpa,
+        latest_sgpa_semester=latest_sgpa_semester,
         total_credits=total_credits,
+        total_credits_all=total_credits_all,
         passed_count=passed_count,
+        total_passed_all=total_passed_all,
         failed_count=failed_count,
+        total_arrears_all=total_arrears_all,
+        semester_gpa_history=semester_gpa_history,
         results=[ExamResultOut.model_validate(r) for r in display_rows],
         internal_seating=seating_rows,
         internal_marks=internal_marks,

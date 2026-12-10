@@ -192,6 +192,7 @@ function StatusText({ value }: { value: string }) {
     upper === 'APPROVED' ||
     upper === 'ELIGIBLE' ||
     upper === 'REVIEWED' ||
+    upper === 'PUBLISHED' ||
     upper === 'HOSTELER'
   ) {
     return <span className="sp-status ok">{value}</span>;
@@ -1348,7 +1349,8 @@ type ExamSubTab =
   | 'internal_marks'
   | 'exam_result'
   | 'hall_ticket'
-  | 'practical_mark';
+  | 'practical_mark'
+  | 'cgpa_sgpa';
 
 function _formatSemesterOption(sem: number): string {
   return `${sem % 2 === 0 ? 'Even Sem' : 'Odd Sem'} (Sem ${sem})`;
@@ -1483,7 +1485,8 @@ function ExamResultSection({ token }: { token: string }) {
       saved === 'internal_marks' ||
       saved === 'exam_result' ||
       saved === 'hall_ticket' ||
-      saved === 'practical_mark'
+      saved === 'practical_mark' ||
+      saved === 'cgpa_sgpa'
       ? saved
       : 'exam_result';
   });
@@ -1563,11 +1566,6 @@ function ExamResultSection({ token }: { token: string }) {
       <div className="sp-section-header">
         <div>
           <h1 className="sp-page-title">Exam Result</h1>
-          <p className="sp-page-subtitle">
-            CGPA: {data.cgpa.toFixed(2)} · Credits: {data.total_credits} · Passed:{' '}
-            {data.passed_count} ·{' '}
-            <span className="sp-arrear-text">Arrears: {data.failed_count}</span>
-          </p>
         </div>
 
         {subTab === 'exam_result' && (
@@ -1625,6 +1623,13 @@ function ExamResultSection({ token }: { token: string }) {
           onClick={() => handleSelectExamSubTab('practical_mark')}
         >
           Practical Mark
+        </button>
+        <button
+          type="button"
+          className={`sp-subnav-btn ${subTab === 'cgpa_sgpa' ? 'active' : ''}`}
+          onClick={() => handleSelectExamSubTab('cgpa_sgpa')}
+        >
+          CGPA &amp; SGPA
         </button>
       </nav>
 
@@ -2175,6 +2180,106 @@ function ExamResultSection({ token }: { token: string }) {
           </div>
         </div>
       )}
+
+      {subTab === 'cgpa_sgpa' && (() => {
+        const gpaHistory = data.semester_gpa_history || [];
+        const latestSgpa = data.latest_sgpa ?? data.sgpa;
+        const latestSemLabel = data.latest_sgpa_semester
+          ? _formatSemesterOption(data.latest_sgpa_semester)
+          : 'Latest Semester';
+        const totalCreditsAll = data.total_credits_all ?? data.total_credits;
+        const totalArrearsAll = data.total_arrears_all ?? data.failed_count;
+        return (
+          <div className="sp-section-stack">
+            <div className="sp-panel">
+              <div className="sp-panel-head-row">
+                <div>
+                  <h2 className="sp-panel-title">Academic Performance Summary</h2>
+                  <p className="sp-page-subtitle">
+                    Actual CGPA, latest published SGPA, and automatic semester progression from
+                    Semester 1 onward.
+                  </p>
+                </div>
+              </div>
+
+              <div className="sp-att-summary-strip">
+                <div className="sp-att-stat-box">
+                  <span>Actual CGPA</span>
+                  <strong>{data.cgpa.toFixed(2)}</strong>
+                </div>
+                <div className="sp-att-stat-box">
+                  <span>Last SGPA ({latestSemLabel})</span>
+                  <strong>{latestSgpa.toFixed(2)}</strong>
+                </div>
+                <div className="sp-att-stat-box">
+                  <span>Total Credits Earned</span>
+                  <strong>{totalCreditsAll}</strong>
+                </div>
+                <div className="sp-att-stat-box">
+                  <span>Active Arrears</span>
+                  <strong className="sp-arrear-value">{totalArrearsAll}</strong>
+                </div>
+              </div>
+
+              <div className="table-wrap">
+                <table className="sp-table">
+                  <thead>
+                    <tr>
+                      <th>Semester</th>
+                      <th>Credits Earned</th>
+                      <th>Passed Subjects</th>
+                      <th>Arrears</th>
+                      <th>SGPA</th>
+                      <th>Cumulative CGPA</th>
+                      <th>Result Status</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {gpaHistory.length === 0 ? (
+                      <tr>
+                        <td colSpan={7} className="sp-empty-cell">
+                          No semester GPA records published yet.
+                        </td>
+                      </tr>
+                    ) : (
+                      gpaHistory.map((row) => (
+                        <tr
+                          key={`gpa-sem-${row.semester}`}
+                          className={row.arrears_count > 0 ? 'sp-arrear-row' : undefined}
+                        >
+                          <td>
+                            <strong>{row.term_label}</strong>
+                          </td>
+                          <td className="sp-num">{row.published ? row.credits : '-'}</td>
+                          <td className="sp-num">{row.published ? row.passed_count : '-'}</td>
+                          <td className="sp-num">
+                            {row.published ? (
+                              <span className={row.arrears_count > 0 ? 'sp-arrear-text' : undefined}>
+                                {row.arrears_count}
+                              </span>
+                            ) : (
+                              '-'
+                            )}
+                          </td>
+                          <td className="sp-num">
+                            <strong>{row.published ? row.sgpa.toFixed(2) : '-'}</strong>
+                          </td>
+                          <td className="sp-num">
+                            <strong>{row.published ? row.cumulative_cgpa.toFixed(2) : '-'}</strong>
+                          </td>
+                          <td>
+                            <StatusText value={row.published ? 'Published' : 'Awaiting Result'} />
+                          </td>
+                        </tr>
+                      ))
+                    )}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
     </div>
   );
 }
