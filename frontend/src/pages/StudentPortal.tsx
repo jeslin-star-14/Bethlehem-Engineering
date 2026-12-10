@@ -1402,7 +1402,7 @@ function _buildHallTicketHtml(ht: HallTicketDetails, origin: string): string {
     .map(
       (ex) => `
       <tr>
-        <td>${_escapeHtml(ex.exam_date)}<div class="sub">${_escapeHtml(_formatExamSession(ex.session_time))}</div></td>
+        <td class="date-col">${_escapeHtml(ex.exam_date)}<span class="sess-pill">${_escapeHtml(_formatExamSession(ex.session_time))}</span></td>
         <td class="mono">${_escapeHtml(ex.subject_code)}</td>
         <td>${_escapeHtml(ex.subject_name)}</td>
         <td>${_escapeHtml(ex.venue)}</td>
@@ -1418,31 +1418,41 @@ function _buildHallTicketHtml(ht: HallTicketDetails, origin: string): string {
 <meta charset="utf-8" />
 <title>Hall Ticket - ${_escapeHtml(ht.reg_no)}</title>
 <style>
-  @page { size: A4 portrait; margin: 12mm; }
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; margin: 0; padding: 12mm 0; background: #e5e7eb; }
-  .sheet { width: 210mm; min-height: 297mm; max-width: 100%; margin: 0 auto; background: #ffffff; border: 1.5px solid #1b365d; padding: 14mm 15mm; box-sizing: border-box; display: flex; flex-direction: column; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12); }
-  .banner { display: flex; align-items: center; gap: 16px; border-bottom: 2px solid #1b365d; padding-bottom: 12px; margin-bottom: 16px; }
-  .banner img { width: 64px; height: 64px; object-fit: contain; }
-  .banner-text h1 { margin: 0; font-size: 19px; color: #1b365d; letter-spacing: 0.03em; text-transform: uppercase; }
-  .banner-text p { margin: 3px 0 0; font-size: 13px; font-weight: 600; color: #374151; }
-  .profile-row { display: flex; justify-content: space-between; gap: 18px; margin-bottom: 16px; align-items: flex-start; }
-  .kv-table { flex: 1; border-collapse: collapse; font-size: 13px; }
-  .kv-table td { padding: 4px 8px 4px 0; vertical-align: top; }
-  .kv-k { color: #4b5563; width: 135px; font-weight: 500; }
+  @page { size: A4 portrait; margin: 10mm; }
+  body { font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; margin: 0; padding: 10mm 0; background: #e5e7eb; }
+  .sheet { width: 210mm; max-width: 100%; margin: 0 auto; background: #ffffff; border: 1.5px solid #1b365d; padding: 11mm 13mm; box-sizing: border-box; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12); page-break-inside: avoid; }
+  .banner { display: flex; align-items: center; gap: 14px; border-bottom: 2px solid #1b365d; padding-bottom: 10px; margin-bottom: 10px; }
+  .banner img { width: 56px; height: 56px; object-fit: contain; flex-shrink: 0; }
+  .banner-text { flex: 1; text-align: center; padding-right: 56px; }
+  .banner-text h1 { margin: 0; font-size: 18px; color: #1b365d; letter-spacing: 0.03em; text-transform: uppercase; line-height: 1.25; }
+  .banner-text p { margin: 3px 0 0; font-size: 11.5px; font-weight: 600; color: #4b5563; letter-spacing: 0.06em; text-transform: uppercase; }
+  .doc-strip { background: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #1b365d; padding: 7px 12px; margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; font-size: 12px; font-weight: 700; color: #1b365d; text-transform: uppercase; letter-spacing: 0.04em; }
+  .doc-strip span.sess { font-weight: 600; color: #374151; text-transform: none; letter-spacing: 0; }
+  .profile-box { display: flex; justify-content: space-between; gap: 16px; border: 1px solid #cbd5e1; padding: 10px 12px; margin-bottom: 14px; align-items: center; background: #ffffff; }
+  .kv-table { flex: 1; border-collapse: collapse; font-size: 12.5px; }
+  .kv-table tr { border-bottom: 1px solid #f1f5f9; }
+  .kv-table tr:last-child { border-bottom: none; }
+  .kv-table td { padding: 5px 8px 5px 0; vertical-align: middle; }
+  .kv-k { color: #4b5563; width: 125px; font-weight: 600; }
   .kv-v { font-weight: 600; color: #111827; }
-  .photo-frame { width: 110px; height: 130px; border: 1px solid #9ca3af; display: flex; align-items: center; justify-content: center; text-align: center; background: #f9fafb; flex-shrink: 0; overflow: hidden; }
+  .photo-frame { width: 98px; height: 118px; border: 1px solid #94a3b8; display: flex; align-items: center; justify-content: center; text-align: center; background: #f8fafc; flex-shrink: 0; overflow: hidden; }
   .photo-img { width: 100%; height: 100%; object-fit: cover; }
-  .photo-placeholder { font-size: 11px; color: #6b7280; padding: 6px; line-height: 1.35; }
-  table.exam-table { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-top: 8px; }
-  table.exam-table th, table.exam-table td { border: 1px solid #cbd5e1; padding: 8px 9px; text-align: left; }
-  table.exam-table th { background: #f1f5f9; color: #1b365d; font-size: 11.5px; text-transform: uppercase; }
+  .photo-placeholder { font-size: 10.5px; color: #6b7280; padding: 6px; line-height: 1.35; }
+  table.exam-table { width: 100%; border-collapse: collapse; font-size: 12px; }
+  table.exam-table th, table.exam-table td { border: 1px solid #cbd5e1; padding: 7px 8px; text-align: left; }
+  table.exam-table th { background: #1b365d; color: #ffffff; font-size: 11px; text-transform: uppercase; letter-spacing: 0.03em; }
+  table.exam-table tr:nth-child(even) td { background: #f9fafb; }
   .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .seat-col { white-space: nowrap; text-align: center !important; min-width: 72px; }
-  .sub { font-size: 11px; color: #4b5563; font-weight: 600; margin-top: 2px; }
-  .sign-box { width: 120px; height: 28px; }
-  .sigs { display: flex; justify-content: space-between; margin-top: auto; padding-top: 40px; font-size: 12.5px; font-weight: 600; color: #1f2937; }
-  .sig-col { text-align: center; min-width: 190px; border-top: 1px solid #6b7280; padding-top: 6px; }
-  @media print { body { margin: 0; padding: 0; background: #ffffff; } .sheet { width: 100%; min-height: 273mm; box-shadow: none; border: 1.5px solid #1b365d; page-break-after: avoid; } }
+  .date-col { white-space: nowrap; }
+  .sess-pill { display: inline-block; margin-left: 6px; padding: 1px 6px; font-size: 10.5px; font-weight: 700; color: #1b365d; background: #e8eef6; border: 1px solid #cbd5e1; border-radius: 3px; }
+  .seat-col { white-space: nowrap; text-align: center !important; min-width: 68px; }
+  .sign-box { width: 118px; height: 28px; }
+  .sigs { display: flex; justify-content: space-between; margin-top: 46px; padding-top: 0; font-size: 12px; font-weight: 600; color: #1f2937; page-break-inside: avoid; }
+  .sig-col { text-align: center; min-width: 190px; border-top: 1px solid #4b5563; padding-top: 6px; }
+  @media print {
+    body { margin: 0; padding: 0; background: #ffffff; }
+    .sheet { width: 100%; margin: 0; box-shadow: none; border: 1.5px solid #1b365d; page-break-after: avoid; page-break-inside: avoid; }
+  }
 </style>
 </head>
 <body>
@@ -1451,24 +1461,27 @@ function _buildHallTicketHtml(ht: HallTicketDetails, origin: string): string {
       <img src="${_escapeHtml(logoSrc)}" alt="College Crest" />
       <div class="banner-text">
         <h1>${_escapeHtml(BRAND_CONFIG.institutionName)} College of ${_escapeHtml(BRAND_CONFIG.institutionSubtitle)}</h1>
-        <p>UNIVERSITY EXAMINATION HALL TICKET · ${_escapeHtml(ht.exam_session)}</p>
+        <p>Office of the Controller of Examinations</p>
       </div>
     </div>
-    <div class="profile-row">
+    <div class="doc-strip">
+      <span>University Examination Hall Ticket</span>
+      <span class="sess">${_escapeHtml(ht.exam_session)}</span>
+    </div>
+    <div class="profile-box">
       <table class="kv-table">
         <tr><td class="kv-k">Student Name</td><td>:</td><td class="kv-v">${_escapeHtml(ht.student_name)}</td></tr>
         <tr><td class="kv-k">Register Number</td><td>:</td><td class="kv-v mono">${_escapeHtml(ht.reg_no)}</td></tr>
-        <tr><td class="kv-k">Programme</td><td>:</td><td class="kv-v">${_escapeHtml(ht.programme)}</td></tr>
+        <tr><td class="kv-k">Degree</td><td>:</td><td class="kv-v">${_escapeHtml(ht.programme)}</td></tr>
         <tr><td class="kv-k">Department</td><td>:</td><td class="kv-v">${_escapeHtml(ht.department)}</td></tr>
         <tr><td class="kv-k">Semester</td><td>:</td><td class="kv-v">Semester ${ht.semester}</td></tr>
-        <tr><td class="kv-k">Attendance</td><td>:</td><td class="kv-v">${_escapeHtml(ht.attendance_percentage)}</td></tr>
       </table>
       <div class="photo-frame">${photoBlock}</div>
     </div>
     <table class="exam-table">
       <thead>
         <tr>
-          <th>Date of Exam</th>
+          <th>Date &amp; Session</th>
           <th>Course Code</th>
           <th>Subject</th>
           <th>Venue</th>
@@ -1829,7 +1842,7 @@ function ExamResultSection({ token }: { token: string }) {
                   <span className="sp-inline-v sp-mono">{hallTicket.reg_no}</span>
                 </div>
                 <div className="sp-inline-kv-row">
-                  <span className="sp-inline-k">Programme</span>
+                  <span className="sp-inline-k">Degree</span>
                   <span className="sp-inline-sep">:</span>
                   <span className="sp-inline-v">{hallTicket.programme}</span>
                 </div>
@@ -1849,16 +1862,10 @@ function ExamResultSection({ token }: { token: string }) {
                   <span className="sp-inline-v">{hallTicket.exam_session}</span>
                 </div>
                 <div className="sp-inline-kv-row">
-                  <span className="sp-inline-k">Attendance</span>
-                  <span className="sp-inline-sep">:</span>
-                  <span className="sp-inline-v">{hallTicket.attendance_percentage}</span>
-                </div>
-                <div className="sp-inline-kv-row">
                   <span className="sp-inline-k">Eligibility</span>
                   <span className="sp-inline-sep">:</span>
                   <span className="sp-inline-v">
-                    <StatusText value={hallTicket.eligible ? 'Eligible' : 'Low Attendance'} /> —{' '}
-                    {hallTicket.status_label}
+                    <StatusText value={hallTicket.eligible ? 'Eligible' : 'Hold'} />
                   </span>
                 </div>
               </div>
@@ -1949,14 +1956,19 @@ function ExamResultSection({ token }: { token: string }) {
                   <div className="sp-ht-sheet">
                     <div className="sp-ht-banner">
                       <img src="/college-logo.png" alt="College Crest" className="sp-ht-logo" />
-                      <div>
+                      <div className="sp-ht-banner-center">
                         <div className="sp-ht-clg-name">
                           {BRAND_CONFIG.institutionName} College of {BRAND_CONFIG.institutionSubtitle}
                         </div>
                         <div className="sp-ht-session">
-                          University Examination Hall Ticket · {hallTicket.exam_session}
+                          Office of the Controller of Examinations
                         </div>
                       </div>
+                    </div>
+
+                    <div className="sp-ht-doc-strip">
+                      <span>University Examination Hall Ticket</span>
+                      <span className="sp-ht-doc-sess">{hallTicket.exam_session}</span>
                     </div>
 
                     <div className="sp-ht-profile-row">
@@ -1972,7 +1984,7 @@ function ExamResultSection({ token }: { token: string }) {
                           <span className="sp-inline-v sp-mono">{hallTicket.reg_no}</span>
                         </div>
                         <div className="sp-inline-kv-row">
-                          <span className="sp-inline-k">Programme</span>
+                          <span className="sp-inline-k">Degree</span>
                           <span className="sp-inline-sep">:</span>
                           <span className="sp-inline-v">{hallTicket.programme}</span>
                         </div>
@@ -1998,7 +2010,7 @@ function ExamResultSection({ token }: { token: string }) {
                       <table className="sp-table sp-ht-preview-table">
                         <thead>
                           <tr>
-                            <th>Date of Exam</th>
+                            <th>Date &amp; Session</th>
                             <th>Course Code</th>
                             <th>Subject</th>
                             <th>Venue</th>
@@ -2009,11 +2021,11 @@ function ExamResultSection({ token }: { token: string }) {
                         <tbody>
                           {hallTicket.exams.map((ex) => (
                             <tr key={`prev-${ex.exam_date}-${ex.subject_code}`}>
-                              <td className="sp-num">
-                                <div>{ex.exam_date}</div>
-                                <div className="sp-ht-session-sub">
+                              <td className="sp-num sp-ht-date-col">
+                                <span>{ex.exam_date}</span>
+                                <span className="sp-ht-sess-pill">
                                   {_formatExamSession(ex.session_time)}
-                                </div>
+                                </span>
                               </td>
                               <td className="sp-mono">{ex.subject_code}</td>
                               <td>{ex.subject_name}</td>

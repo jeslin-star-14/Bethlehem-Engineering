@@ -2733,15 +2733,12 @@ code {
 .sp-ht-sheet {
   width: 100%;
   max-width: 210mm;
-  min-height: 297mm;
   margin: 0 auto;
   border: 1.5px solid var(--accent-navy);
   border-radius: 2px;
-  padding: 14mm 15mm;
+  padding: 11mm 13mm;
   background: #ffffff;
   box-sizing: border-box;
-  display: flex;
-  flex-direction: column;
 }
 
 .sp-ht-banner {
@@ -2750,13 +2747,20 @@ code {
   gap: 14px;
   border-bottom: 2px solid var(--accent-navy);
   padding-bottom: 10px;
-  margin-bottom: 14px;
+  margin-bottom: 10px;
 }
 
 .sp-ht-logo {
   width: 54px;
   height: 54px;
   object-fit: contain;
+  flex-shrink: 0;
+}
+
+.sp-ht-banner-center {
+  flex: 1;
+  text-align: center;
+  padding-right: 54px;
 }
 
 .sp-ht-clg-name {
@@ -2764,39 +2768,89 @@ code {
   font-weight: 700;
   color: var(--accent-navy);
   text-transform: uppercase;
-  letter-spacing: 0.02em;
+  letter-spacing: 0.03em;
 }
 
 .sp-ht-session {
-  font-size: 12.5px;
+  font-size: 11.5px;
+  font-weight: 600;
+  color: #4b5563;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  margin-top: 3px;
+}
+
+.sp-ht-doc-strip {
+  background: #f8fafc;
+  border: 1px solid #cbd5e1;
+  border-left: 4px solid var(--accent-navy);
+  padding: 7px 12px;
+  margin-bottom: 14px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  font-size: 12px;
+  font-weight: 700;
+  color: var(--accent-navy);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sp-ht-doc-sess {
   font-weight: 600;
   color: #374151;
-  margin-top: 2px;
+  text-transform: none;
+  letter-spacing: 0;
 }
 
 .sp-ht-profile-row {
   display: flex;
   justify-content: space-between;
-  align-items: flex-start;
+  align-items: center;
   gap: 16px;
+  border: 1px solid #cbd5e1;
+  padding: 10px 12px;
   margin-bottom: 14px;
+  background: #ffffff;
 }
 
 .sp-ht-kv {
   flex: 1;
 }
 
-.sp-ht-preview-table th,
-.sp-ht-preview-table td {
-  border: 1px solid #d5dbe3;
-  font-size: 12.5px;
-  padding: 7px 9px;
+.sp-ht-preview-table th {
+  background: var(--accent-navy) !important;
+  color: #ffffff !important;
+  border: 1px solid #1b365d;
+  font-size: 11px;
+  padding: 7px 8px;
 }
 
-.sp-ht-session-sub {
-  font-size: 11px;
-  font-weight: 600;
-  color: #4b5563;
+.sp-ht-preview-table td {
+  border: 1px solid #cbd5e1;
+  font-size: 12px;
+  padding: 7px 8px;
+}
+
+.sp-ht-preview-table tbody tr:nth-child(even) td {
+  background: #f9fafb;
+}
+
+.sp-ht-date-col {
+  white-space: nowrap;
+}
+
+.sp-ht-sess-pill {
+  display: inline-block;
+  margin-left: 6px;
+  padding: 1px 6px;
+  font-size: 10.5px;
+  font-weight: 700;
+  color: var(--accent-navy);
+  background: #e8eef6;
+  border: 1px solid #cbd5e1;
+  border-radius: 3px;
 }
 
 .sp-ht-seat-col {
@@ -2807,36 +2861,13 @@ code {
 
 .sp-ht-sign-cell {
   width: 115px;
-  height: 30px;
-}
-
-.sp-ht-instructions {
-  margin-top: 14px;
-  border-top: 1px solid #e5e7eb;
-  padding-top: 10px;
-}
-
-.sp-ht-instructions h3 {
-  margin: 0 0 6px;
-  font-size: 12.5px;
-  font-weight: 700;
-  color: var(--accent-navy);
-  text-transform: uppercase;
-}
-
-.sp-ht-instructions ol {
-  margin: 0;
-  padding-left: 18px;
-  font-size: 12.5px;
-  color: #374151;
-  line-height: 1.5;
+  height: 28px;
 }
 
 .sp-ht-signatures {
   display: flex;
   justify-content: space-between;
-  margin-top: auto;
-  padding-top: 40px;
+  margin-top: 46px;
   gap: 16px;
 }
 
