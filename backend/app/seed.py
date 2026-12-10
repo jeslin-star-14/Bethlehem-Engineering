@@ -345,83 +345,107 @@ def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hostel
                 )
             )
 
-    has_results = db.scalar(
-        select(ExamResult.id).where(ExamResult.student_id == profile.id).limit(1)
-    )
-    if not has_results:
-        if profile.department.startswith("Computer Science"):
-            result_rows = [
-                (3, "End Semester", "CS301", "Data Structures", 4, 46, 44, 90, 100, "O", "PASS"),
-                (3, "End Semester", "CS302", "Digital Logic & Computer Design", 3, 41, 40, 81, 100, "A+", "PASS"),
-                (3, "End Semester", "CS303", "Discrete Mathematics", 4, 39, 38, 77, 100, "A", "PASS"),
-                (3, "End Semester", "CS304", "Object Oriented Programming", 3, 45, 42, 87, 100, "A+", "PASS"),
-                (4, "Internal Assessment", "CS401", "Operating Systems", 4, 44, 43, 87, 100, "A+", "PASS"),
-                (4, "Internal Assessment", "CS402", "Database Management Systems", 4, 42, 39, 81, 100, "A+", "PASS"),
-                (4, "Internal Assessment", "CS403", "Computer Networks", 3, 40, 36, 76, 100, "A", "PASS"),
-                (4, "Internal Assessment", "CS404", "Design & Analysis of Algorithms", 4, 38, 35, 73, 100, "B+", "PASS"),
-            ]
-        else:
-            result_rows = [
-                (1, "End Semester", "MA101", "Engineering Mathematics I", 4, 43, 41, 84, 100, "A+", "PASS"),
-                (2, "Internal Assessment", "EC201", "Electronic Circuits", 4, 41, 38, 79, 100, "A", "PASS"),
-                (2, "Internal Assessment", "EC202", "Signals & Systems", 4, 44, 40, 84, 100, "A+", "PASS"),
-            ]
-        for sem, exam_type, code, name, credits, internal, external, total, max_m, grade, r_status in result_rows:
-            db.add(
-                ExamResult(
-                    student_id=profile.id,
-                    semester=sem,
-                    exam_type=exam_type,
-                    subject_code=code,
-                    subject_name=name,
-                    credits=credits,
-                    internal_marks=internal,
-                    external_marks=external,
-                    total_marks=total,
-                    max_marks=max_m,
-                    grade=grade,
-                    result_status=r_status,
-                )
-            )
+    if profile.department.startswith("Computer Science"):
+        result_rows = [
+            (1, "End Semester", "MA101", "Engineering Mathematics I", 4, 44, 42, 86, 100, "A+", "PASS"),
+            (1, "End Semester", "PH101", "Engineering Physics", 3, 41, 38, 79, 100, "A", "PASS"),
+            (1, "End Semester", "CS101", "Problem Solving & Python", 4, 47, 45, 92, 100, "O", "PASS"),
+            (2, "End Semester", "MA201", "Discrete Structures & Algebra", 4, 43, 40, 83, 100, "A+", "PASS"),
+            (2, "End Semester", "CS201", "Computer Organization", 4, 42, 39, 81, 100, "A+", "PASS"),
+            (2, "End Semester", "CS202", "Programming in C", 3, 45, 41, 86, 100, "A+", "PASS"),
+            (3, "End Semester", "CS301", "Data Structures", 4, 46, 44, 90, 100, "O", "PASS"),
+            (3, "End Semester", "CS302", "Digital Logic & Computer Design", 3, 41, 40, 81, 100, "A+", "PASS"),
+            (3, "End Semester", "CS303", "Discrete Mathematics", 4, 39, 38, 77, 100, "A", "PASS"),
+            (3, "End Semester", "CS304", "Object Oriented Programming", 3, 45, 42, 87, 100, "A+", "PASS"),
+            (4, "Internal Assessment", "CS401", "Operating Systems", 4, 44, 43, 87, 100, "A+", "PASS"),
+            (4, "Internal Assessment", "CS402", "Database Management Systems", 4, 42, 39, 81, 100, "A+", "PASS"),
+            (4, "Internal Assessment", "CS403", "Computer Networks", 3, 40, 36, 76, 100, "A", "PASS"),
+            (4, "Internal Assessment", "CS404", "Design & Analysis of Algorithms", 4, 38, 35, 73, 100, "B+", "PASS"),
+        ]
+    else:
+        result_rows = [
+            (1, "End Semester", "MA101", "Engineering Mathematics I", 4, 43, 41, 84, 100, "A+", "PASS"),
+            (2, "Internal Assessment", "EC201", "Electronic Circuits", 4, 41, 38, 79, 100, "A", "PASS"),
+            (2, "Internal Assessment", "EC202", "Signals & Systems", 4, 44, 40, 84, 100, "A+", "PASS"),
+        ]
 
-    has_internal_marks = db.scalar(
-        select(StudentInternalMark.id)
-        .where(StudentInternalMark.student_id == profile.id)
-        .limit(1)
-    )
-    if not has_internal_marks:
-        if profile.department.startswith("Computer Science"):
-            internal_rows = [
-                (4, "Internal 1", "CS401", "Operating Systems", 44, "Dr. Priya Krishnan"),
-                (4, "Internal 1", "CS402", "Database Management Systems", 42, "Prof. Samuel John"),
-                (4, "Internal 1", "CS403", "Computer Networks", 40, "Ms. Anitha George"),
-                (4, "Internal 1", "CS404", "Design & Analysis of Algorithms", 38, "Dr. Reji Mathew"),
-                (4, "Internal 2", "CS401", "Operating Systems", 45, "Dr. Priya Krishnan"),
-                (4, "Internal 2", "CS402", "Database Management Systems", 43, "Prof. Samuel John"),
-                (3, "Internal 1", "CS301", "Data Structures", 46, "Dr. Reji Mathew"),
-                (3, "Internal 1", "CS302", "Digital Logic & Computer Design", 41, "Ms. Anitha George"),
-                (3, "Internal 1", "CS303", "Discrete Mathematics", 39, "Prof. Samuel John"),
-                (3, "Internal 1", "CS304", "Object Oriented Programming", 45, "Mr. Arun Jose"),
-            ]
-        else:
-            internal_rows = [
-                (2, "Internal 1", "EC201", "Electronic Circuits", 41, "Dr. Sunil Varma"),
-                (2, "Internal 1", "EC202", "Signals & Systems", 44, "Ms. Divya Thomas"),
-                (1, "Internal 1", "MA101", "Engineering Mathematics I", 43, "Dr. Robin Paul"),
-            ]
-        for sem, assess_name, code, name, marks, teacher in internal_rows:
-            db.add(
-                StudentInternalMark(
-                    student_id=profile.id,
-                    semester=sem,
-                    assessment_name=assess_name,
-                    subject_code=code,
-                    subject_name=name,
-                    marks_obtained=marks,
-                    max_marks=50,
-                    updated_by=teacher,
-                )
+    existing_result_keys = set(
+        db.execute(
+            select(ExamResult.semester, ExamResult.subject_code).where(
+                ExamResult.student_id == profile.id
             )
+        ).all()
+    )
+    for sem, exam_type, code, name, credits, internal, external, total, max_m, grade, r_status in result_rows:
+        if (sem, code) in existing_result_keys:
+            continue
+        db.add(
+            ExamResult(
+                student_id=profile.id,
+                semester=sem,
+                exam_type=exam_type,
+                subject_code=code,
+                subject_name=name,
+                credits=credits,
+                internal_marks=internal,
+                external_marks=external,
+                total_marks=total,
+                max_marks=max_m,
+                grade=grade,
+                result_status=r_status,
+            )
+        )
+
+    if profile.department.startswith("Computer Science"):
+        internal_rows = [
+            (4, "Internal 1", "CS401", "Operating Systems", 44, "Dr. Priya Krishnan"),
+            (4, "Internal 1", "CS402", "Database Management Systems", 42, "Prof. Samuel John"),
+            (4, "Internal 1", "CS403", "Computer Networks", 40, "Ms. Anitha George"),
+            (4, "Internal 1", "CS404", "Design & Analysis of Algorithms", 38, "Dr. Reji Mathew"),
+            (4, "Internal 2", "CS401", "Operating Systems", 45, "Dr. Priya Krishnan"),
+            (4, "Internal 2", "CS402", "Database Management Systems", 43, "Prof. Samuel John"),
+            (3, "Internal 1", "CS301", "Data Structures", 46, "Dr. Reji Mathew"),
+            (3, "Internal 1", "CS302", "Digital Logic & Computer Design", 41, "Ms. Anitha George"),
+            (3, "Internal 1", "CS303", "Discrete Mathematics", 39, "Prof. Samuel John"),
+            (3, "Internal 1", "CS304", "Object Oriented Programming", 45, "Mr. Arun Jose"),
+            (2, "Internal 1", "MA201", "Discrete Structures & Algebra", 43, "Dr. Reji Mathew"),
+            (2, "Internal 1", "CS201", "Computer Organization", 42, "Dr. Priya Krishnan"),
+            (2, "Internal 1", "CS202", "Programming in C", 45, "Mr. Arun Jose"),
+            (1, "Internal 1", "MA101", "Engineering Mathematics I", 44, "Prof. Samuel John"),
+            (1, "Internal 1", "PH101", "Engineering Physics", 41, "Ms. Anitha George"),
+            (1, "Internal 1", "CS101", "Problem Solving & Python", 47, "Dr. Priya Krishnan"),
+        ]
+    else:
+        internal_rows = [
+            (2, "Internal 1", "EC201", "Electronic Circuits", 41, "Dr. Sunil Varma"),
+            (2, "Internal 1", "EC202", "Signals & Systems", 44, "Ms. Divya Thomas"),
+            (1, "Internal 1", "MA101", "Engineering Mathematics I", 43, "Dr. Robin Paul"),
+        ]
+
+    existing_internal_keys = set(
+        db.execute(
+            select(
+                StudentInternalMark.semester,
+                StudentInternalMark.assessment_name,
+                StudentInternalMark.subject_code,
+            ).where(StudentInternalMark.student_id == profile.id)
+        ).all()
+    )
+    for sem, assess_name, code, name, marks, teacher in internal_rows:
+        if (sem, assess_name, code) in existing_internal_keys:
+            continue
+        db.add(
+            StudentInternalMark(
+                student_id=profile.id,
+                semester=sem,
+                assessment_name=assess_name,
+                subject_code=code,
+                subject_name=name,
+                marks_obtained=marks,
+                max_marks=50,
+                updated_by=teacher,
+            )
+        )
 
     has_leaves = db.scalar(
         select(LeaveApplication.id).where(LeaveApplication.student_id == profile.id).limit(1)

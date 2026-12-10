@@ -1347,6 +1347,10 @@ type ExamSubTab =
   | 'hall_ticket'
   | 'practical_mark';
 
+function _formatSemesterOption(sem: number): string {
+  return `${sem % 2 === 0 ? 'Even Sem' : 'Odd Sem'} (Sem ${sem})`;
+}
+
 function ExamResultSection({ token }: { token: string }) {
   const [data, setData] = useState<StudentExamResultsData | null>(null);
   const [subTab, setSubTab] = useState<ExamSubTab>(() => {
@@ -1420,7 +1424,7 @@ function ExamResultSection({ token }: { token: string }) {
               <option value="ALL">All Semesters</option>
               {data.available_semesters.map((sem) => (
                 <option key={sem} value={String(sem)}>
-                  Semester {sem}
+                  {_formatSemesterOption(sem)}
                 </option>
               ))}
             </select>
@@ -1529,7 +1533,7 @@ function ExamResultSection({ token }: { token: string }) {
               >
                 {internalSemOptions.map((sem) => (
                   <option key={sem} value={sem}>
-                    Semester {sem}
+                    {_formatSemesterOption(sem)}
                   </option>
                 ))}
               </select>

@@ -519,7 +519,7 @@ export function FacultyPortalView({
                   >
                     {semOptions.map((s) => (
                       <option key={s} value={s}>
-                        Semester {s}
+                        {s % 2 === 0 ? 'Even Sem' : 'Odd Sem'} (Sem {s})
                       </option>
                     ))}
                   </select>
@@ -773,7 +773,7 @@ export function FacultyPortalView({
                     >
                       {semOptions.map((s) => (
                         <option key={s} value={s}>
-                          Semester {s}
+                          {s % 2 === 0 ? 'Even Sem' : 'Odd Sem'} (Sem {s})
                         </option>
                       ))}
                     </select>
@@ -970,7 +970,7 @@ export function FacultyPortalView({
                   >
                     {semOptions.map((s) => (
                       <option key={s} value={s}>
-                        Semester {s}
+                        {s % 2 === 0 ? 'Even Sem' : 'Odd Sem'} (Sem {s})
                       </option>
                     ))}
                   </select>

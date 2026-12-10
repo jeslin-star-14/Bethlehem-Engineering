@@ -73,7 +73,7 @@ def test_student_dashboard_and_class_attendance(client: TestClient):
     assert d["reg_no"] == "BET24CS001"
     assert d["total_classes"] >= 10
     assert d["overall_percentage"] > 0
-    assert d["credits_earned"] == 29
+    assert d["credits_earned"] == 51
     assert d["total_arrears"] == 0
     assert "photo_url" in d
     assert "Mon" in d["timetable"]
@@ -207,6 +207,8 @@ def test_exam_results_leave_feedback_and_rbac(client: TestClient):
     rdata = results.json()
     assert rdata["selected_semester"] == 4
     assert rdata["cgpa"] > 0
+    assert rdata["available_semesters"] == [4, 3, 2, 1]
+    assert rdata["internal_semesters"] == [4, 3, 2, 1]
     assert all(row["semester"] == 4 for row in rdata["results"])
     assert len(rdata["internal_seating"]) >= 3
     assert len(rdata["internal_marks"]) >= 4
