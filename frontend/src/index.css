@@ -2726,15 +2726,22 @@ code {
 }
 
 .sp-ht-modal-box {
-  width: min(860px, 95vw);
-  max-height: 90vh;
+  width: min(230mm, 95vw);
+  max-height: 92vh;
 }
 
 .sp-ht-sheet {
+  width: 100%;
+  max-width: 210mm;
+  min-height: 297mm;
+  margin: 0 auto;
   border: 1.5px solid var(--accent-navy);
-  border-radius: 4px;
-  padding: 18px 20px;
+  border-radius: 2px;
+  padding: 14mm 15mm;
   background: #ffffff;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
 }
 
 .sp-ht-banner {
@@ -2821,7 +2828,8 @@ code {
 .sp-ht-signatures {
   display: flex;
   justify-content: space-between;
-  margin-top: 32px;
+  margin-top: auto;
+  padding-top: 40px;
   gap: 16px;
 }
 
@@ -2962,6 +2970,11 @@ code {
 
   .sp-ht-profile-row {
     flex-direction: column-reverse;
+  }
+
+  .sp-ht-sheet {
+    min-height: auto;
+    padding: 14px;
   }
 
   .sp-ht-signatures {

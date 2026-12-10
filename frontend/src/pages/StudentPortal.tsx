@@ -1422,8 +1422,9 @@ function _buildHallTicketHtml(ht: HallTicketDetails, origin: string): string {
 <meta charset="utf-8" />
 <title>Hall Ticket - ${_escapeHtml(ht.reg_no)}</title>
 <style>
-  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; margin: 24px; }
-  .sheet { max-width: 860px; margin: 0 auto; border: 1.5px solid #1b365d; padding: 20px 24px; }
+  @page { size: A4 portrait; margin: 12mm; }
+  body { font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; margin: 0; padding: 12mm 0; background: #e5e7eb; }
+  .sheet { width: 210mm; min-height: 297mm; max-width: 100%; margin: 0 auto; background: #ffffff; border: 1.5px solid #1b365d; padding: 14mm 15mm; box-sizing: border-box; display: flex; flex-direction: column; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12); }
   .banner { display: flex; align-items: center; gap: 16px; border-bottom: 2px solid #1b365d; padding-bottom: 12px; margin-bottom: 16px; }
   .banner img { width: 64px; height: 64px; object-fit: contain; }
   .banner-text h1 { margin: 0; font-size: 19px; color: #1b365d; letter-spacing: 0.03em; text-transform: uppercase; }
@@ -1445,9 +1446,9 @@ function _buildHallTicketHtml(ht: HallTicketDetails, origin: string): string {
   .instr { margin-top: 16px; border-top: 1px solid #e2e8f0; padding-top: 10px; }
   .instr h3 { margin: 0 0 6px; font-size: 12.5px; text-transform: uppercase; color: #1b365d; }
   .instr ol { margin: 0; padding-left: 18px; font-size: 12px; color: #374151; line-height: 1.5; }
-  .sigs { display: flex; justify-content: space-between; margin-top: 38px; padding-top: 10px; font-size: 12.5px; font-weight: 600; color: #1f2937; }
+  .sigs { display: flex; justify-content: space-between; margin-top: auto; padding-top: 40px; font-size: 12.5px; font-weight: 600; color: #1f2937; }
   .sig-col { text-align: center; min-width: 190px; border-top: 1px solid #6b7280; padding-top: 6px; }
-  @media print { body { margin: 0; } .sheet { border: 1.5px solid #1b365d; } }
+  @media print { body { margin: 0; padding: 0; background: #ffffff; } .sheet { width: 100%; min-height: 273mm; box-shadow: none; border: 1.5px solid #1b365d; page-break-after: avoid; } }
 </style>
 </head>
 <body>
