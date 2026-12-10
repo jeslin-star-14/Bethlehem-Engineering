@@ -930,11 +930,9 @@ function ClassAttendanceSection({ token }: { token: string }) {
   });
   const startDay = weekDays[0].dateObj;
   const endDay = weekDays[6].dateObj;
-  const weekRangeLabel = `${String(startDay.getDate()).padStart(2, '0')} ${
-    CALENDAR_SHORT_MONTHS[startDay.getMonth()]
-  } – ${String(endDay.getDate()).padStart(2, '0')} ${
-    CALENDAR_SHORT_MONTHS[endDay.getMonth()]
-  } ${endDay.getFullYear()}`;
+  const weekRangeLabel = `${String(startDay.getDate()).padStart(2, '0')} ${CALENDAR_SHORT_MONTHS[startDay.getMonth()]
+    } – ${String(endDay.getDate()).padStart(2, '0')} ${CALENDAR_SHORT_MONTHS[endDay.getMonth()]
+    } ${endDay.getFullYear()}`;
   const liveClockLabel = `${_formatCalendarDayHeader(now)} ${now.getFullYear()} · ${now.toLocaleTimeString(
     [],
     {
@@ -1588,11 +1586,7 @@ function ExamResultSection({ token }: { token: string }) {
                   <th>Code</th>
                   <th>Subject</th>
                   <th>Credits</th>
-                  <th>Internal</th>
-                  <th>External</th>
-                  <th>Total</th>
                   <th>Grade</th>
-                  <th>Result</th>
                 </tr>
               </thead>
               <tbody>
@@ -1605,16 +1599,13 @@ function ExamResultSection({ token }: { token: string }) {
                       <td className="sp-mono">{r.subject_code}</td>
                       <td>{r.subject_name}</td>
                       <td className="sp-num">{r.credits}</td>
-                      <td className="sp-num">{r.internal_marks} / 50</td>
-                      <td className="sp-num">{r.external_marks} / 50</td>
                       <td className="sp-num">
-                        <strong>
-                          {r.total_marks} / {r.max_marks}
-                        </strong>
-                      </td>
-                      <td className="sp-num">{r.grade}</td>
-                      <td>
-                        <StatusText value={r.result_status} />
+                        <span
+                          className={`sp-grade-circle ${isArrear ? 'fail' : 'pass'}`}
+                          title={r.result_status}
+                        >
+                          {r.grade}
+                        </span>
                       </td>
                     </tr>
                   );

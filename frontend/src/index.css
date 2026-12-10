@@ -1862,6 +1862,30 @@ code {
   color: #1d4ed8;
 }
 
+.sp-grade-circle {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  font-size: 12.5px;
+  font-weight: 700;
+  line-height: 1;
+}
+
+.sp-grade-circle.pass {
+  background: #dcfce7;
+  color: #166534;
+  border: 1px solid #bbf7d0;
+}
+
+.sp-grade-circle.fail {
+  background: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fecaca;
+}
+
 .sp-att-legend {
   display: flex;
   flex-wrap: wrap;
