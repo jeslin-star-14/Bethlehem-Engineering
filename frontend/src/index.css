@@ -2932,6 +2932,10 @@ code {
   font-size: 13.5px;
 }
 
+.sp-receipt-meta {
+  margin-bottom: 14px;
+}
+
 @media (max-width: 640px) {
   .sp-fees-highlight-grid {
     grid-template-columns: 1fr;

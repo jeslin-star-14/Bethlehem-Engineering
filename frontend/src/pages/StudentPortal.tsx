@@ -2556,6 +2556,9 @@ function FeesSection({ token }: { token: string }) {
   const [data, setData] = useState<StudentFeesData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [payNotice, setPayNotice] = useState<string | null>(null);
+  const [previewTx, setPreviewTx] = useState<StudentFeesData['fee_transactions'][number] | null>(
+    null
+  );
 
   useEffect(() => {
     studentApi
@@ -2568,17 +2571,14 @@ function FeesSection({ token }: { token: string }) {
   if (!data) return <PortalLoadingCard label="Loading fee ledger..." />;
 
   const transactions = data.fee_transactions || [];
+  const studentMeta = {
+    name: session?.user.full_name || 'Student',
+    regNo: session?.user.student_profile?.reg_no || 'N/A',
+    department: session?.user.student_profile?.department || 'Engineering',
+  };
+
   const handleDownloadReceipt = (tx: StudentFeesData['fee_transactions'][number]) => {
-    const html = _buildFeeReceiptHtml(
-      tx,
-      data,
-      {
-        name: session?.user.full_name || 'Student',
-        regNo: session?.user.student_profile?.reg_no || 'N/A',
-        department: session?.user.student_profile?.department || 'Engineering',
-      },
-      window.location.origin
-    );
+    const html = _buildFeeReceiptHtml(tx, data, studentMeta, window.location.origin);
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -2665,14 +2665,24 @@ function FeesSection({ token }: { token: string }) {
                     <td className="sp-num">₹{tx.amount_inr.toLocaleString('en-IN')}</td>
                     <td>
                       {canDownload ? (
-                        <button
-                          type="button"
-                          className="sp-day-btn sp-ht-action-btn"
-                          onClick={() => handleDownloadReceipt(tx)}
-                        >
-                          <Download size={13} />
-                          <span>Download</span>
-                        </button>
+                        <div className="sp-ht-actions">
+                          <button
+                            type="button"
+                            className="sp-day-btn sp-ht-action-btn"
+                            onClick={() => setPreviewTx(tx)}
+                          >
+                            <Eye size={13} />
+                            <span>Preview</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="btn-admin-dark sp-btn sp-ht-action-btn"
+                            onClick={() => handleDownloadReceipt(tx)}
+                          >
+                            <Download size={13} />
+                            <span>Download</span>
+                          </button>
+                        </div>
                       ) : (
                         <span className="fp-empty-hint">—</span>
                       )}
@@ -2691,6 +2701,134 @@ function FeesSection({ token }: { token: string }) {
           </table>
         </div>
       </div>
+
+      {previewTx && (
+        <div
+          className="sp-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="sp-receipt-preview-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPreviewTx(null);
+          }}
+        >
+          <div className="sp-modal-box sp-ht-modal-box">
+            <div className="sp-modal-header">
+              <div className="sp-modal-title-wrap">
+                <h2 id="sp-receipt-preview-title">Fee Receipt Preview</h2>
+              </div>
+              <button
+                type="button"
+                className="sp-drawer-close"
+                onClick={() => setPreviewTx(null)}
+                aria-label="Close fee receipt preview"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="sp-modal-body">
+              <div className="sp-ht-sheet">
+                <div className="sp-ht-banner">
+                  <img src="/college-logo.png" alt="College Crest" className="sp-ht-logo" />
+                  <div className="sp-ht-banner-center">
+                    <div className="sp-ht-clg-name">
+                      {BRAND_CONFIG.institutionName} College of {BRAND_CONFIG.institutionSubtitle}
+                    </div>
+                    <div className="sp-ht-session">
+                      Office of Accounts &amp; Finance · Official Fee Receipt
+                    </div>
+                  </div>
+                </div>
+
+                <div className="sp-ht-doc-strip">
+                  <span>Receipt No: {previewTx.receipt_no}</span>
+                  <span className="sp-ht-doc-sess">Date &amp; Time: {previewTx.date_time}</span>
+                </div>
+
+                <div className="sp-inline-kv-list sp-receipt-meta">
+                  <div className="sp-inline-kv-row">
+                    <span className="sp-inline-k">Student Name</span>
+                    <span className="sp-inline-sep">:</span>
+                    <span className="sp-inline-v">{studentMeta.name}</span>
+                  </div>
+                  <div className="sp-inline-kv-row">
+                    <span className="sp-inline-k">Register Number</span>
+                    <span className="sp-inline-sep">:</span>
+                    <span className="sp-inline-v sp-mono">{studentMeta.regNo}</span>
+                  </div>
+                  <div className="sp-inline-kv-row">
+                    <span className="sp-inline-k">Department</span>
+                    <span className="sp-inline-sep">:</span>
+                    <span className="sp-inline-v">{studentMeta.department}</span>
+                  </div>
+                  <div className="sp-inline-kv-row">
+                    <span className="sp-inline-k">Academic Year</span>
+                    <span className="sp-inline-sep">:</span>
+                    <span className="sp-inline-v">
+                      {data.academic_year} · Semester {data.semester}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="table-wrap">
+                  <table className="sp-table sp-ht-preview-table">
+                    <thead>
+                      <tr>
+                        <th>Particulars / Fee Title</th>
+                        <th>Status</th>
+                        <th className="sp-num">Amount Paid (INR)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr>
+                        <td>{previewTx.title}</td>
+                        <td>
+                          <StatusText value={previewTx.status} />
+                        </td>
+                        <td className="sp-num">
+                          ₹{previewTx.amount_inr.toLocaleString('en-IN')}
+                        </td>
+                      </tr>
+                    </tbody>
+                    <tfoot>
+                      <tr className="sp-fee-total-foot">
+                        <td colSpan={2}>Total Receipt Amount</td>
+                        <td className="sp-num">
+                          ₹{previewTx.amount_inr.toLocaleString('en-IN')}
+                        </td>
+                      </tr>
+                    </tfoot>
+                  </table>
+                </div>
+
+                <div className="sp-ht-signatures">
+                  <div className="sp-ht-sig-col">Remitter Signature</div>
+                  <div className="sp-ht-sig-col">Accounts Officer / Cashier</div>
+                </div>
+              </div>
+            </div>
+
+            <div className="sp-modal-footer">
+              <button
+                type="button"
+                className="sp-day-btn"
+                onClick={() => setPreviewTx(null)}
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                className="btn-admin-dark sp-btn sp-ht-action-btn"
+                onClick={() => handleDownloadReceipt(previewTx)}
+              >
+                <Download size={14} />
+                <span>Download Receipt</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }
