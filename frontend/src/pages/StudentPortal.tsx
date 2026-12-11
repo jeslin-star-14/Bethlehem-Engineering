@@ -2531,10 +2531,7 @@ function FeesSection({ token }: { token: string }) {
       </div>
 
       <div className="sp-panel">
-        <div className="sp-panel-head-row">
-          <h2 className="sp-panel-title">Fee Details &amp; Receipts</h2>
-          <span className="sp-residence-tag">{data.hostel_fee_status}</span>
-        </div>
+        <h2 className="sp-panel-title">Fee Details &amp; Receipts</h2>
         <div className="table-wrap">
           <table className="sp-table">
             <thead>
