@@ -1265,13 +1265,6 @@ def get_student_fees(
                 "amount_inr": 25000,
                 "status": "Paid",
             },
-            {
-                "date_time": "Due · 31 Dec 2026",
-                "receipt_no": "—",
-                "title": "University Exam Fees",
-                "amount_inr": balance_inr,
-                "status": "Due",
-            },
         ],
     )
 

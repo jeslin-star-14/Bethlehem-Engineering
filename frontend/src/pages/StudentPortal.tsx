@@ -2562,7 +2562,9 @@ function FeesSection({ token }: { token: string }) {
   if (error) return <div className="form-error">{error}</div>;
   if (!data) return <PortalLoadingCard label="Loading fee ledger..." />;
 
-  const transactions = data.fee_transactions || [];
+  const paidTransactions = (data.fee_transactions || []).filter(
+    (tx) => tx.status.toLowerCase() === 'paid' && tx.receipt_no !== '—'
+  );
   const studentMeta = {
     name: session?.user.full_name || 'Student',
     regNo: session?.user.student_profile?.reg_no || 'N/A',
@@ -2644,9 +2646,14 @@ function FeesSection({ token }: { token: string }) {
               </tr>
             </thead>
             <tbody>
-              {transactions.map((tx) => {
-                const canDownload = tx.status.toLowerCase() === 'paid' && tx.receipt_no !== '—';
-                return (
+              {paidTransactions.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="sp-empty-cell">
+                    No paid fee receipts recorded yet.
+                  </td>
+                </tr>
+              ) : (
+                paidTransactions.map((tx) => (
                   <tr key={`${tx.date_time}-${tx.receipt_no}-${tx.title}`}>
                     <td className="sp-num">{tx.date_time}</td>
                     <td className="sp-mono">{tx.receipt_no}</td>
@@ -2656,30 +2663,19 @@ function FeesSection({ token }: { token: string }) {
                     </td>
                     <td className="sp-num">₹{tx.amount_inr.toLocaleString('en-IN')}</td>
                     <td>
-                      {canDownload ? (
-                        <button
-                          type="button"
-                          className="sp-day-btn sp-ht-action-btn"
-                          onClick={() => setPreviewTx(tx)}
-                        >
-                          <Download size={13} />
-                          <span>Download</span>
-                        </button>
-                      ) : (
-                        <span className="fp-empty-hint">—</span>
-                      )}
+                      <button
+                        type="button"
+                        className="sp-day-btn sp-ht-action-btn"
+                        onClick={() => setPreviewTx(tx)}
+                      >
+                        <Download size={13} />
+                        <span>Download</span>
+                      </button>
                     </td>
                   </tr>
-                );
-              })}
+                ))
+              )}
             </tbody>
-            <tfoot>
-              <tr className="sp-fee-total-foot">
-                <td colSpan={4}>Total Amount Paid</td>
-                <td className="sp-num">₹{data.paid_inr.toLocaleString('en-IN')}</td>
-                <td />
-              </tr>
-            </tfoot>
           </table>
         </div>
       </div>
