@@ -15,6 +15,8 @@ export interface StudentProfile {
   hostel_room_no?: string | null;
   warden_contact?: string | null;
   photo_url?: string | null;
+  scholarship_amount_inr?: number;
+  scholarship_scheme?: string | null;
   parent_access_enabled: boolean;
   student_status: string;
 }
@@ -125,6 +127,8 @@ export interface AdminCreateStudentPayload {
   guardian_name?: string;
   guardian_phone?: string;
   guardian_email?: string;
+  scholarship_amount_inr?: number;
+  scholarship_scheme?: string;
   parent_access_enabled: boolean;
   dev_password?: string;
 }

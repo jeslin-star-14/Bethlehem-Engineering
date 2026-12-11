@@ -2906,6 +2906,10 @@ code {
   color: #15803d;
 }
 
+.sp-fee-scholarship-none .sp-fee-highlight-value {
+  color: #374151;
+}
+
 .sp-fee-highlight-label {
   font-size: 12px;
   font-weight: 600;

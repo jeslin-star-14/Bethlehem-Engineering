@@ -152,6 +152,12 @@ def create_student(
         hostel_name=payload.hostel_name.strip() if payload.hostel_name else None,
         hostel_room_no=payload.hostel_room_no.strip() if payload.hostel_room_no else None,
         warden_contact=payload.warden_contact.strip() if payload.warden_contact else None,
+        scholarship_amount_inr=payload.scholarship_amount_inr,
+        scholarship_scheme=(
+            payload.scholarship_scheme.strip()
+            if payload.scholarship_scheme and payload.scholarship_amount_inr > 0
+            else None
+        ),
         parent_access_enabled=payload.parent_access_enabled,
         student_status="ACTIVE",
     )
@@ -228,6 +234,12 @@ def update_student(
         profile.warden_contact = payload.warden_contact.strip()
     if payload.photo_url is not None:
         profile.photo_url = payload.photo_url.strip() or None
+    if payload.scholarship_amount_inr is not None:
+        profile.scholarship_amount_inr = payload.scholarship_amount_inr
+        if payload.scholarship_amount_inr == 0:
+            profile.scholarship_scheme = None
+    if payload.scholarship_scheme is not None and profile.scholarship_amount_inr > 0:
+        profile.scholarship_scheme = payload.scholarship_scheme.strip() or None
     if payload.parent_access_enabled is not None:
         profile.parent_access_enabled = payload.parent_access_enabled
     if payload.student_status is not None:

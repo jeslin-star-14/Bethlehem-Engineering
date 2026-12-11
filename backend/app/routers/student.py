@@ -1222,13 +1222,11 @@ def get_student_fees(
     total_inr = tuition_inr + exam_lab_inr
     paid_inr = 35000
     balance_inr = total_inr - paid_inr
-    quota_text = (sp.admission_quota or "").lower()
-    is_govt_quota = "government" in quota_text or "tnea" in quota_text or "counselling" in quota_text
-    scholarship_inr = 15000 if is_govt_quota else 10000
+    scholarship_inr = max(0, int(sp.scholarship_amount_inr or 0))
     scholarship_scheme = (
-        "Government Quota / First Graduate Scholarship"
-        if is_govt_quota
-        else "Institutional Merit Scholarship"
+        (sp.scholarship_scheme or "").strip() or "Scholarship Assigned"
+        if scholarship_inr > 0
+        else "No Scholarship Availed"
     )
 
     return StudentFeesResponse(

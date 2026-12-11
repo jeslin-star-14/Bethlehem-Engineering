@@ -373,6 +373,37 @@ def test_exam_results_leave_feedback_and_rbac(client: TestClient):
     fdata = fees.json()
     assert fdata["tuition_and_exam_fee_inr"] == 48500
     assert fdata["balance_due_inr"] == 13500
+    assert fdata["scholarship_amount_inr"] == 0
+    assert all(tx["status"] == "Paid" for tx in fdata["fee_transactions"])
+
+    # Admission Office assigns scholarship -> reflected immediately on student fees
+    adm_login = client.post(
+        "/api/v1/auth/admin/login",
+        json={"username": "student.affairs", "password": "Affairs@2026"},
+    )
+    assert adm_login.status_code == 200, adm_login.text
+    adm_headers = {"Authorization": f"Bearer {adm_login.json()['access_token']}"}
+    sch_set = client.patch(
+        "/api/v1/admin/students/BET24CS001",
+        headers=adm_headers,
+        json={
+            "scholarship_amount_inr": 15000,
+            "scholarship_scheme": "First Graduate Scholarship",
+        },
+    )
+    assert sch_set.status_code == 200, sch_set.text
+    fees_after = client.get("/api/v1/student/fees", headers=headers).json()
+    assert fees_after["scholarship_amount_inr"] == 15000
+    assert fees_after["scholarship_scheme"] == "First Graduate Scholarship"
+
+    # Reset back to 0 when cleared by Admission Office
+    sch_clear = client.patch(
+        "/api/v1/admin/students/BET24CS001",
+        headers=adm_headers,
+        json={"scholarship_amount_inr": 0},
+    )
+    assert sch_clear.status_code == 200, sch_clear.text
+    assert client.get("/api/v1/student/fees", headers=headers).json()["scholarship_amount_inr"] == 0
 
     leave_res = client.post(
         "/api/v1/student/leaves",

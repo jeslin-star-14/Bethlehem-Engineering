@@ -112,6 +112,8 @@ class StudentProfile(Base):
     hostel_room_no: Mapped[str | None] = mapped_column(String(40), nullable=True)
     warden_contact: Mapped[str | None] = mapped_column(String(120), nullable=True)
     photo_url: Mapped[str | None] = mapped_column(Text, nullable=True)
+    scholarship_amount_inr: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    scholarship_scheme: Mapped[str | None] = mapped_column(String(200), nullable=True)
     parent_access_enabled: Mapped[bool] = mapped_column(Boolean, default=True, nullable=False)
     student_status: Mapped[str] = mapped_column(String(40), default="ACTIVE", nullable=False)
 

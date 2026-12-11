@@ -2615,18 +2615,22 @@ function FeesSection({ token }: { token: string }) {
           <strong className="sp-fee-highlight-value">
             ₹{data.balance_due_inr.toLocaleString('en-IN')}
           </strong>
-          <span className="sp-fee-highlight-sub">
-            Due Date: {data.due_date} · {data.payment_status}
-          </span>
+          <span className="sp-fee-highlight-sub">{data.payment_status}</span>
         </div>
 
-        <div className="sp-fee-highlight-card sp-fee-scholarship">
+        <div
+          className={`sp-fee-highlight-card ${
+            data.scholarship_amount_inr > 0 ? 'sp-fee-scholarship' : 'sp-fee-scholarship-none'
+          }`}
+        >
           <span className="sp-fee-highlight-label">Scholarship Amount</span>
           <strong className="sp-fee-highlight-value">
             ₹{data.scholarship_amount_inr.toLocaleString('en-IN')}
           </strong>
           <span className="sp-fee-highlight-sub">
-            {data.scholarship_scheme || 'Institutional Concession Applied'}
+            {data.scholarship_amount_inr > 0
+              ? data.scholarship_scheme || 'Approved by Admission Office'
+              : 'No Scholarship Availed'}
           </span>
         </div>
       </div>
