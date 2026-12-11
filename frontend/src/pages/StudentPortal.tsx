@@ -2469,7 +2469,6 @@ function ApplyLeaveSection({ token }: { token: string }) {
 
 function _buildFeeReceiptHtml(
   tx: StudentFeesData['fee_transactions'][number],
-  fees: StudentFeesData,
   student: { name: string; regNo: string; department: string },
   origin: string
 ): string {
@@ -2498,8 +2497,6 @@ function _buildFeeReceiptHtml(
   table.items th { background: #1b365d; color: #ffffff; font-size: 11.5px; text-transform: uppercase; }
   table.items td.num, table.items th.num { text-align: right; }
   .total-row td { background: #f8fafc; font-weight: 700; color: #1b365d; }
-  .sigs { display: flex; justify-content: space-between; margin-top: 44px; font-size: 12px; font-weight: 600; color: #374151; }
-  .sig-col { min-width: 175px; border-top: 1px solid #6b7280; padding-top: 6px; text-align: center; }
   @media print { body { margin: 0; padding: 0; background: #ffffff; } .sheet { box-shadow: none; width: 100%; } }
 </style>
 </head>
@@ -2520,7 +2517,6 @@ function _buildFeeReceiptHtml(
       <tr><td class="k">Student Name</td><td>:</td><td class="v">${_escapeHtml(student.name)}</td></tr>
       <tr><td class="k">Register Number</td><td>:</td><td class="v mono">${_escapeHtml(student.regNo)}</td></tr>
       <tr><td class="k">Department</td><td>:</td><td class="v">${_escapeHtml(student.department)}</td></tr>
-      <tr><td class="k">Academic Year</td><td>:</td><td class="v">${_escapeHtml(fees.academic_year)} · Semester ${fees.semester}</td></tr>
     </table>
     <table class="items">
       <thead>
@@ -2542,10 +2538,6 @@ function _buildFeeReceiptHtml(
         </tr>
       </tbody>
     </table>
-    <div class="sigs">
-      <div class="sig-col">Remitter Signature</div>
-      <div class="sig-col">Accounts Officer / Cashier</div>
-    </div>
   </div>
 </body>
 </html>`;
@@ -2578,7 +2570,7 @@ function FeesSection({ token }: { token: string }) {
   };
 
   const handleDownloadReceipt = (tx: StudentFeesData['fee_transactions'][number]) => {
-    const html = _buildFeeReceiptHtml(tx, data, studentMeta, window.location.origin);
+    const html = _buildFeeReceiptHtml(tx, studentMeta, window.location.origin);
     const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
     const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
@@ -2752,13 +2744,6 @@ function FeesSection({ token }: { token: string }) {
                     <span className="sp-inline-sep">:</span>
                     <span className="sp-inline-v">{studentMeta.department}</span>
                   </div>
-                  <div className="sp-inline-kv-row">
-                    <span className="sp-inline-k">Academic Year</span>
-                    <span className="sp-inline-sep">:</span>
-                    <span className="sp-inline-v">
-                      {data.academic_year} · Semester {data.semester}
-                    </span>
-                  </div>
                 </div>
 
                 <div className="table-wrap">
@@ -2790,11 +2775,6 @@ function FeesSection({ token }: { token: string }) {
                       </tr>
                     </tfoot>
                   </table>
-                </div>
-
-                <div className="sp-ht-signatures">
-                  <div className="sp-ht-sig-col">Remitter Signature</div>
-                  <div className="sp-ht-sig-col">Accounts Officer / Cashier</div>
                 </div>
               </div>
             </div>
