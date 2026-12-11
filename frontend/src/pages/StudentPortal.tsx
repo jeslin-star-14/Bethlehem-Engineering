@@ -2665,24 +2665,14 @@ function FeesSection({ token }: { token: string }) {
                     <td className="sp-num">₹{tx.amount_inr.toLocaleString('en-IN')}</td>
                     <td>
                       {canDownload ? (
-                        <div className="sp-ht-actions">
-                          <button
-                            type="button"
-                            className="sp-day-btn sp-ht-action-btn"
-                            onClick={() => setPreviewTx(tx)}
-                          >
-                            <Eye size={13} />
-                            <span>Preview</span>
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-admin-dark sp-btn sp-ht-action-btn"
-                            onClick={() => handleDownloadReceipt(tx)}
-                          >
-                            <Download size={13} />
-                            <span>Download</span>
-                          </button>
-                        </div>
+                        <button
+                          type="button"
+                          className="sp-day-btn sp-ht-action-btn"
+                          onClick={() => setPreviewTx(tx)}
+                        >
+                          <Download size={13} />
+                          <span>Download</span>
+                        </button>
                       ) : (
                         <span className="fp-empty-hint">—</span>
                       )}
