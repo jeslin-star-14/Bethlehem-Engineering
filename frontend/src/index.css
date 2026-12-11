@@ -2741,6 +2741,11 @@ code {
   box-sizing: border-box;
 }
 
+.sp-receipt-a4-sheet {
+  min-height: 297mm;
+  padding: 14mm 15mm;
+}
+
 .sp-ht-banner {
   display: flex;
   align-items: center;

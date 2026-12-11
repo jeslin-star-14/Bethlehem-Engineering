@@ -2479,13 +2479,14 @@ function _buildFeeReceiptHtml(
 <meta charset="utf-8" />
 <title>Fee Receipt - ${_escapeHtml(tx.receipt_no)}</title>
 <style>
-  @page { size: A4 portrait; margin: 14mm; }
-  body { font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; margin: 0; padding: 14mm 0; background: #e5e7eb; }
-  .sheet { width: 190mm; max-width: 100%; margin: 0 auto; background: #ffffff; border: 1.5px solid #1b365d; padding: 12mm 14mm; box-sizing: border-box; box-shadow: 0 6px 20px rgba(15, 23, 42, 0.1); }
+  @page { size: A4 portrait; margin: 12mm; }
+  body { font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; margin: 0; padding: 12mm 0; background: #e5e7eb; }
+  .sheet { width: 210mm; min-height: 297mm; max-width: 100%; margin: 0 auto; background: #ffffff; border: 1.5px solid #1b365d; padding: 14mm 15mm; box-sizing: border-box; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.12); page-break-inside: avoid; }
   .banner { display: flex; align-items: center; gap: 14px; border-bottom: 2px solid #1b365d; padding-bottom: 10px; margin-bottom: 12px; }
-  .banner img { width: 52px; height: 52px; object-fit: contain; }
-  .banner h1 { margin: 0; font-size: 17px; color: #1b365d; text-transform: uppercase; letter-spacing: 0.02em; }
-  .banner p { margin: 3px 0 0; font-size: 11.5px; color: #4b5563; font-weight: 600; }
+  .banner img { width: 54px; height: 54px; object-fit: contain; flex-shrink: 0; }
+  .banner-center { flex: 1; text-align: center; padding-right: 54px; }
+  .banner h1 { margin: 0; font-size: 18px; color: #1b365d; text-transform: uppercase; letter-spacing: 0.03em; }
+  .banner p { margin: 3px 0 0; font-size: 11.5px; color: #4b5563; font-weight: 600; letter-spacing: 0.05em; text-transform: uppercase; }
   .strip { background: #f8fafc; border: 1px solid #cbd5e1; border-left: 4px solid #1b365d; padding: 7px 12px; margin-bottom: 14px; display: flex; justify-content: space-between; font-size: 12px; font-weight: 700; color: #1b365d; }
   .meta-table { width: 100%; border-collapse: collapse; font-size: 13px; margin-bottom: 16px; }
   .meta-table td { padding: 5px 8px 5px 0; border-bottom: 1px solid #f1f5f9; }
@@ -2497,14 +2498,14 @@ function _buildFeeReceiptHtml(
   table.items th { background: #1b365d; color: #ffffff; font-size: 11.5px; text-transform: uppercase; }
   table.items td.num, table.items th.num { text-align: right; }
   .total-row td { background: #f8fafc; font-weight: 700; color: #1b365d; }
-  @media print { body { margin: 0; padding: 0; background: #ffffff; } .sheet { box-shadow: none; width: 100%; } }
+  @media print { body { margin: 0; padding: 0; background: #ffffff; } .sheet { box-shadow: none; width: 100%; min-height: 271mm; page-break-after: avoid; } }
 </style>
 </head>
 <body>
   <div class="sheet">
     <div class="banner">
       <img src="${_escapeHtml(logoSrc)}" alt="College Crest" />
-      <div>
+      <div class="banner-center">
         <h1>${_escapeHtml(BRAND_CONFIG.institutionName)} College of ${_escapeHtml(BRAND_CONFIG.institutionSubtitle)}</h1>
         <p>OFFICE OF ACCOUNTS &amp; FINANCE · OFFICIAL FEE RECEIPT</p>
       </div>
@@ -2710,7 +2711,7 @@ function FeesSection({ token }: { token: string }) {
             </div>
 
             <div className="sp-modal-body">
-              <div className="sp-ht-sheet">
+              <div className="sp-ht-sheet sp-receipt-a4-sheet">
                 <div className="sp-ht-banner">
                   <img src="/college-logo.png" alt="College Crest" className="sp-ht-logo" />
                   <div className="sp-ht-banner-center">
