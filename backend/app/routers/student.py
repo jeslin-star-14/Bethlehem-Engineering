@@ -1215,13 +1215,21 @@ def apply_leave(
 def get_student_fees(
     ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
 ) -> StudentFeesResponse:
-    """Return semester fee summary and particulars for the student."""
+    """Return semester fee summary, scholarship benefit, and receipt transactions for the student."""
     _user, sp = ctx
     tuition_inr = 38500
     exam_lab_inr = 10000
     total_inr = tuition_inr + exam_lab_inr
     paid_inr = 35000
     balance_inr = total_inr - paid_inr
+    quota_text = (sp.admission_quota or "").lower()
+    is_govt_quota = "government" in quota_text or "tnea" in quota_text or "counselling" in quota_text
+    scholarship_inr = 15000 if is_govt_quota else 10000
+    scholarship_scheme = (
+        "Government Quota / First Graduate Scholarship"
+        if is_govt_quota
+        else "Institutional Merit Scholarship"
+    )
 
     return StudentFeesResponse(
         semester=sp.semester,
@@ -1229,6 +1237,8 @@ def get_student_fees(
         tuition_and_exam_fee_inr=total_inr,
         paid_inr=paid_inr,
         balance_due_inr=balance_inr,
+        scholarship_amount_inr=scholarship_inr,
+        scholarship_scheme=scholarship_scheme,
         due_date="2026-12-31",
         hostel_fee_status=(
             f"Included in Semester {sp.semester} Hostel Ledger"
@@ -1239,6 +1249,29 @@ def get_student_fees(
         line_items=[
             {"particular": f"Semester {sp.semester} Tuition Fee", "amount_inr": tuition_inr, "status": "Paid ₹35,000"},
             {"particular": "Laboratory & University Exam Fee", "amount_inr": exam_lab_inr, "status": "Due"},
+        ],
+        fee_transactions=[
+            {
+                "date_time": "14 Aug 2026, 02:30 PM",
+                "receipt_no": "BIE/RCPT/2026/0894",
+                "title": "Laboratory & Practical Fee",
+                "amount_inr": 10000,
+                "status": "Paid",
+            },
+            {
+                "date_time": "08 Jul 2026, 10:15 AM",
+                "receipt_no": "BIE/RCPT/2026/0412",
+                "title": f"Semester {sp.semester} Tuition Fee",
+                "amount_inr": 25000,
+                "status": "Paid",
+            },
+            {
+                "date_time": "Due · 31 Dec 2026",
+                "receipt_no": "—",
+                "title": "University Exam Fees",
+                "amount_inr": balance_inr,
+                "status": "Due",
+            },
         ],
     )
 

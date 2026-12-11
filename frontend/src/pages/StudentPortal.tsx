@@ -2470,6 +2470,7 @@ function ApplyLeaveSection({ token }: { token: string }) {
 function FeesSection({ token }: { token: string }) {
   const [data, setData] = useState<StudentFeesData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [payNotice, setPayNotice] = useState<string | null>(null);
 
   useEffect(() => {
     studentApi
@@ -2481,66 +2482,89 @@ function FeesSection({ token }: { token: string }) {
   if (error) return <div className="form-error">{error}</div>;
   if (!data) return <PortalLoadingCard label="Loading fee ledger..." />;
 
+  const transactions = data.fee_transactions || [];
+
   return (
     <div className="sp-section-stack">
       <div className="sp-section-header">
         <div>
           <h1 className="sp-page-title">Fees</h1>
           <p className="sp-page-subtitle">
-            Academic Year {data.academic_year} · Semester {data.semester} fee ledger and payment status.
+            Academic Year {data.academic_year} · Semester {data.semester} fee summary and receipts.
           </p>
         </div>
-        <span className="sp-residence-tag">{data.payment_status}</span>
+        <button
+          type="button"
+          className="btn-admin-dark sp-btn"
+          onClick={() =>
+            setPayNotice(
+              'Online fee payment gateway details will be enabled once configured by the institution.'
+            )
+          }
+        >
+          Pay Fees
+        </button>
       </div>
 
-      <div className="sp-panel">
-        <h2 className="sp-panel-title">Semester {data.semester} Fee Summary</h2>
-        <div className="sp-detail-list">
-          <div className="sp-detail-row">
-            <span>Total Semester Fee</span>
-            <strong>₹{data.tuition_and_exam_fee_inr.toLocaleString('en-IN')}</strong>
-          </div>
-          <div className="sp-detail-row">
-            <span>Amount Paid</span>
-            <strong>₹{data.paid_inr.toLocaleString('en-IN')}</strong>
-          </div>
-          <div className="sp-detail-row">
-            <span>Balance Due</span>
-            <strong>₹{data.balance_due_inr.toLocaleString('en-IN')}</strong>
-          </div>
-          <div className="sp-detail-row">
-            <span>Payment Due Date</span>
-            <strong>{data.due_date}</strong>
-          </div>
-          <div className="sp-detail-row">
-            <span>Hostel Fee Ledger</span>
-            <strong>{data.hostel_fee_status}</strong>
-          </div>
+      {payNotice && <div className="info-banner">{payNotice}</div>}
+
+      <div className="sp-fees-highlight-grid">
+        <div className="sp-fee-highlight-card sp-fee-due">
+          <span className="sp-fee-highlight-label">Total Due</span>
+          <strong className="sp-fee-highlight-value">
+            ₹{data.balance_due_inr.toLocaleString('en-IN')}
+          </strong>
+          <span className="sp-fee-highlight-sub">
+            Due Date: {data.due_date} · {data.payment_status}
+          </span>
+        </div>
+
+        <div className="sp-fee-highlight-card sp-fee-scholarship">
+          <span className="sp-fee-highlight-label">Scholarship Amount</span>
+          <strong className="sp-fee-highlight-value">
+            ₹{data.scholarship_amount_inr.toLocaleString('en-IN')}
+          </strong>
+          <span className="sp-fee-highlight-sub">
+            {data.scholarship_scheme || 'Institutional Concession Applied'}
+          </span>
         </div>
       </div>
 
       <div className="sp-panel">
-        <h2 className="sp-panel-title">Fee Particulars</h2>
+        <div className="sp-panel-head-row">
+          <h2 className="sp-panel-title">Fee Details &amp; Receipts</h2>
+          <span className="sp-residence-tag">{data.hostel_fee_status}</span>
+        </div>
         <div className="table-wrap">
           <table className="sp-table">
             <thead>
               <tr>
-                <th>Particular</th>
-                <th>Amount</th>
+                <th>Date &amp; Time</th>
+                <th>Receipt Number</th>
+                <th>Fee Title</th>
                 <th>Status</th>
+                <th className="sp-num">Amount</th>
               </tr>
             </thead>
             <tbody>
-              {data.line_items.map((item) => (
-                <tr key={item.particular}>
-                  <td>{item.particular}</td>
-                  <td className="sp-num">₹{item.amount_inr.toLocaleString('en-IN')}</td>
+              {transactions.map((tx) => (
+                <tr key={`${tx.date_time}-${tx.receipt_no}-${tx.title}`}>
+                  <td className="sp-num">{tx.date_time}</td>
+                  <td className="sp-mono">{tx.receipt_no}</td>
+                  <td>{tx.title}</td>
                   <td>
-                    <StatusText value={item.status} />
+                    <StatusText value={tx.status} />
                   </td>
+                  <td className="sp-num">₹{tx.amount_inr.toLocaleString('en-IN')}</td>
                 </tr>
               ))}
             </tbody>
+            <tfoot>
+              <tr className="sp-fee-total-foot">
+                <td colSpan={4}>Total Amount Paid</td>
+                <td className="sp-num">₹{data.paid_inr.toLocaleString('en-IN')}</td>
+              </tr>
+            </tfoot>
           </table>
         </div>
       </div>

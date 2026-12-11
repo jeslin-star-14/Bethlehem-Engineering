@@ -2881,6 +2881,81 @@ code {
   color: #1f2937;
 }
 
+/* Fees Highlight Cards & Ledger Footer */
+.sp-fees-highlight-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 14px;
+}
+
+.sp-fee-highlight-card {
+  border-radius: 6px;
+  padding: 16px 18px;
+  border: 1px solid #e2e6ee;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.sp-fee-due {
+  background: #fef2f2;
+  border-color: #fecaca;
+}
+
+.sp-fee-due .sp-fee-highlight-label {
+  color: #991b1b;
+}
+
+.sp-fee-due .sp-fee-highlight-value {
+  color: #b91c1c;
+}
+
+.sp-fee-scholarship {
+  background: #f0fdf4;
+  border-color: #bbf7d0;
+}
+
+.sp-fee-scholarship .sp-fee-highlight-label {
+  color: #166534;
+}
+
+.sp-fee-scholarship .sp-fee-highlight-value {
+  color: #15803d;
+}
+
+.sp-fee-highlight-label {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sp-fee-highlight-value {
+  font-size: 26px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.2;
+}
+
+.sp-fee-highlight-sub {
+  font-size: 12.5px;
+  color: #4b5563;
+}
+
+.sp-fee-total-foot td {
+  background: #f8fafc;
+  border-top: 2px solid #cbd5e1;
+  font-weight: 700;
+  color: var(--accent-navy);
+  font-size: 13.5px;
+}
+
+@media (max-width: 640px) {
+  .sp-fees-highlight-grid {
+    grid-template-columns: 1fr;
+  }
+}
+
 @media (max-width: 960px) {
   .fp-controls-grid {
     grid-template-columns: 1fr;

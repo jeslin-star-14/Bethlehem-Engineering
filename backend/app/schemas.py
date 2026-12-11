@@ -674,10 +674,13 @@ class StudentFeesResponse(BaseModel):
     tuition_and_exam_fee_inr: int
     paid_inr: int
     balance_due_inr: int
+    scholarship_amount_inr: int = 0
+    scholarship_scheme: str = ""
     due_date: str
     hostel_fee_status: str
     payment_status: str
     line_items: list[dict[str, int | str]]
+    fee_transactions: list[dict[str, int | str]] = Field(default_factory=list)
 
 
 class StudentFeedbackCreate(BaseModel):
