@@ -2467,9 +2467,162 @@ function ApplyLeaveSection({ token }: { token: string }) {
   );
 }
 
+function _twoDigitsToWords(n: number): string {
+  const ones = [
+    '',
+    'One',
+    'Two',
+    'Three',
+    'Four',
+    'Five',
+    'Six',
+    'Seven',
+    'Eight',
+    'Nine',
+    'Ten',
+    'Eleven',
+    'Twelve',
+    'Thirteen',
+    'Fourteen',
+    'Fifteen',
+    'Sixteen',
+    'Seventeen',
+    'Eighteen',
+    'Nineteen',
+  ];
+  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+  if (n < 20) return ones[n] || '';
+  return `${tens[Math.floor(n / 10)]}${n % 10 ? ` ${ones[n % 10]}` : ''}`;
+}
+
+function _numberToIndianWords(num: number): string {
+  const n = Math.max(0, Math.floor(num));
+  if (n === 0) return 'Rupees Zero Only';
+  const parts: string[] = [];
+  const crore = Math.floor(n / 10000000);
+  const lakh = Math.floor((n % 10000000) / 100000);
+  const thousand = Math.floor((n % 100000) / 1000);
+  const hundred = Math.floor((n % 1000) / 100);
+  const rest = n % 100;
+  if (crore) parts.push(`${_numberToIndianWords(crore).replace(/^Rupees | Only$/g, '')} Crore`);
+  if (lakh) parts.push(`${_twoDigitsToWords(lakh)} Lakh`);
+  if (thousand) parts.push(`${_twoDigitsToWords(thousand)} Thousand`);
+  if (hundred) parts.push(`${_twoDigitsToWords(hundred)} Hundred`);
+  if (rest) parts.push(`${parts.length ? 'and ' : ''}${_twoDigitsToWords(rest)}`);
+  return `Rupees ${parts.join(' ')} Only`;
+}
+
+function _buildFeeReceiptHtml(
+  tx: StudentFeesData['fee_transactions'][number],
+  student: { name: string; regNo: string; department: string },
+  origin: string
+): string {
+  const logoSrc = `${origin}/college-logo.png`;
+  const amountFormatted = `${tx.amount_inr.toLocaleString('en-IN')}.00`;
+  const amountWords = _numberToIndianWords(tx.amount_inr);
+  return `<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<title>Fee Receipt - ${_escapeHtml(tx.receipt_no)}</title>
+<style>
+  @page { size: A4 portrait; margin: 12mm; }
+  body { font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; margin: 0; padding: 12mm 0; background: #e5e7eb; }
+  .sheet { width: 210mm; min-height: 297mm; max-width: 100%; margin: 0 auto; background: #ffffff; border: 1px solid #94a3b8; padding: 14mm 16mm; box-sizing: border-box; display: flex; flex-direction: column; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1); page-break-inside: avoid; }
+  .header { display: flex; align-items: center; gap: 14px; border-bottom: 2px solid #1b365d; padding-bottom: 12px; }
+  .header img { width: 58px; height: 58px; object-fit: contain; flex-shrink: 0; }
+  .header-text { flex: 1; text-align: center; padding-right: 58px; }
+  .header-text h1 { margin: 0; font-size: 18px; font-weight: 700; color: #1b365d; text-transform: uppercase; letter-spacing: 0.03em; }
+  .header-text p { margin: 3px 0 0; font-size: 11.5px; color: #475569; font-weight: 500; }
+  .title-band { text-align: center; font-size: 13px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: #1b365d; background: #f8fafc; border-bottom: 1px solid #cbd5e1; padding: 7px 10px; margin-bottom: 18px; }
+  table.grid-info { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 20px; }
+  table.grid-info td { border: 1px solid #cbd5e1; padding: 8px 10px; vertical-align: middle; }
+  .lbl { width: 17%; background: #f8fafc; color: #475563; font-weight: 600; font-size: 12px; }
+  .val { width: 33%; color: #0f172a; font-weight: 600; }
+  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
+  .paid-txt { color: #15803d; font-weight: 700; text-transform: uppercase; font-size: 12px; }
+  table.ledger { width: 100%; border-collapse: collapse; font-size: 13px; }
+  table.ledger th, table.ledger td { border: 1px solid #cbd5e1; padding: 10px 12px; text-align: left; }
+  table.ledger th { background: #f1f5f9; color: #1e293b; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; border-top: 1.5px solid #1b365d; border-bottom: 1.5px solid #1b365d; }
+  table.ledger th.sno, table.ledger td.sno { width: 54px; text-align: center; }
+  table.ledger th.num, table.ledger td.num { width: 165px; text-align: right; font-variant-numeric: tabular-nums; }
+  .item-row td { height: 42px; vertical-align: middle; }
+  .words-row td { background: #ffffff; font-size: 12.5px; color: #334155; }
+  .net-row td { background: #f8fafc; font-weight: 700; color: #1b365d; font-size: 13.5px; }
+  .footer-note { margin-top: auto; border-top: 1px dashed #cbd5e1; padding-top: 10px; display: flex; justify-content: space-between; font-size: 11.5px; color: #64748b; }
+  @media print { body { margin: 0; padding: 0; background: #ffffff; } .sheet { box-shadow: none; width: 100%; min-height: 271mm; border: 1px solid #94a3b8; page-break-after: avoid; } }
+</style>
+</head>
+<body>
+  <div class="sheet">
+    <div class="header">
+      <img src="${_escapeHtml(logoSrc)}" alt="College Crest" />
+      <div class="header-text">
+        <h1>${_escapeHtml(BRAND_CONFIG.institutionName)} College of ${_escapeHtml(BRAND_CONFIG.institutionSubtitle)}</h1>
+        <p>Office of Accounts &amp; Finance · Institutional Fee Ledger</p>
+      </div>
+    </div>
+    <div class="title-band">Fee Payment Receipt</div>
+    <table class="grid-info">
+      <tr>
+        <td class="lbl">Receipt No.</td>
+        <td class="val mono">${_escapeHtml(tx.receipt_no)}</td>
+        <td class="lbl">Date &amp; Time</td>
+        <td class="val">${_escapeHtml(tx.date_time)}</td>
+      </tr>
+      <tr>
+        <td class="lbl">Student Name</td>
+        <td class="val">${_escapeHtml(student.name)}</td>
+        <td class="lbl">Register No.</td>
+        <td class="val mono">${_escapeHtml(student.regNo)}</td>
+      </tr>
+      <tr>
+        <td class="lbl">Department</td>
+        <td class="val">${_escapeHtml(student.department)}</td>
+        <td class="lbl">Payment Status</td>
+        <td class="val paid-txt">${_escapeHtml(tx.status)}</td>
+      </tr>
+    </table>
+    <table class="ledger">
+      <thead>
+        <tr>
+          <th class="sno">S.No.</th>
+          <th>Fee Particulars</th>
+          <th class="num">Amount (INR)</th>
+        </tr>
+      </thead>
+      <tbody>
+        <tr class="item-row">
+          <td class="sno">1</td>
+          <td>${_escapeHtml(tx.title)}</td>
+          <td class="num">₹${amountFormatted}</td>
+        </tr>
+        <tr class="words-row">
+          <td colspan="3"><strong>Amount in Words:</strong> ${_escapeHtml(amountWords)}</td>
+        </tr>
+        <tr class="net-row">
+          <td colspan="2">Total Amount Paid</td>
+          <td class="num">₹${amountFormatted}</td>
+        </tr>
+      </tbody>
+    </table>
+    <div class="footer-note">
+      <span>Computer-generated official receipt. Verified against institutional fee records.</span>
+      <span class="mono">Ref: ${_escapeHtml(tx.receipt_no)}</span>
+    </div>
+  </div>
+</body>
+</html>`;
+}
+
 function FeesSection({ token }: { token: string }) {
+  const { session } = useAuth();
   const [data, setData] = useState<StudentFeesData | null>(null);
   const [error, setError] = useState<string | null>(null);
+  const [payNotice, setPayNotice] = useState<string | null>(null);
+  const [previewTx, setPreviewTx] = useState<StudentFeesData['fee_transactions'][number] | null>(
+    null
+  );
 
   useEffect(() => {
     studentApi
@@ -2481,69 +2634,256 @@ function FeesSection({ token }: { token: string }) {
   if (error) return <div className="form-error">{error}</div>;
   if (!data) return <PortalLoadingCard label="Loading fee ledger..." />;
 
+  const paidTransactions = (data.fee_transactions || []).filter(
+    (tx) => tx.status.toLowerCase() === 'paid' && tx.receipt_no !== '—'
+  );
+  const studentMeta = {
+    name: session?.user.full_name || 'Student',
+    regNo: session?.user.student_profile?.reg_no || 'N/A',
+    department: session?.user.student_profile?.department || 'Engineering',
+  };
+
+  const handleDownloadReceipt = (tx: StudentFeesData['fee_transactions'][number]) => {
+    const html = _buildFeeReceiptHtml(tx, studentMeta, window.location.origin);
+    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+    const url = URL.createObjectURL(blob);
+    const link = document.createElement('a');
+    const safeNo = (tx.receipt_no || 'receipt').replace(/[^a-zA-Z0-9_-]+/g, '-');
+    link.href = url;
+    link.download = `FeeReceipt_${safeNo}.html`;
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
   return (
     <div className="sp-section-stack">
       <div className="sp-section-header">
         <div>
           <h1 className="sp-page-title">Fees</h1>
           <p className="sp-page-subtitle">
-            Academic Year {data.academic_year} · Semester {data.semester} fee ledger and payment status.
+            Academic Year {data.academic_year} · Semester {data.semester} fee summary and receipts.
           </p>
         </div>
-        <span className="sp-residence-tag">{data.payment_status}</span>
+        <button
+          type="button"
+          className="btn-admin-dark sp-btn"
+          onClick={() =>
+            setPayNotice(
+              'Online fee payment gateway details will be enabled once configured by the institution.'
+            )
+          }
+        >
+          Pay Fees
+        </button>
       </div>
 
-      <div className="sp-panel">
-        <h2 className="sp-panel-title">Semester {data.semester} Fee Summary</h2>
-        <div className="sp-detail-list">
-          <div className="sp-detail-row">
-            <span>Total Semester Fee</span>
-            <strong>₹{data.tuition_and_exam_fee_inr.toLocaleString('en-IN')}</strong>
-          </div>
-          <div className="sp-detail-row">
-            <span>Amount Paid</span>
-            <strong>₹{data.paid_inr.toLocaleString('en-IN')}</strong>
-          </div>
-          <div className="sp-detail-row">
-            <span>Balance Due</span>
-            <strong>₹{data.balance_due_inr.toLocaleString('en-IN')}</strong>
-          </div>
-          <div className="sp-detail-row">
-            <span>Payment Due Date</span>
-            <strong>{data.due_date}</strong>
-          </div>
-          <div className="sp-detail-row">
-            <span>Hostel Fee Ledger</span>
-            <strong>{data.hostel_fee_status}</strong>
-          </div>
+      {payNotice && <div className="info-banner">{payNotice}</div>}
+
+      <div className="sp-fees-highlight-grid">
+        <div className="sp-fee-highlight-card sp-fee-due">
+          <span className="sp-fee-highlight-label">Total Due</span>
+          <strong className="sp-fee-highlight-value">
+            ₹{data.balance_due_inr.toLocaleString('en-IN')}
+          </strong>
+          <span className="sp-fee-highlight-sub">{data.payment_status}</span>
+        </div>
+
+        <div
+          className={`sp-fee-highlight-card ${
+            data.scholarship_amount_inr > 0 ? 'sp-fee-scholarship' : 'sp-fee-scholarship-none'
+          }`}
+        >
+          <span className="sp-fee-highlight-label">Scholarship Amount</span>
+          <strong className="sp-fee-highlight-value">
+            ₹{data.scholarship_amount_inr.toLocaleString('en-IN')}
+          </strong>
+          <span className="sp-fee-highlight-sub">
+            {data.scholarship_amount_inr > 0
+              ? data.scholarship_scheme || 'Approved by Admission Office'
+              : 'No Scholarship Availed'}
+          </span>
         </div>
       </div>
 
       <div className="sp-panel">
-        <h2 className="sp-panel-title">Fee Particulars</h2>
+        <h2 className="sp-panel-title">Fee Details &amp; Receipts</h2>
         <div className="table-wrap">
           <table className="sp-table">
             <thead>
               <tr>
-                <th>Particular</th>
-                <th>Amount</th>
+                <th>Date &amp; Time</th>
+                <th>Receipt Number</th>
+                <th>Fee Title</th>
                 <th>Status</th>
+                <th className="sp-num">Amount</th>
+                <th>Receipt</th>
               </tr>
             </thead>
             <tbody>
-              {data.line_items.map((item) => (
-                <tr key={item.particular}>
-                  <td>{item.particular}</td>
-                  <td className="sp-num">₹{item.amount_inr.toLocaleString('en-IN')}</td>
-                  <td>
-                    <StatusText value={item.status} />
+              {paidTransactions.length === 0 ? (
+                <tr>
+                  <td colSpan={6} className="sp-empty-cell">
+                    No paid fee receipts recorded yet.
                   </td>
                 </tr>
-              ))}
+              ) : (
+                paidTransactions.map((tx) => (
+                  <tr key={`${tx.date_time}-${tx.receipt_no}-${tx.title}`}>
+                    <td className="sp-num">{tx.date_time}</td>
+                    <td className="sp-mono">{tx.receipt_no}</td>
+                    <td>{tx.title}</td>
+                    <td>
+                      <StatusText value={tx.status} />
+                    </td>
+                    <td className="sp-num">₹{tx.amount_inr.toLocaleString('en-IN')}</td>
+                    <td>
+                      <button
+                        type="button"
+                        className="sp-day-btn sp-ht-action-btn"
+                        onClick={() => setPreviewTx(tx)}
+                      >
+                        <Download size={13} />
+                        <span>Download</span>
+                      </button>
+                    </td>
+                  </tr>
+                ))
+              )}
             </tbody>
           </table>
         </div>
       </div>
+
+      {previewTx && (
+        <div
+          className="sp-modal-backdrop"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="sp-receipt-preview-title"
+          onClick={(e) => {
+            if (e.target === e.currentTarget) setPreviewTx(null);
+          }}
+        >
+          <div className="sp-modal-box sp-ht-modal-box">
+            <div className="sp-modal-header">
+              <div className="sp-modal-title-wrap">
+                <h2 id="sp-receipt-preview-title">Fee Receipt Preview</h2>
+              </div>
+              <button
+                type="button"
+                className="sp-drawer-close"
+                onClick={() => setPreviewTx(null)}
+                aria-label="Close fee receipt preview"
+              >
+                <X size={16} />
+              </button>
+            </div>
+
+            <div className="sp-modal-body">
+              <div className="sp-rcpt-sheet">
+                <div className="sp-rcpt-header">
+                  <img src="/college-logo.png" alt="College Crest" className="sp-ht-logo" />
+                  <div className="sp-ht-banner-center">
+                    <div className="sp-ht-clg-name">
+                      {BRAND_CONFIG.institutionName} College of {BRAND_CONFIG.institutionSubtitle}
+                    </div>
+                    <div className="sp-rcpt-sub">
+                      Office of Accounts &amp; Finance · Institutional Fee Ledger
+                    </div>
+                  </div>
+                </div>
+
+                <div className="sp-rcpt-title-band">Fee Payment Receipt</div>
+
+                <div className="table-wrap">
+                  <table className="sp-rcpt-grid-table">
+                    <tbody>
+                      <tr>
+                        <td className="sp-rcpt-lbl">Receipt No.</td>
+                        <td className="sp-rcpt-val sp-mono">{previewTx.receipt_no}</td>
+                        <td className="sp-rcpt-lbl">Date &amp; Time</td>
+                        <td className="sp-rcpt-val">{previewTx.date_time}</td>
+                      </tr>
+                      <tr>
+                        <td className="sp-rcpt-lbl">Student Name</td>
+                        <td className="sp-rcpt-val">{studentMeta.name}</td>
+                        <td className="sp-rcpt-lbl">Register No.</td>
+                        <td className="sp-rcpt-val sp-mono">{studentMeta.regNo}</td>
+                      </tr>
+                      <tr>
+                        <td className="sp-rcpt-lbl">Department</td>
+                        <td className="sp-rcpt-val">{studentMeta.department}</td>
+                        <td className="sp-rcpt-lbl">Payment Status</td>
+                        <td className="sp-rcpt-val sp-rcpt-paid">{previewTx.status}</td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="table-wrap">
+                  <table className="sp-rcpt-ledger">
+                    <thead>
+                      <tr>
+                        <th className="sp-rcpt-sno">S.No.</th>
+                        <th>Fee Particulars</th>
+                        <th className="sp-num">Amount (INR)</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      <tr className="sp-rcpt-item-row">
+                        <td className="sp-rcpt-sno">1</td>
+                        <td>{previewTx.title}</td>
+                        <td className="sp-num">
+                          ₹{previewTx.amount_inr.toLocaleString('en-IN')}.00
+                        </td>
+                      </tr>
+                      <tr className="sp-rcpt-words-row">
+                        <td colSpan={3}>
+                          <strong>Amount in Words:</strong>{' '}
+                          {_numberToIndianWords(previewTx.amount_inr)}
+                        </td>
+                      </tr>
+                      <tr className="sp-rcpt-net-row">
+                        <td colSpan={2}>Total Amount Paid</td>
+                        <td className="sp-num">
+                          ₹{previewTx.amount_inr.toLocaleString('en-IN')}.00
+                        </td>
+                      </tr>
+                    </tbody>
+                  </table>
+                </div>
+
+                <div className="sp-rcpt-footer-note">
+                  <span>
+                    Computer-generated official receipt. Verified against institutional fee records.
+                  </span>
+                  <span className="sp-mono">Ref: {previewTx.receipt_no}</span>
+                </div>
+              </div>
+            </div>
+
+            <div className="sp-modal-footer">
+              <button
+                type="button"
+                className="sp-day-btn"
+                onClick={() => setPreviewTx(null)}
+              >
+                Close
+              </button>
+              <button
+                type="button"
+                className="btn-admin-dark sp-btn sp-ht-action-btn"
+                onClick={() => handleDownloadReceipt(previewTx)}
+              >
+                <Download size={14} />
+                <span>Download Receipt</span>
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

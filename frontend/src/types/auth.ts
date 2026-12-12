@@ -15,6 +15,8 @@ export interface StudentProfile {
   hostel_room_no?: string | null;
   warden_contact?: string | null;
   photo_url?: string | null;
+  scholarship_amount_inr?: number;
+  scholarship_scheme?: string | null;
   parent_access_enabled: boolean;
   student_status: string;
 }
@@ -125,6 +127,8 @@ export interface AdminCreateStudentPayload {
   guardian_name?: string;
   guardian_phone?: string;
   guardian_email?: string;
+  scholarship_amount_inr?: number;
+  scholarship_scheme?: string;
   parent_access_enabled: boolean;
   dev_password?: string;
 }
@@ -519,11 +523,20 @@ export interface StudentFeesData {
   tuition_and_exam_fee_inr: number;
   paid_inr: number;
   balance_due_inr: number;
+  scholarship_amount_inr: number;
+  scholarship_scheme: string;
   due_date: string;
   hostel_fee_status: string;
   payment_status: string;
   line_items: Array<{
     particular: string;
+    amount_inr: number;
+    status: string;
+  }>;
+  fee_transactions: Array<{
+    date_time: string;
+    receipt_no: string;
+    title: string;
     amount_inr: number;
     status: string;
   }>;

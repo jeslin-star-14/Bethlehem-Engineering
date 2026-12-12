@@ -253,7 +253,14 @@ function AdminPortalView({ token }: { token: string }) {
   const [studentDob, setStudentDob] = useState('');
   const [studentDept, setStudentDept] = useState('Computer Science & Engineering');
   const [guardianName, setGuardianName] = useState('');
+  const [scholarshipAmount, setScholarshipAmount] = useState('0');
+  const [scholarshipScheme, setScholarshipScheme] = useState('');
   const [devPass, setDevPass] = useState('student123');
+
+  // Admission Office scholarship assignment form
+  const [editScholarshipReg, setEditScholarshipReg] = useState('');
+  const [editScholarshipAmt, setEditScholarshipAmt] = useState('0');
+  const [editScholarshipName, setEditScholarshipName] = useState('');
 
   // Create faculty form
   const [staffCode, setStaffCode] = useState('');
@@ -293,6 +300,8 @@ function AdminPortalView({ token }: { token: string }) {
         semester: 1,
         section: 'A',
         guardian_name: guardianName || undefined,
+        scholarship_amount_inr: Math.max(0, Number.parseInt(scholarshipAmount, 10) || 0),
+        scholarship_scheme: scholarshipScheme.trim() || undefined,
         parent_access_enabled: true,
         dev_password: devPass || undefined,
       });
@@ -302,6 +311,8 @@ function AdminPortalView({ token }: { token: string }) {
       setStudentEmail('');
       setStudentDob('');
       setGuardianName('');
+      setScholarshipAmount('0');
+      setScholarshipScheme('');
       await loadOverview();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to create student.');
@@ -364,6 +375,28 @@ function AdminPortalView({ token }: { token: string }) {
       await loadOverview();
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Failed to update parent access.');
+    }
+  };
+
+  const handleSaveScholarship = async (e: React.FormEvent) => {
+    e.preventDefault();
+    if (!editScholarshipReg) return;
+    setError(null);
+    setMessage(null);
+    const amount = Math.max(0, Number.parseInt(editScholarshipAmt, 10) || 0);
+    try {
+      await adminApi.updateStudentScholarship(token, editScholarshipReg, amount, editScholarshipName);
+      setMessage(
+        amount > 0
+          ? `Admission Office updated scholarship for ${editScholarshipReg}: ₹${amount.toLocaleString('en-IN')}.`
+          : `Cleared scholarship for ${editScholarshipReg} (set to ₹0).`
+      );
+      setEditScholarshipReg('');
+      setEditScholarshipAmt('0');
+      setEditScholarshipName('');
+      await loadOverview();
+    } catch (err) {
+      setError(err instanceof ApiError ? err.message : 'Failed to update student scholarship.');
     }
   };
 
@@ -457,6 +490,20 @@ function AdminPortalView({ token }: { token: string }) {
           />
           <input
             className="plain-input"
+            type="number"
+            min={0}
+            placeholder="Scholarship Amount INR (0 if none)"
+            value={scholarshipAmount}
+            onChange={(e) => setScholarshipAmount(e.target.value)}
+          />
+          <input
+            className="plain-input"
+            placeholder="Scholarship Scheme (optional)"
+            value={scholarshipScheme}
+            onChange={(e) => setScholarshipScheme(e.target.value)}
+          />
+          <input
+            className="plain-input"
             placeholder="Dev Simple Password"
             value={devPass}
             onChange={(e) => setDevPass(e.target.value)}
@@ -532,7 +579,46 @@ function AdminPortalView({ token }: { token: string }) {
       {overview && (
         <>
           <div className="portal-card span-full">
-            <h3>Students &amp; Parent Login Access</h3>
+            <h3>Admission Office — Student Scholarships &amp; Access</h3>
+            {editScholarshipReg && (
+              <form className="fp-tt-editor" onSubmit={handleSaveScholarship}>
+                <div className="admin-mini-grid">
+                  <input
+                    className="plain-input"
+                    value={editScholarshipReg}
+                    readOnly
+                    aria-label="Student Register Number"
+                  />
+                  <input
+                    className="plain-input"
+                    type="number"
+                    min={0}
+                    placeholder="Scholarship Amount (INR)"
+                    value={editScholarshipAmt}
+                    onChange={(e) => setEditScholarshipAmt(e.target.value)}
+                    required
+                  />
+                  <input
+                    className="plain-input"
+                    placeholder="Scholarship Scheme (e.g. First Graduate)"
+                    value={editScholarshipName}
+                    onChange={(e) => setEditScholarshipName(e.target.value)}
+                  />
+                </div>
+                <div className="fp-actions-row">
+                  <button type="submit" className="btn-admin-dark">
+                    Save Scholarship
+                  </button>
+                  <button
+                    type="button"
+                    className="btn-ghost-sm"
+                    onClick={() => setEditScholarshipReg('')}
+                  >
+                    Cancel
+                  </button>
+                </div>
+              </form>
+            )}
             <div className="table-wrap">
               <table className="data-table">
                 <thead>
@@ -540,6 +626,7 @@ function AdminPortalView({ token }: { token: string }) {
                     <th>Reg No</th>
                     <th>Student</th>
                     <th>Google Email</th>
+                    <th>Scholarship</th>
                     <th>Parent DOB</th>
                     <th>Parent Access</th>
                     <th>Action</th>
@@ -549,11 +636,17 @@ function AdminPortalView({ token }: { token: string }) {
                   {overview.students.map((s) => {
                     const sp = s.student_profile;
                     if (!sp) return null;
+                    const schAmt = sp.scholarship_amount_inr || 0;
                     return (
                       <tr key={s.id}>
                         <td>{sp.reg_no}</td>
                         <td>{s.full_name}</td>
                         <td>{s.google_email || s.email}</td>
+                        <td>
+                          {schAmt > 0
+                            ? `₹${schAmt.toLocaleString('en-IN')}${sp.scholarship_scheme ? ` (${sp.scholarship_scheme})` : ''}`
+                            : '₹0 (None)'}
+                        </td>
                         <td>{sp.date_of_birth}</td>
                         <td>
                           <span className={sp.parent_access_enabled ? 'badge-success' : 'badge-warn'}>
@@ -561,13 +654,26 @@ function AdminPortalView({ token }: { token: string }) {
                           </span>
                         </td>
                         <td>
-                          <button
-                            type="button"
-                            className="btn-ghost-sm"
-                            onClick={() => handleToggleParent(sp.reg_no, sp.parent_access_enabled)}
-                          >
-                            {sp.parent_access_enabled ? 'Disable Parent' : 'Enable Parent'}
-                          </button>
+                          <div className="sp-ht-actions">
+                            <button
+                              type="button"
+                              className="btn-ghost-sm"
+                              onClick={() => {
+                                setEditScholarshipReg(sp.reg_no);
+                                setEditScholarshipAmt(String(schAmt));
+                                setEditScholarshipName(sp.scholarship_scheme || '');
+                              }}
+                            >
+                              Scholarship
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-ghost-sm"
+                              onClick={() => handleToggleParent(sp.reg_no, sp.parent_access_enabled)}
+                            >
+                              {sp.parent_access_enabled ? 'Disable Parent' : 'Enable Parent'}
+                            </button>
+                          </div>
                         </td>
                       </tr>
                     );

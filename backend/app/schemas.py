@@ -135,6 +135,8 @@ class StudentProfileOut(BaseModel):
     hostel_room_no: str | None = None
     warden_contact: str | None = None
     photo_url: str | None = None
+    scholarship_amount_inr: int = 0
+    scholarship_scheme: str | None = None
     parent_access_enabled: bool
     student_status: str
 
@@ -198,6 +200,8 @@ class AdminCreateStudentRequest(BaseModel):
     hostel_room_no: str | None = None
     warden_contact: str | None = None
     photo_url: str | None = None
+    scholarship_amount_inr: int = Field(default=0, ge=0)
+    scholarship_scheme: str | None = None
     parent_access_enabled: bool = True
     dev_password: str | None = Field(
         default=None,
@@ -231,6 +235,8 @@ class AdminUpdateStudentRequest(BaseModel):
     hostel_room_no: str | None = None
     warden_contact: str | None = None
     photo_url: str | None = None
+    scholarship_amount_inr: int | None = Field(default=None, ge=0)
+    scholarship_scheme: str | None = None
     parent_access_enabled: bool | None = None
     student_status: str | None = None
     is_active: bool | None = None
@@ -674,10 +680,13 @@ class StudentFeesResponse(BaseModel):
     tuition_and_exam_fee_inr: int
     paid_inr: int
     balance_due_inr: int
+    scholarship_amount_inr: int = 0
+    scholarship_scheme: str = ""
     due_date: str
     hostel_fee_status: str
     payment_status: str
     line_items: list[dict[str, int | str]]
+    fee_transactions: list[dict[str, int | str]] = Field(default_factory=list)
 
 
 class StudentFeedbackCreate(BaseModel):

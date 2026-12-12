@@ -183,6 +183,25 @@ export const adminApi = {
     );
   },
 
+  updateStudentScholarship(
+    token: string,
+    regNo: string,
+    scholarshipAmountInr: number,
+    scholarshipScheme: string
+  ): Promise<UserSummary> {
+    return request<UserSummary>(
+      `/admin/students/${encodeURIComponent(regNo)}`,
+      {
+        method: 'PATCH',
+        body: JSON.stringify({
+          scholarship_amount_inr: scholarshipAmountInr,
+          scholarship_scheme: scholarshipScheme.trim() || null,
+        }),
+      },
+      token
+    );
+  },
+
   createFaculty(token: string, payload: AdminCreateFacultyPayload): Promise<UserSummary> {
     return request<UserSummary>(
       '/admin/faculty',
