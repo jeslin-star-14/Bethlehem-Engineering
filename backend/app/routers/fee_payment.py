@@ -12,7 +12,7 @@ import uuid
 
 from fastapi import APIRouter, Body, Depends, HTTPException, status
 from pydantic import BaseModel
-from sqlalchemy import func, select
+from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.config import get_settings
@@ -209,13 +209,16 @@ def verify_and_settle_razorpay_for_student(
 
     existing_payment = db.scalar(
         select(StudentFeeTransaction).where(
-            StudentFeeTransaction.razorpay_payment_id == payload.payment_id
+            or_(
+                StudentFeeTransaction.razorpay_payment_id == payload.payment_id,
+                StudentFeeTransaction.razorpay_order_id == payload.order_id,
+            )
         )
     )
     if existing_payment:
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
-            detail="This payment transaction has already been recorded.",
+            detail="This Razorpay order or payment transaction has already been recorded.",
         )
 
     settings = get_settings()

@@ -964,6 +964,60 @@ def test_public_fee_payment_standalone_and_security_isolation(client: TestClient
         == 401
     )
 
+    # Duplicate order_id or payment_id settlement must fail with 409 Conflict
+    verify_again_pub = client.post(
+        "/api/v1/public/fee-payment/verify",
+        json={
+            "reg_no": "BET24EC014",
+            "date_of_birth": "2006-02-20",
+            "full_name": "Meera Nair",
+        },
+    ).json()
+    dup_order_attempt = client.post(
+        "/api/v1/public/fee-payment/razorpay/verify-payment",
+        headers={"Authorization": f"Bearer {verify_again_pub['payment_token']}"},
+        json={
+            "order_id": po["order_id"],
+            "payment_id": "pay_NEWREF999",
+            "phone": "9847044556",
+            "email": "meera.nair@bethlehem.edu",
+            "items": [{"fee_id": exam_item["fee_id"], "amount_inr": 1000}],
+        },
+    )
+    assert dup_order_attempt.status_code == 409
+
+
+def test_all_protected_endpoints_reject_unauthenticated_and_emit_security_headers(client: TestClient):
+    health = client.get("/health")
+    assert health.status_code == 200
+    assert "no-store" in health.headers.get("cache-control", "")
+    assert health.headers.get("x-frame-options") == "DENY"
+    assert health.headers.get("x-content-type-options") == "nosniff"
+    assert "x-server-time" in {k.lower() for k in health.headers.keys()}
+
+    protected_get_endpoints = [
+        "/api/v1/auth/me",
+        "/api/v1/auth/parent/portal-preview",
+        "/api/v1/student/dashboard",
+        "/api/v1/student/personal-info",
+        "/api/v1/student/attendance",
+        "/api/v1/student/course-attendance",
+        "/api/v1/student/exam-results",
+        "/api/v1/student/fees",
+        "/api/v1/student/leaves",
+        "/api/v1/student/other-services",
+        "/api/v1/student/feedback",
+        "/api/v1/student/events",
+        "/api/v1/faculty/workspace",
+        "/api/v1/admin/overview",
+        "/api/v1/admin/students",
+        "/api/v1/admin/faculty",
+        "/api/v1/timetable/slots?department=Computer+Science&semester=4",
+    ]
+    for endpoint in protected_get_endpoints:
+        resp = client.get(endpoint)
+        assert resp.status_code == 401, f"Expected 401 for unauthenticated {endpoint}, got {resp.status_code}"
+
 
 
 
