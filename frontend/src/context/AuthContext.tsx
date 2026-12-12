@@ -1,5 +1,5 @@
 import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
-import { ApiError, authApi, registerSecuritySignoutHandler } from '../api/client';
+import { authApi, registerSecuritySignoutHandler } from '../api/client';
 import type { AuthResponse, PortalKind, UserSummary } from '../types/auth';
 
 interface AuthSession {
@@ -18,11 +18,9 @@ interface AuthContextValue {
   session: AuthSession | null;
   loading: boolean;
   dbDisconnected: boolean;
-  reconnecting: boolean;
   securityNotice: string | null;
   clearSecurityNotice: () => void;
   setAuthSession: (auth: AuthResponse) => void;
-  reconnectDatabase: () => Promise<void>;
   logout: (reason?: string, userMessage?: string) => Promise<void>;
 }
 
@@ -46,7 +44,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [dbDisconnected, setDbDisconnected] = useState(false);
-  const [reconnecting, setReconnecting] = useState(false);
   const [securityNotice, setSecurityNotice] = useState<string | null>(null);
   const tokenRef = useRef<string | null>(null);
 
@@ -77,28 +74,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     [wipeClientSession]
   );
 
-  const reconnectDatabase = useCallback(async () => {
-    const activeToken = tokenRef.current;
-    if (!activeToken) return;
-    setReconnecting(true);
-    try {
-      const me = await authApi.getMe(activeToken);
-      setSession((prev) => ({
-        token: activeToken,
-        portal: (me.portal as PortalKind) || prev?.portal || 'STUDENT_PORTAL',
-        user: me.user,
-        notice: prev?.notice,
-      }));
-      setDbDisconnected(false);
-    } catch (err) {
-      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-        wipeClientSession();
-      }
-    } finally {
-      setReconnecting(false);
-    }
-  }, [wipeClientSession]);
-
   useEffect(() => {
     registerSecuritySignoutHandler((detail) => {
       void logout(`API security invalidation: ${detail}`);
@@ -106,18 +81,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => registerSecuritySignoutHandler(null);
   }, [logout]);
 
-  // Keep user inside the portal across reloads, but disconnect live DB access (no data shown)
-  // until the session is reconnected cleanly, switching the active pill to yellow "API".
+  // On page reload: keep user inside the portal shell (no sudden kick-out),
+  // revoke any prior JWT in SQLite so the DB stays completely stopped,
+  // clear cached tokens/PII, and lock into loading + yellow "API" state until Sign out -> Login.
   useEffect(() => {
     localStorage.removeItem(STORAGE_KEY);
     const raw = sessionStorage.getItem(STORAGE_KEY);
     if (raw) {
       try {
         const parsed = JSON.parse(raw) as StoredMinimalSession;
-        if (parsed?.token && parsed?.portal) {
-          tokenRef.current = parsed.token;
+        if (parsed?.portal) {
+          if (parsed.token) {
+            void authApi
+              .logout(parsed.token, 'Page reload stopped database session; re-login required.')
+              .catch(() => {});
+          }
+          tokenRef.current = null;
+          sessionStorage.setItem(
+            STORAGE_KEY,
+            JSON.stringify({ token: '', portal: parsed.portal } satisfies StoredMinimalSession)
+          );
           setSession({
-            token: parsed.token,
+            token: '',
             portal: parsed.portal,
             user: null,
           });
@@ -132,9 +117,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     setLoading(false);
 
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted && tokenRef.current) {
+      if (event.persisted) {
+        const active = tokenRef.current;
+        if (active) {
+          tokenRef.current = null;
+          void authApi
+            .logout(active, 'Browser bfcache restore terminated database session.')
+            .catch(() => {});
+        }
         setDbDisconnected(true);
-        setSession((prev) => (prev ? { ...prev, user: null } : null));
+        setSession((prev) => (prev ? { ...prev, token: '', user: null } : null));
       }
     };
     window.addEventListener('pageshow', onPageShow);
@@ -166,11 +158,9 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         session,
         loading,
         dbDisconnected,
-        reconnecting,
         securityNotice,
         clearSecurityNotice: () => setSecurityNotice(null),
         setAuthSession,
-        reconnectDatabase,
         logout,
       }}
     >

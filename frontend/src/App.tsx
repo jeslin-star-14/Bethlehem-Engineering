@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BRAND_CONFIG } from './config/brand';
+import { PortalLoadingCard } from './components/LoadingState';
 import { AuthProvider, useAuth } from './context/AuthContext';
 import { FeePaymentPage } from './pages/FeePaymentPage';
 import { HiddenAdminLoginPage } from './pages/HiddenAdminLoginPage';
@@ -68,16 +69,8 @@ function AppRoutes() {
   if (loading) {
     return (
       <div className="loading-screen">
-        <div className="loading-screen-card">
-          <img
-            src="/college-logo.png"
-            alt={BRAND_CONFIG.institutionName}
-            style={{ width: 48, height: 48, objectFit: 'contain' }}
-          />
-          <div className="loading-spinner" />
-          <p style={{ margin: 0, fontWeight: 600, color: '#1b365d' }}>
-            Verifying {BRAND_CONFIG.portalName} session...
-          </p>
+        <div className="loading-screen-wrap">
+          <PortalLoadingCard label={`Initializing ${BRAND_CONFIG.portalName}...`} />
         </div>
       </div>
     );

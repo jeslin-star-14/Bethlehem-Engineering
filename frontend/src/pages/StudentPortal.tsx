@@ -101,7 +101,7 @@ export function StudentPortalView({
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
 }) {
-  const { session, dbDisconnected, reconnecting, reconnectDatabase } = useAuth();
+  const { session, dbDisconnected } = useAuth();
   const sectionFromUrl = _studentSectionFromPath(currentPath);
   const [fallbackTab, setFallbackTab] = useState<StudentSectionKey>(() => {
     const saved = sessionStorage.getItem('bethlehem_student_tab');
@@ -209,8 +209,6 @@ export function StudentPortalView({
                 ? 'Student Dashboard'
                 : SIDEBAR_ITEMS.find((i) => i.key === activeTab)?.label || 'Student Portal'
             }
-            reconnecting={reconnecting}
-            onReconnect={() => void reconnectDatabase()}
           />
         ) : (
           <>

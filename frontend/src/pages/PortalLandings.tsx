@@ -20,7 +20,7 @@ interface PortalShellProps {
 }
 
 export function PortalLandingRouter({ currentPath, onNavigate }: PortalShellProps) {
-  const { session, dbDisconnected, reconnecting, reconnectDatabase, logout } = useAuth();
+  const { session, dbDisconnected, logout } = useAuth();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   if (!session) {
@@ -37,8 +37,6 @@ export function PortalLandingRouter({ currentPath, onNavigate }: PortalShellProp
       return (
         <PortalDbDisconnectedView
           title={session.portal === 'PARENT_PORTAL' ? 'Parent Portal' : 'Administration Console'}
-          reconnecting={reconnecting}
-          onReconnect={() => void reconnectDatabase()}
         />
       );
     }

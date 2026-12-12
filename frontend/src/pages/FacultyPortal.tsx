@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { ApiError, facultyApi, timetableApi } from '../api/client';
 import { PortalBrandLogo } from '../components/BrandLogo';
-import { PortalDbDisconnectedView } from '../components/LoadingState';
+import { PortalDbDisconnectedView, PortalLoadingCard } from '../components/LoadingState';
 import { useAuth } from '../context/AuthContext';
 import type {
   FacultyInternalMarkRecord,
@@ -101,7 +101,7 @@ export function FacultyPortalView({
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
 }) {
-  const { session, dbDisconnected, reconnecting, reconnectDatabase } = useAuth();
+  const { session, dbDisconnected } = useAuth();
   const token = session?.token || '';
   const fp = dbDisconnected ? undefined : session?.user?.faculty_profile;
 
@@ -640,9 +640,9 @@ export function FacultyPortalView({
         {dbDisconnected ? (
           <PortalDbDisconnectedView
             title={navItems.find((i) => i.key === section)?.label || 'Faculty Portal'}
-            reconnecting={reconnecting}
-            onReconnect={() => void reconnectDatabase()}
           />
+        ) : !workspace && !loadError ? (
+          <PortalLoadingCard label="Loading faculty workspace..." />
         ) : (
           <>
             {loadError && <div className="form-error">{loadError}</div>}
