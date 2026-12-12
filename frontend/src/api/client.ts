@@ -13,6 +13,7 @@ import type {
   LeaveApplicationItem,
   ParentPortalPreview,
   PracticumItem,
+  PublicFeeVerifyResponse,
   RazorpayCreateOrderResponse,
   RazorpayVerifyPaymentResponse,
   StudentAttendanceData,
@@ -382,6 +383,55 @@ export const studentApi = {
       `/student/events/${eventId}/bell`,
       { method: 'POST' },
       token
+    );
+  },
+};
+
+export const publicFeeApi = {
+  verifyStudent(payload: {
+    reg_no: string;
+    date_of_birth: string;
+    full_name: string;
+  }): Promise<PublicFeeVerifyResponse> {
+    return request<PublicFeeVerifyResponse>('/public/fee-payment/verify', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  },
+
+  createRazorpayOrder(
+    paymentToken: string,
+    payload: {
+      reg_no: string;
+      date_of_birth: string;
+      full_name: string;
+      phone: string;
+      email: string;
+      items: Array<{ fee_id: number; amount_inr: number }>;
+    }
+  ): Promise<RazorpayCreateOrderResponse> {
+    return request<RazorpayCreateOrderResponse>(
+      '/public/fee-payment/razorpay/create-order',
+      { method: 'POST', body: JSON.stringify(payload) },
+      paymentToken
+    );
+  },
+
+  verifyRazorpayPayment(
+    paymentToken: string,
+    payload: {
+      order_id: string;
+      payment_id: string;
+      signature?: string;
+      phone: string;
+      email: string;
+      items: Array<{ fee_id: number; amount_inr: number }>;
+    }
+  ): Promise<RazorpayVerifyPaymentResponse> {
+    return request<RazorpayVerifyPaymentResponse>(
+      '/public/fee-payment/razorpay/verify-payment',
+      { method: 'POST', body: JSON.stringify(payload) },
+      paymentToken
     );
   },
 };

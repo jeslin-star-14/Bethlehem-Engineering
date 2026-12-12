@@ -1,4 +1,4 @@
-import { ChevronRight, GraduationCap, Users } from 'lucide-react';
+import { ChevronRight, CreditCard, GraduationCap, Users } from 'lucide-react';
 import { PortalSplitLayout } from '../components/PortalSplitLayout';
 
 interface RoleSelectPageProps {
@@ -38,6 +38,20 @@ export function RoleSelectPage({ onNavigate }: RoleSelectPageProps) {
                 <Users size={21} strokeWidth={1.75} />
               </span>
               <span className="role-card-label">Staffs &amp; Parents</span>
+            </div>
+            <ChevronRight size={19} className="role-card-arrow" />
+          </button>
+
+          <button
+            type="button"
+            className="role-card"
+            onClick={() => onNavigate('/fee-payment')}
+          >
+            <div className="role-card-left">
+              <span className="role-icon-badge">
+                <CreditCard size={21} strokeWidth={1.75} />
+              </span>
+              <span className="role-card-label">Online Fee Payment</span>
             </div>
             <ChevronRight size={19} className="role-card-arrow" />
           </button>

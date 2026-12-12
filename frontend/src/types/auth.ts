@@ -560,6 +560,15 @@ export interface FeeVerifyPayableResponse {
   payable_items: PayableFeeItem[];
 }
 
+export interface PublicFeeVerifyResponse {
+  verified: boolean;
+  payment_token: string;
+  student_name: string;
+  reg_no: string;
+  department: string;
+  payable_items: PayableFeeItem[];
+}
+
 export interface RazorpayCreateOrderResponse {
   mode: string;
   key_id: string;

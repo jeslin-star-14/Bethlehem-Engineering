@@ -1,34 +1,29 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import {
-  ArrowLeft,
   Award,
   Bell,
   BellRing,
   Building2,
   CalendarCheck,
   CalendarPlus,
-  CheckCircle2,
   CreditCard,
   Download,
   Eye,
   FolderKanban,
   LayoutDashboard,
   MessageSquare,
-  ShieldCheck,
   UserRound,
   X,
 } from 'lucide-react';
 import { ApiError, studentApi } from '../api/client';
 import { PortalBrandLogo } from '../components/BrandLogo';
 import { PortalLoadingCard } from '../components/LoadingState';
+import { OnlineFeePaymentFlow } from '../components/OnlineFeePaymentFlow';
 import { BRAND_CONFIG } from '../config/brand';
 import { useAuth } from '../context/AuthContext';
 import type {
-  FeeVerifyPayableResponse,
   HallTicketDetails,
   LeaveApplicationItem,
-  RazorpayCreateOrderResponse,
-  RazorpayVerifyPaymentResponse,
   StudentAttendanceData,
   StudentDashboardData,
   StudentExamResultsData,
@@ -38,6 +33,7 @@ import type {
   StudentPersonalInfoData,
   UpcomingEventItem,
 } from '../types/auth';
+import { downloadFeeReceiptHtml, numberToIndianWords } from '../utils/feeReceipt';
 
 type StudentSectionKey =
   | 'dashboard'
@@ -2473,169 +2469,6 @@ function ApplyLeaveSection({ token }: { token: string }) {
   );
 }
 
-function _twoDigitsToWords(n: number): string {
-  const ones = [
-    '',
-    'One',
-    'Two',
-    'Three',
-    'Four',
-    'Five',
-    'Six',
-    'Seven',
-    'Eight',
-    'Nine',
-    'Ten',
-    'Eleven',
-    'Twelve',
-    'Thirteen',
-    'Fourteen',
-    'Fifteen',
-    'Sixteen',
-    'Seventeen',
-    'Eighteen',
-    'Nineteen',
-  ];
-  const tens = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
-  if (n < 20) return ones[n] || '';
-  return `${tens[Math.floor(n / 10)]}${n % 10 ? ` ${ones[n % 10]}` : ''}`;
-}
-
-function _numberToIndianWords(num: number): string {
-  const n = Math.max(0, Math.floor(num));
-  if (n === 0) return 'Rupees Zero Only';
-  const parts: string[] = [];
-  const crore = Math.floor(n / 10000000);
-  const lakh = Math.floor((n % 10000000) / 100000);
-  const thousand = Math.floor((n % 100000) / 1000);
-  const hundred = Math.floor((n % 1000) / 100);
-  const rest = n % 100;
-  if (crore) parts.push(`${_numberToIndianWords(crore).replace(/^Rupees | Only$/g, '')} Crore`);
-  if (lakh) parts.push(`${_twoDigitsToWords(lakh)} Lakh`);
-  if (thousand) parts.push(`${_twoDigitsToWords(thousand)} Thousand`);
-  if (hundred) parts.push(`${_twoDigitsToWords(hundred)} Hundred`);
-  if (rest) parts.push(`${parts.length ? 'and ' : ''}${_twoDigitsToWords(rest)}`);
-  return `Rupees ${parts.join(' ')} Only`;
-}
-
-function _buildFeeReceiptHtml(
-  tx: StudentFeesData['fee_transactions'][number],
-  student: { name: string; regNo: string; department: string },
-  origin: string
-): string {
-  const logoSrc = `${origin}/college-logo.png`;
-  const amountFormatted = `${tx.amount_inr.toLocaleString('en-IN')}.00`;
-  const amountWords = _numberToIndianWords(tx.amount_inr);
-  return `<!DOCTYPE html>
-<html lang="en">
-<head>
-<meta charset="utf-8" />
-<title>Fee Receipt - ${_escapeHtml(tx.receipt_no)}</title>
-<style>
-  @page { size: A4 portrait; margin: 12mm; }
-  body { font-family: "IBM Plex Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif; color: #111827; margin: 0; padding: 12mm 0; background: #e5e7eb; }
-  .sheet { width: 210mm; min-height: 297mm; max-width: 100%; margin: 0 auto; background: #ffffff; border: 1px solid #94a3b8; padding: 14mm 16mm; box-sizing: border-box; display: flex; flex-direction: column; box-shadow: 0 8px 24px rgba(15, 23, 42, 0.1); page-break-inside: avoid; }
-  .header { display: flex; align-items: center; gap: 14px; border-bottom: 2px solid #1b365d; padding-bottom: 12px; }
-  .header img { width: 58px; height: 58px; object-fit: contain; flex-shrink: 0; }
-  .header-text { flex: 1; text-align: center; padding-right: 58px; }
-  .header-text h1 { margin: 0; font-size: 18px; font-weight: 700; color: #1b365d; text-transform: uppercase; letter-spacing: 0.03em; }
-  .header-text p { margin: 3px 0 0; font-size: 11.5px; color: #475569; font-weight: 500; }
-  .title-band { text-align: center; font-size: 13px; font-weight: 700; letter-spacing: 0.09em; text-transform: uppercase; color: #1b365d; background: #f8fafc; border-bottom: 1px solid #cbd5e1; padding: 7px 10px; margin-bottom: 18px; }
-  table.grid-info { width: 100%; border-collapse: collapse; font-size: 12.5px; margin-bottom: 20px; }
-  table.grid-info td { border: 1px solid #cbd5e1; padding: 8px 10px; vertical-align: middle; }
-  .lbl { width: 17%; background: #f8fafc; color: #475563; font-weight: 600; font-size: 12px; }
-  .val { width: 33%; color: #0f172a; font-weight: 600; }
-  .mono { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; }
-  .paid-txt { color: #15803d; font-weight: 700; text-transform: uppercase; font-size: 12px; }
-  table.ledger { width: 100%; border-collapse: collapse; font-size: 13px; }
-  table.ledger th, table.ledger td { border: 1px solid #cbd5e1; padding: 10px 12px; text-align: left; }
-  table.ledger th { background: #f1f5f9; color: #1e293b; font-size: 11.5px; font-weight: 700; text-transform: uppercase; letter-spacing: 0.04em; border-top: 1.5px solid #1b365d; border-bottom: 1.5px solid #1b365d; }
-  table.ledger th.sno, table.ledger td.sno { width: 54px; text-align: center; }
-  table.ledger th.num, table.ledger td.num { width: 165px; text-align: right; font-variant-numeric: tabular-nums; }
-  .item-row td { height: 42px; vertical-align: middle; }
-  .words-row td { background: #ffffff; font-size: 12.5px; color: #334155; }
-  .net-row td { background: #f8fafc; font-weight: 700; color: #1b365d; font-size: 13.5px; }
-  .footer-note { margin-top: auto; border-top: 1px dashed #cbd5e1; padding-top: 10px; display: flex; justify-content: space-between; font-size: 11.5px; color: #64748b; }
-  @media print { body { margin: 0; padding: 0; background: #ffffff; } .sheet { box-shadow: none; width: 100%; min-height: 271mm; border: 1px solid #94a3b8; page-break-after: avoid; } }
-</style>
-</head>
-<body>
-  <div class="sheet">
-    <div class="header">
-      <img src="${_escapeHtml(logoSrc)}" alt="College Crest" />
-      <div class="header-text">
-        <h1>${_escapeHtml(BRAND_CONFIG.institutionName)} College of ${_escapeHtml(BRAND_CONFIG.institutionSubtitle)}</h1>
-        <p>Office of Accounts &amp; Finance · Institutional Fee Ledger</p>
-      </div>
-    </div>
-    <div class="title-band">Fee Payment Receipt</div>
-    <table class="grid-info">
-      <tr>
-        <td class="lbl">Receipt No.</td>
-        <td class="val mono">${_escapeHtml(tx.receipt_no)}</td>
-        <td class="lbl">Date &amp; Time</td>
-        <td class="val">${_escapeHtml(tx.date_time)}</td>
-      </tr>
-      <tr>
-        <td class="lbl">Student Name</td>
-        <td class="val">${_escapeHtml(student.name)}</td>
-        <td class="lbl">Register No.</td>
-        <td class="val mono">${_escapeHtml(student.regNo)}</td>
-      </tr>
-      <tr>
-        <td class="lbl">Department</td>
-        <td class="val">${_escapeHtml(student.department)}</td>
-        <td class="lbl">Payment Status</td>
-        <td class="val paid-txt">${_escapeHtml(tx.status)}</td>
-      </tr>
-    </table>
-    <table class="ledger">
-      <thead>
-        <tr>
-          <th class="sno">S.No.</th>
-          <th>Fee Particulars</th>
-          <th class="num">Amount (INR)</th>
-        </tr>
-      </thead>
-      <tbody>
-        <tr class="item-row">
-          <td class="sno">1</td>
-          <td>${_escapeHtml(tx.title)}</td>
-          <td class="num">₹${amountFormatted}</td>
-        </tr>
-        <tr class="words-row">
-          <td colspan="3"><strong>Amount in Words:</strong> ${_escapeHtml(amountWords)}</td>
-        </tr>
-        <tr class="net-row">
-          <td colspan="2">Total Amount Paid</td>
-          <td class="num">₹${amountFormatted}</td>
-        </tr>
-      </tbody>
-    </table>
-    <div class="footer-note">
-      <span>Computer-generated official receipt. Verified against institutional fee records.</span>
-      <span class="mono">Ref: ${_escapeHtml(tx.receipt_no)}</span>
-    </div>
-  </div>
-</body>
-</html>`;
-}
-
-function _loadRazorpayCheckoutScript(): Promise<boolean> {
-  return new Promise((resolve) => {
-    if ((window as unknown as { Razorpay?: unknown }).Razorpay) {
-      resolve(true);
-      return;
-    }
-    const script = document.createElement('script');
-    script.src = 'https://checkout.razorpay.com/v1/checkout.js';
-    script.async = true;
-    script.onload = () => resolve(true);
-    script.onerror = () => resolve(false);
-    document.body.appendChild(script);
-  });
-}
-
 function FeesSection({ token }: { token: string }) {
   const { session } = useAuth();
   const [data, setData] = useState<StudentFeesData | null>(null);
@@ -2644,29 +2477,6 @@ function FeesSection({ token }: { token: string }) {
   const [previewTx, setPreviewTx] = useState<StudentFeesData['fee_transactions'][number] | null>(
     null
   );
-
-  // Pay Fees page state
-  const [checkRegNo, setCheckRegNo] = useState('');
-  const [checkDob, setCheckDob] = useState('');
-  const [checkName, setCheckName] = useState('');
-  const [verifyingIdentity, setVerifyingIdentity] = useState(false);
-  const [verifyError, setVerifyError] = useState<string | null>(null);
-  const [verifiedData, setVerifiedData] = useState<FeeVerifyPayableResponse | null>(null);
-  const [payAmounts, setPayAmounts] = useState<Record<number, string>>({});
-  const [payerPhone, setPayerPhone] = useState('');
-  const [payerEmail, setPayerEmail] = useState('');
-  const [creatingOrder, setCreatingOrder] = useState(false);
-  const [payError, setPayError] = useState<string | null>(null);
-  const [activeOrder, setActiveOrder] = useState<{
-    order: RazorpayCreateOrderResponse;
-    items: Array<{ fee_id: number; amount_inr: number }>;
-  } | null>(null);
-  const [checkoutMethod, setCheckoutMethod] = useState<'UPI / QR' | 'Debit / Credit Card' | 'NetBanking'>(
-    'UPI / QR'
-  );
-  const [completingPayment, setCompletingPayment] = useState(false);
-  const [paymentReceiptResult, setPaymentReceiptResult] =
-    useState<RazorpayVerifyPaymentResponse | null>(null);
 
   const loadFees = useCallback(() => {
     studentApi
@@ -2694,501 +2504,14 @@ function FeesSection({ token }: { token: string }) {
     department: session?.user.student_profile?.department || 'Engineering',
   };
 
-  const handleDownloadReceipt = (tx: StudentFeesData['fee_transactions'][number]) => {
-    const html = _buildFeeReceiptHtml(tx, studentMeta, window.location.origin);
-    const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement('a');
-    const safeNo = (tx.receipt_no || 'receipt').replace(/[^a-zA-Z0-9_-]+/g, '-');
-    link.href = url;
-    link.download = `FeeReceipt_${safeNo}.html`;
-    document.body.appendChild(link);
-    link.click();
-    document.body.removeChild(link);
-    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
-  };
-
-  const openPayPage = () => {
-    setVerifyError(null);
-    setPayError(null);
-    setPaymentReceiptResult(null);
-    setVerifiedData(null);
-    setPayAmounts({});
-    setActiveOrder(null);
-    setCheckRegNo('');
-    setCheckDob('');
-    setCheckName('');
-    setPayerPhone('');
-    setPayerEmail('');
-    setFeesView('pay');
-  };
-
-  const handleCheckPayable = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setVerifyError(null);
-    setPayError(null);
-    setPaymentReceiptResult(null);
-    setVerifyingIdentity(true);
-    try {
-      const res = await studentApi.verifyPayableFees(token, {
-        reg_no: checkRegNo,
-        date_of_birth: checkDob,
-        full_name: checkName,
-      });
-      setVerifiedData(res);
-      const initialAmounts: Record<number, string> = {};
-      for (const item of res.payable_items) {
-        initialAmounts[item.fee_id] = '';
-      }
-      setPayAmounts(initialAmounts);
-    } catch (err) {
-      setVerifiedData(null);
-      setVerifyError(
-        err instanceof ApiError
-          ? err.message
-          : 'Unable to verify Roll Number, Date of Birth, and Name.'
-      );
-    } finally {
-      setVerifyingIdentity(false);
-    }
-  };
-
-  const enteredItems = (verifiedData?.payable_items || [])
-    .map((item) => {
-      const parsed = Number.parseInt((payAmounts[item.fee_id] || '').trim(), 10);
-      return {
-        item,
-        amount: Number.isNaN(parsed) ? 0 : parsed,
-      };
-    })
-    .filter((entry) => entry.amount > 0);
-
-  const hasOverLimit = enteredItems.some((entry) => entry.amount > entry.item.due_amount_inr);
-  const totalPayingNow = enteredItems.reduce((sum, entry) => sum + entry.amount, 0);
-  const phoneDigits = payerPhone.replace(/\D/g, '');
-  const isPhoneValid = phoneDigits.length >= 10;
-  const isEmailValid = /^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(payerEmail.trim());
-  const canActivateRazorpay =
-    Boolean(verifiedData) &&
-    enteredItems.length > 0 &&
-    !hasOverLimit &&
-    totalPayingNow > 0 &&
-    isPhoneValid &&
-    isEmailValid &&
-    !creatingOrder;
-
-  const finalizeVerifiedPayment = async (
-    orderId: string,
-    paymentId: string,
-    signature: string | undefined,
-    itemsPayload: Array<{ fee_id: number; amount_inr: number }>
-  ) => {
-    setCompletingPayment(true);
-    setPayError(null);
-    try {
-      const verified = await studentApi.verifyRazorpayFeePayment(token, {
-        order_id: orderId,
-        payment_id: paymentId,
-        signature,
-        phone: payerPhone.trim(),
-        email: payerEmail.trim(),
-        items: itemsPayload,
-      });
-      setActiveOrder(null);
-      setPaymentReceiptResult(verified);
-      loadFees();
-      if (verifiedData) {
-        const refreshed = await studentApi.verifyPayableFees(token, {
-          reg_no: checkRegNo,
-          date_of_birth: checkDob,
-          full_name: checkName,
-        });
-        setVerifiedData(refreshed);
-        const resetAmounts: Record<number, string> = {};
-        for (const item of refreshed.payable_items) {
-          resetAmounts[item.fee_id] = '';
-        }
-        setPayAmounts(resetAmounts);
-      }
-    } catch (err) {
-      setPayError(
-        err instanceof ApiError
-          ? err.message
-          : 'Razorpay payment verification failed. Fee ledger was not changed.'
-      );
-    } finally {
-      setCompletingPayment(false);
-    }
-  };
-
-  const handleActivateRazorpay = async () => {
-    if (!canActivateRazorpay || !verifiedData) return;
-    setPayError(null);
-    setCreatingOrder(true);
-    const itemsPayload = enteredItems.map((entry) => ({
-      fee_id: entry.item.fee_id,
-      amount_inr: entry.amount,
-    }));
-    try {
-      const order = await studentApi.createRazorpayFeeOrder(token, {
-        reg_no: checkRegNo,
-        date_of_birth: checkDob,
-        full_name: checkName,
-        phone: payerPhone.trim(),
-        email: payerEmail.trim(),
-        items: itemsPayload,
-      });
-
-      if (order.mode === 'LIVE') {
-        const loaded = await _loadRazorpayCheckoutScript();
-        const RazorpayCtor = (
-          window as unknown as {
-            Razorpay?: new (opts: Record<string, unknown>) => { open: () => void };
-          }
-        ).Razorpay;
-        if (!loaded || !RazorpayCtor) {
-          setPayError('Unable to load Razorpay Checkout script. Please try again.');
-          return;
-        }
-        const rzp = new RazorpayCtor({
-          key: order.key_id,
-          amount: order.amount_paise,
-          currency: order.currency,
-          name: order.merchant_name,
-          description: order.summary_title,
-          order_id: order.order_id,
-          prefill: {
-            name: order.student_name,
-            email: order.email,
-            contact: order.phone,
-          },
-          handler: (response: {
-            razorpay_payment_id: string;
-            razorpay_order_id: string;
-            razorpay_signature: string;
-          }) => {
-            finalizeVerifiedPayment(
-              response.razorpay_order_id || order.order_id,
-              response.razorpay_payment_id,
-              response.razorpay_signature,
-              itemsPayload
-            );
-          },
-        });
-        rzp.open();
-        return;
-      }
-
-      setActiveOrder({ order, items: itemsPayload });
-    } catch (err) {
-      setPayError(
-        err instanceof ApiError ? err.message : 'Unable to start Razorpay checkout session.'
-      );
-    } finally {
-      setCreatingOrder(false);
-    }
-  };
-
   if (feesView === 'pay') {
     return (
-      <div className="sp-section-stack">
-        <div className="sp-section-header">
-          <div>
-            <h1 className="sp-page-title">Online Fee Payment</h1>
-            <p className="sp-page-subtitle">
-              Verify Roll Number, Date of Birth, and Name to check payable fees and pay via Razorpay.
-            </p>
-          </div>
-          <button type="button" className="sp-day-btn sp-ht-action-btn" onClick={() => setFeesView('ledger')}>
-            <ArrowLeft size={14} />
-            <span>Back to Fees</span>
-          </button>
-        </div>
-
-        <div className="sp-panel">
-          <h2 className="sp-panel-title">Step 1 · Verify Student Details &amp; Check Payable Fees</h2>
-          {verifyError && <div className="form-error">{verifyError}</div>}
-          <form className="sp-form-grid" onSubmit={handleCheckPayable}>
-            <div className="field-group">
-              <label htmlFor="pay-reg-no">Roll / Register Number</label>
-              <input
-                id="pay-reg-no"
-                className="plain-input sp-input"
-                placeholder="e.g. BET24CS001"
-                value={checkRegNo}
-                onChange={(e) => setCheckRegNo(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="field-group">
-              <label htmlFor="pay-dob">Date of Birth</label>
-              <input
-                id="pay-dob"
-                type="date"
-                className="plain-input sp-input"
-                value={checkDob}
-                onChange={(e) => setCheckDob(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="field-group">
-              <label htmlFor="pay-full-name">Actual Student Name</label>
-              <input
-                id="pay-full-name"
-                className="plain-input sp-input"
-                placeholder="Enter full name as per student record"
-                value={checkName}
-                onChange={(e) => setCheckName(e.target.value)}
-                required
-              />
-            </div>
-
-            <div className="field-group sp-pay-verify-btn-wrap">
-              <label>&nbsp;</label>
-              <button type="submit" className="btn-admin-dark sp-btn" disabled={verifyingIdentity}>
-                {verifyingIdentity ? 'Checking...' : 'Check Payable Fees'}
-              </button>
-            </div>
-          </form>
-        </div>
-
-        {paymentReceiptResult && (
-          <div className="sp-panel sp-pay-success-panel">
-            <div className="sp-pay-success-head">
-              <CheckCircle2 size={20} />
-              <div>
-                <strong>{paymentReceiptResult.message}</strong>
-                <div className="sp-pay-success-meta">
-                  Razorpay Payment ID: <span className="sp-mono">{paymentReceiptResult.payment_id}</span> ·
-                  Receipt No: <span className="sp-mono">{paymentReceiptResult.receipt_no}</span> ·
-                  Paid At: {paymentReceiptResult.paid_at_label}
-                </div>
-                <div className="sp-pay-success-meta">
-                  SMS: {paymentReceiptResult.sms_status} · Email: {paymentReceiptResult.email_status}
-                </div>
-              </div>
-            </div>
-            <div className="fp-actions-row">
-              <button
-                type="button"
-                className="btn-admin-dark sp-btn"
-                onClick={() => setFeesView('ledger')}
-              >
-                View Updated Fees &amp; Download Receipt
-              </button>
-            </div>
-          </div>
-        )}
-
-        {verifiedData && (
-          <div className="sp-panel">
-            <div className="sp-panel-head-row">
-              <div>
-                <h2 className="sp-panel-title">Step 2 · Payable Fee List &amp; Amount Entry</h2>
-                <p className="sp-pay-verified-sub">
-                  Verified: <strong>{verifiedData.student_name}</strong> ({verifiedData.reg_no} ·{' '}
-                  {verifiedData.department})
-                </p>
-              </div>
-              <span className="sp-residence-tag">
-                Total Paying Now: ₹{totalPayingNow.toLocaleString('en-IN')}
-              </span>
-            </div>
-
-            {payError && <div className="form-error">{payError}</div>}
-
-            {verifiedData.payable_items.length === 0 ? (
-              <p className="muted-copy">All semester fees are settled. Zero balance remaining.</p>
-            ) : (
-              <>
-                <div className="table-wrap">
-                  <table className="sp-table">
-                    <thead>
-                      <tr>
-                        <th>Fee Title</th>
-                        <th className="sp-num">Paid So Far</th>
-                        <th className="sp-num">Balance Due</th>
-                        <th className="sp-num">Amount Paying (INR)</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {verifiedData.payable_items.map((item) => {
-                        const rawVal = payAmounts[item.fee_id] ?? '';
-                        const numericVal = Number.parseInt(rawVal.trim(), 10) || 0;
-                        const over = numericVal > item.due_amount_inr;
-                        return (
-                          <tr key={item.fee_id}>
-                            <td>{item.title}</td>
-                            <td className="sp-num">₹{item.paid_amount_inr.toLocaleString('en-IN')}</td>
-                            <td className="sp-num">
-                              <strong>₹{item.due_amount_inr.toLocaleString('en-IN')}</strong>
-                            </td>
-                            <td className="sp-num">
-                              <div className="sp-pay-input-cell">
-                                <input
-                                  type="number"
-                                  min={0}
-                                  max={item.due_amount_inr}
-                                  className={`plain-input sp-input sp-pay-amt-input${over ? ' sp-pay-input-err' : ''}`}
-                                  placeholder="0"
-                                  value={rawVal}
-                                  onChange={(e) =>
-                                    setPayAmounts((prev) => ({
-                                      ...prev,
-                                      [item.fee_id]: e.target.value,
-                                    }))
-                                  }
-                                />
-                                {over && (
-                                  <span className="sp-pay-err-hint">
-                                    Max ₹{item.due_amount_inr.toLocaleString('en-IN')}
-                                  </span>
-                                )}
-                              </div>
-                            </td>
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-
-                <div className="sp-pay-contact-box">
-                  <h3 className="sp-pay-subhead">Step 3 · Payer Contact &amp; Razorpay Payment</h3>
-                  <div className="sp-form-grid">
-                    <div className="field-group">
-                      <label htmlFor="payer-phone">Phone Number</label>
-                      <input
-                        id="payer-phone"
-                        type="tel"
-                        className="plain-input sp-input"
-                        placeholder="Enter 10-digit phone number"
-                        value={payerPhone}
-                        onChange={(e) => setPayerPhone(e.target.value)}
-                      />
-                    </div>
-                    <div className="field-group">
-                      <label htmlFor="payer-email">Email ID</label>
-                      <input
-                        id="payer-email"
-                        type="email"
-                        className="plain-input sp-input"
-                        placeholder="Enter email address"
-                        value={payerEmail}
-                        onChange={(e) => setPayerEmail(e.target.value)}
-                      />
-                    </div>
-                  </div>
-                  <div className="sp-pay-razorpay-bar">
-                    <span className="sp-pay-note">
-                      SMS and Email alerts will be connected later. Enter a payable amount, phone
-                      number, and email ID to activate Razorpay.
-                    </span>
-                    <button
-                      type="button"
-                      className="btn-admin-dark sp-btn sp-ht-action-btn"
-                      disabled={!canActivateRazorpay}
-                      onClick={handleActivateRazorpay}
-                    >
-                      <CreditCard size={15} />
-                      <span>
-                        {creatingOrder
-                          ? 'Initializing Razorpay...'
-                          : totalPayingNow > 0
-                            ? `Pay ₹${totalPayingNow.toLocaleString('en-IN')} with Razorpay`
-                            : 'Pay with Razorpay'}
-                      </span>
-                    </button>
-                  </div>
-                </div>
-              </>
-            )}
-          </div>
-        )}
-
-        {activeOrder && (
-          <div
-            className="sp-modal-backdrop"
-            role="dialog"
-            aria-modal="true"
-            aria-labelledby="sp-rzp-checkout-title"
-          >
-            <div className="sp-modal-box sp-rzp-modal">
-              <div className="sp-rzp-header">
-                <div>
-                  <div className="sp-rzp-merchant" id="sp-rzp-checkout-title">
-                    {activeOrder.order.merchant_name}
-                  </div>
-                  <div className="sp-rzp-order">
-                    Order ID: <span className="sp-mono">{activeOrder.order.order_id}</span>
-                  </div>
-                </div>
-                <div className="sp-rzp-amount">
-                  ₹{activeOrder.order.amount_inr.toLocaleString('en-IN')}
-                </div>
-              </div>
-
-              <div className="sp-modal-body">
-                <div className="sp-rzp-payer-meta">
-                  <span>
-                    <strong>{activeOrder.order.student_name}</strong> ({activeOrder.order.reg_no})
-                  </span>
-                  <span>
-                    {activeOrder.order.phone} · {activeOrder.order.email}
-                  </span>
-                  <span>Paying For: {activeOrder.order.summary_title}</span>
-                </div>
-
-                <div className="sp-rzp-methods">
-                  <div className="sp-rzp-methods-lbl">Select Payment Option</div>
-                  {(['UPI / QR', 'Debit / Credit Card', 'NetBanking'] as const).map((method) => (
-                    <button
-                      key={method}
-                      type="button"
-                      className={`sp-rzp-method-btn${checkoutMethod === method ? ' active' : ''}`}
-                      onClick={() => setCheckoutMethod(method)}
-                    >
-                      <span>{method}</span>
-                      <ShieldCheck size={15} />
-                    </button>
-                  ))}
-                </div>
-              </div>
-
-              <div className="sp-modal-footer">
-                <button
-                  type="button"
-                  className="sp-day-btn"
-                  disabled={completingPayment}
-                  onClick={() => setActiveOrder(null)}
-                >
-                  Cancel
-                </button>
-                <button
-                  type="button"
-                  className="btn-admin-dark sp-btn"
-                  disabled={completingPayment}
-                  onClick={() => {
-                    const testPayId = `pay_${Date.now().toString(36).toUpperCase()}`;
-                    finalizeVerifiedPayment(
-                      activeOrder.order.order_id,
-                      testPayId,
-                      undefined,
-                      activeOrder.items
-                    );
-                  }}
-                >
-                  {completingPayment
-                    ? 'Verifying Payment...'
-                    : `Complete Payment ₹${activeOrder.order.amount_inr.toLocaleString('en-IN')}`}
-                </button>
-              </div>
-            </div>
-          </div>
-        )}
-      </div>
+      <OnlineFeePaymentFlow
+        studentToken={token}
+        backLabel="Back to Fees"
+        onBack={() => setFeesView('ledger')}
+        onPaymentCompleted={loadFees}
+      />
     );
   }
 
@@ -3204,7 +2527,7 @@ function FeesSection({ token }: { token: string }) {
         <button
           type="button"
           className="btn-admin-dark sp-btn sp-ht-action-btn"
-          onClick={openPayPage}
+          onClick={() => setFeesView('pay')}
         >
           <CreditCard size={14} />
           <span>Pay Fees</span>
@@ -3372,7 +2695,7 @@ function FeesSection({ token }: { token: string }) {
                       <tr className="sp-rcpt-words-row">
                         <td colSpan={3}>
                           <strong>Amount in Words:</strong>{' '}
-                          {_numberToIndianWords(previewTx.amount_inr)}
+                          {numberToIndianWords(previewTx.amount_inr)}
                         </td>
                       </tr>
                       <tr className="sp-rcpt-net-row">
@@ -3405,7 +2728,7 @@ function FeesSection({ token }: { token: string }) {
               <button
                 type="button"
                 className="btn-admin-dark sp-btn sp-ht-action-btn"
-                onClick={() => handleDownloadReceipt(previewTx)}
+                onClick={() => downloadFeeReceiptHtml(previewTx, studentMeta)}
               >
                 <Download size={14} />
                 <span>Download Receipt</span>

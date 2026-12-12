@@ -18,6 +18,8 @@ bearer_scheme = HTTPBearer(auto_error=False)
 ADMIN_ROLES = {"ADMIN", "STUDENT_AFFAIRS", "PRINCIPAL"}
 FACULTY_ROLES = {"FACULTY", "TEACHER", "HOD", "MENTOR"}
 TIMETABLE_MANAGER_ROLES = {"HOD", "ADMIN", "STUDENT_AFFAIRS", "PRINCIPAL"}
+PUBLIC_FEE_PORTAL = "PUBLIC_FEE_PAYMENT"
+PUBLIC_FEE_SCOPE = "FEE_PAYMENT_ONLY"
 
 
 def hash_password(plain_password: str) -> str:
@@ -50,6 +52,23 @@ def create_access_token(subject: str, role: str, portal: str, extra: dict[str, A
     }
     if extra:
         payload.update(extra)
+    return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+
+
+def create_fee_payment_token(student_id: int, reg_no: str) -> str:
+    """Issue a short-lived, single-purpose JWT strictly scoped to public fee payment APIs."""
+    settings = get_settings()
+    now = datetime.now(timezone.utc)
+    expire = now + timedelta(minutes=15)
+    payload: dict[str, Any] = {
+        "sub": str(student_id),
+        "reg_no": reg_no,
+        "role": "FEE_PAYER",
+        "portal": PUBLIC_FEE_PORTAL,
+        "scope": PUBLIC_FEE_SCOPE,
+        "iat": now,
+        "exp": expire,
+    }
     return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
 
 
@@ -108,7 +127,13 @@ def get_current_user(
     claims: dict[str, Any] = Depends(get_current_claims),
     db: Session = Depends(get_db),
 ) -> User:
-    """Load the authenticated user from SQLite and ensure the account is active."""
+    """Load the authenticated user from SQLite and reject public fee-payment-only tokens."""
+    if claims.get("portal") == PUBLIC_FEE_PORTAL or claims.get("scope") == PUBLIC_FEE_SCOPE:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Public fee payment session cannot access protected portal resources.",
+        )
+
     user_id = claims.get("sub")
     if not user_id or not str(user_id).isdigit():
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token subject.")

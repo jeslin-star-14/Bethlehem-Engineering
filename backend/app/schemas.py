@@ -713,6 +713,15 @@ class FeeVerifyPayableResponse(BaseModel):
     payable_items: list[PayableFeeItemOut]
 
 
+class PublicFeeVerifyResponse(BaseModel):
+    verified: bool
+    payment_token: str
+    student_name: str
+    reg_no: str
+    department: str
+    payable_items: list[PayableFeeItemOut]
+
+
 class FeePaymentLineItem(BaseModel):
     fee_id: int
     amount_inr: int = Field(..., ge=1)

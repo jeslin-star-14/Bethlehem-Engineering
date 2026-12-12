@@ -3230,6 +3230,11 @@ code {
   color: var(--accent-navy);
 }
 
+.sp-public-fee-wrap {
+  max-width: 960px;
+  margin: 0 auto;
+}
+
 @media (max-width: 640px) {
   .sp-fees-highlight-grid {
     grid-template-columns: 1fr;

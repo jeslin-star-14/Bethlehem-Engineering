@@ -806,6 +806,124 @@ def test_fee_payment_verification_and_razorpay_update(client: TestClient):
     assert any(tx["receipt_no"] == vpdata["receipt_no"] for tx in updated_fees["fee_transactions"])
 
 
+def test_public_fee_payment_standalone_and_security_isolation(client: TestClient):
+    # Unauthenticated direct call to create-order without verify token must fail
+    no_auth_order = client.post(
+        "/api/v1/public/fee-payment/razorpay/create-order",
+        json={
+            "reg_no": "BET24EC014",
+            "date_of_birth": "2006-02-20",
+            "full_name": "Meera Nair",
+            "phone": "9847044556",
+            "email": "meera.nair@bethlehem.edu",
+            "items": [{"fee_id": 1, "amount_inr": 1000}],
+        },
+    )
+    assert no_auth_order.status_code == 401
+
+    # Wrong student details cannot obtain a public fee payment token
+    bad_verify = client.post(
+        "/api/v1/public/fee-payment/verify",
+        json={
+            "reg_no": "BET24EC014",
+            "date_of_birth": "2000-01-01",
+            "full_name": "Meera Nair",
+        },
+    )
+    assert bad_verify.status_code == 400
+
+    # Valid standalone verification WITHOUT any portal login
+    pub_verify = client.post(
+        "/api/v1/public/fee-payment/verify",
+        json={
+            "reg_no": "BET24EC014",
+            "date_of_birth": "2006-02-20",
+            "full_name": "Meera Nair",
+        },
+    )
+    assert pub_verify.status_code == 200, pub_verify.text
+    pv = pub_verify.json()
+    assert pv["verified"] is True
+    assert "default_phone" not in pv
+    assert "default_email" not in pv
+    pay_token = pv["payment_token"]
+    pay_headers = {"Authorization": f"Bearer {pay_token}"}
+
+    # SECURITY ISOLATION: public fee payment token MUST NOT open any other endpoint/page API
+    protected_paths = [
+        "/api/v1/auth/me",
+        "/api/v1/student/dashboard",
+        "/api/v1/student/personal-info",
+        "/api/v1/student/attendance",
+        "/api/v1/student/fees",
+        "/api/v1/student/exam-results",
+        "/api/v1/student/leaves",
+        "/api/v1/faculty/workspace",
+        "/api/v1/admin/overview",
+    ]
+    for path in protected_paths:
+        res = client.get(path, headers=pay_headers)
+        assert res.status_code == 403, f"Expected 403 on {path}, got {res.status_code}"
+
+    # Regular portal token cannot call public fee-payment scoped endpoints directly
+    stu_token = _login_student(client, "BET24EC014")
+    cross_res = client.post(
+        "/api/v1/public/fee-payment/razorpay/create-order",
+        headers={"Authorization": f"Bearer {stu_token}"},
+        json={
+            "reg_no": "BET24EC014",
+            "date_of_birth": "2006-02-20",
+            "full_name": "Meera Nair",
+            "phone": "9847044556",
+            "email": "meera.nair@bethlehem.edu",
+            "items": [{"fee_id": pv["payable_items"][0]["fee_id"], "amount_inr": 1000}],
+        },
+    )
+    assert cross_res.status_code == 403
+
+    # Standalone Razorpay order + verification updates student fee ledger in SQLite
+    exam_item = next(i for i in pv["payable_items"] if i["fee_code"] == "EXAM")
+    pub_order = client.post(
+        "/api/v1/public/fee-payment/razorpay/create-order",
+        headers=pay_headers,
+        json={
+            "reg_no": "BET24EC014",
+            "date_of_birth": "2006-02-20",
+            "full_name": "Meera Nair",
+            "phone": "9847044556",
+            "email": "meera.nair@bethlehem.edu",
+            "items": [{"fee_id": exam_item["fee_id"], "amount_inr": 2500}],
+        },
+    )
+    assert pub_order.status_code == 200, pub_order.text
+    po = pub_order.json()
+
+    pub_paid = client.post(
+        "/api/v1/public/fee-payment/razorpay/verify-payment",
+        headers=pay_headers,
+        json={
+            "order_id": po["order_id"],
+            "payment_id": "pay_PUBLICMEERA01",
+            "phone": "9847044556",
+            "email": "meera.nair@bethlehem.edu",
+            "items": [{"fee_id": exam_item["fee_id"], "amount_inr": 2500}],
+        },
+    )
+    assert pub_paid.status_code == 200, pub_paid.text
+    pp = pub_paid.json()
+    assert pp["updated_balance_due_inr"] == 11000
+
+    # Confirm authenticated Student Portal Fees reflects the exact public payment update
+    meera_fees = client.get(
+        "/api/v1/student/fees",
+        headers={"Authorization": f"Bearer {stu_token}"},
+    ).json()
+    assert meera_fees["paid_inr"] == 37500
+    assert meera_fees["balance_due_inr"] == 11000
+    assert any(tx["receipt_no"] == pp["receipt_no"] for tx in meera_fees["fee_transactions"])
+
+
+
 
 
 

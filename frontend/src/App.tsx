@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import { BRAND_CONFIG } from './config/brand';
 import { AuthProvider, useAuth } from './context/AuthContext';
+import { FeePaymentPage } from './pages/FeePaymentPage';
 import { HiddenAdminLoginPage } from './pages/HiddenAdminLoginPage';
 import { PortalLandingRouter } from './pages/PortalLandings';
 import { RoleSelectPage } from './pages/RoleSelectPage';
@@ -42,6 +43,10 @@ function AppRoutes() {
         </div>
       </div>
     );
+  }
+
+  if (path === '/fee-payment' || path === '/pay-fees') {
+    return <FeePaymentPage onNavigate={navigate} />;
   }
 
   if (path === '/portal') {
