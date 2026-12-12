@@ -3237,56 +3237,6 @@ code {
   flex-shrink: 0;
 }
 
-.sp-topbar-live-group {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.sp-topbar-clock {
-  font-size: 12px;
-  font-weight: 600;
-  color: #374151;
-  background: #f8fafc;
-  border: 1px solid #d5dbe3;
-  border-radius: 4px;
-  padding: 5px 10px;
-  white-space: nowrap;
-}
-
-.sp-topbar-refresh-btn {
-  display: inline-flex;
-  align-items: center;
-  gap: 5px;
-  padding: 5px 10px;
-  border-radius: 4px;
-  border: 1px solid #cbd5e1;
-  background: #ffffff;
-  color: var(--accent-navy);
-  font-size: 12px;
-  font-weight: 600;
-  cursor: pointer;
-}
-
-.sp-topbar-refresh-btn:hover:not(:disabled) {
-  background: #f1f5f9;
-}
-
-.sp-topbar-refresh-btn:disabled {
-  opacity: 0.45;
-  cursor: not-allowed;
-}
-
-.sp-spin-once {
-  animation: spin 0.5s linear infinite;
-}
-
-@media (max-width: 960px) {
-  .sp-topbar-clock {
-    display: none;
-  }
-}
-
 @media (max-width: 640px) {
   .sp-fees-highlight-grid {
     grid-template-columns: 1fr;
