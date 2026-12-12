@@ -1,20 +1,28 @@
-import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
-import { authApi, registerSecuritySignoutHandler } from '../api/client';
+import React, { createContext, useCallback, useContext, useEffect, useRef, useState } from 'react';
+import { ApiError, authApi, registerSecuritySignoutHandler } from '../api/client';
 import type { AuthResponse, PortalKind, UserSummary } from '../types/auth';
 
 interface AuthSession {
   token: string;
   portal: PortalKind;
-  user: UserSummary;
+  user: UserSummary | null;
   notice?: string | null;
+}
+
+interface StoredMinimalSession {
+  token: string;
+  portal: PortalKind;
 }
 
 interface AuthContextValue {
   session: AuthSession | null;
   loading: boolean;
+  dbDisconnected: boolean;
+  reconnecting: boolean;
   securityNotice: string | null;
   clearSecurityNotice: () => void;
   setAuthSession: (auth: AuthResponse) => void;
+  reconnectDatabase: () => Promise<void>;
   logout: (reason?: string, userMessage?: string) => Promise<void>;
 }
 
@@ -37,12 +45,17 @@ function clearSavedTabs() {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null);
   const [loading, setLoading] = useState(true);
+  const [dbDisconnected, setDbDisconnected] = useState(false);
+  const [reconnecting, setReconnecting] = useState(false);
   const [securityNotice, setSecurityNotice] = useState<string | null>(null);
+  const tokenRef = useRef<string | null>(null);
 
   const wipeClientSession = useCallback((notice?: string) => {
+    tokenRef.current = null;
     localStorage.removeItem(STORAGE_KEY);
     sessionStorage.removeItem(STORAGE_KEY);
     clearSavedTabs();
+    setDbDisconnected(false);
     setSession(null);
     if (notice) {
       setSecurityNotice(notice);
@@ -51,7 +64,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const logout = useCallback(
     async (reason?: string, userMessage?: string) => {
-      const activeToken = session?.token;
+      const activeToken = tokenRef.current;
       wipeClientSession(userMessage);
       if (activeToken) {
         try {
@@ -61,8 +74,30 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         }
       }
     },
-    [session?.token, wipeClientSession]
+    [wipeClientSession]
   );
+
+  const reconnectDatabase = useCallback(async () => {
+    const activeToken = tokenRef.current;
+    if (!activeToken) return;
+    setReconnecting(true);
+    try {
+      const me = await authApi.getMe(activeToken);
+      setSession((prev) => ({
+        token: activeToken,
+        portal: (me.portal as PortalKind) || prev?.portal || 'STUDENT_PORTAL',
+        user: me.user,
+        notice: prev?.notice,
+      }));
+      setDbDisconnected(false);
+    } catch (err) {
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        wipeClientSession();
+      }
+    } finally {
+      setReconnecting(false);
+    }
+  }, [wipeClientSession]);
 
   useEffect(() => {
     registerSecuritySignoutHandler((detail) => {
@@ -71,63 +106,58 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => registerSecuritySignoutHandler(null);
   }, [logout]);
 
-  const validateStoredSession = useCallback(async () => {
+  // Keep user inside the portal across reloads, but disconnect live DB access (no data shown)
+  // until the session is reconnected cleanly, switching the active pill to yellow "API".
+  useEffect(() => {
     localStorage.removeItem(STORAGE_KEY);
     const raw = sessionStorage.getItem(STORAGE_KEY);
-    if (!raw) {
-      setSession(null);
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const parsed = JSON.parse(raw) as AuthSession;
-      if (!parsed?.token) {
+    if (raw) {
+      try {
+        const parsed = JSON.parse(raw) as StoredMinimalSession;
+        if (parsed?.token && parsed?.portal) {
+          tokenRef.current = parsed.token;
+          setSession({
+            token: parsed.token,
+            portal: parsed.portal,
+            user: null,
+          });
+          setDbDisconnected(true);
+        } else {
+          wipeClientSession();
+        }
+      } catch {
         wipeClientSession();
-        setLoading(false);
-        return;
       }
-
-      const me = await authApi.getMe(parsed.token);
-      setSession({
-        token: parsed.token,
-        portal: (me.portal as PortalKind) || parsed.portal,
-        user: me.user,
-        notice: parsed.notice,
-      });
-    } catch {
-      // Fail-closed: never display cached session data if DB verification fails
-      wipeClientSession();
-    } finally {
-      setLoading(false);
     }
-  }, [wipeClientSession]);
-
-  useEffect(() => {
-    void validateStoredSession();
+    setLoading(false);
 
     const onPageShow = (event: PageTransitionEvent) => {
-      if (event.persisted) {
-        setLoading(true);
-        void validateStoredSession();
+      if (event.persisted && tokenRef.current) {
+        setDbDisconnected(true);
+        setSession((prev) => (prev ? { ...prev, user: null } : null));
       }
     };
     window.addEventListener('pageshow', onPageShow);
     return () => window.removeEventListener('pageshow', onPageShow);
-  }, [validateStoredSession]);
+  }, [wipeClientSession]);
 
   const setAuthSession = (auth: AuthResponse) => {
     setSecurityNotice(null);
     clearSavedTabs();
     localStorage.removeItem(STORAGE_KEY);
-    const next: AuthSession = {
+    tokenRef.current = auth.access_token;
+    const stored: StoredMinimalSession = {
+      token: auth.access_token,
+      portal: auth.portal,
+    };
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
+    setDbDisconnected(false);
+    setSession({
       token: auth.access_token,
       portal: auth.portal,
       user: auth.user,
       notice: auth.notice,
-    };
-    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
-    setSession(next);
+    });
   };
 
   return (
@@ -135,9 +165,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         session,
         loading,
+        dbDisconnected,
+        reconnecting,
         securityNotice,
         clearSecurityNotice: () => setSecurityNotice(null),
         setAuthSession,
+        reconnectDatabase,
         logout,
       }}
     >

@@ -8,7 +8,7 @@ import {
 } from 'lucide-react';
 import { adminApi, ApiError, authApi } from '../api/client';
 import { InstitutionLogo, PortalBrandLogo } from '../components/BrandLogo';
-import { PortalLoadingCard } from '../components/LoadingState';
+import { PortalDbDisconnectedView, PortalLoadingCard } from '../components/LoadingState';
 import { useAuth } from '../context/AuthContext';
 import type { AdminOverview, ParentPortalPreview } from '../types/auth';
 import { StudentPortalView } from './StudentPortal';
@@ -20,7 +20,7 @@ interface PortalShellProps {
 }
 
 export function PortalLandingRouter({ currentPath, onNavigate }: PortalShellProps) {
-  const { session, logout } = useAuth();
+  const { session, dbDisconnected, reconnecting, reconnectDatabase, logout } = useAuth();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
   if (!session) {
@@ -33,6 +33,15 @@ export function PortalLandingRouter({ currentPath, onNavigate }: PortalShellProp
   };
 
   const renderBody = () => {
+    if (dbDisconnected) {
+      return (
+        <PortalDbDisconnectedView
+          title={session.portal === 'PARENT_PORTAL' ? 'Parent Portal' : 'Administration Console'}
+          reconnecting={reconnecting}
+          onReconnect={() => void reconnectDatabase()}
+        />
+      );
+    }
     switch (session.portal) {
       case 'PARENT_PORTAL':
         return <ParentPortalView token={session.token} />;
@@ -77,7 +86,7 @@ export function PortalLandingRouter({ currentPath, onNavigate }: PortalShellProp
             <span className="portal-pill">
               {isStudent
                 ? 'STUDENT PORTAL'
-                : session.user.role === 'HOD'
+                : session.user?.role === 'HOD'
                   ? 'HOD & FACULTY PORTAL'
                   : 'FACULTY PORTAL'}
             </span>
@@ -85,11 +94,15 @@ export function PortalLandingRouter({ currentPath, onNavigate }: PortalShellProp
           <div className="portal-topbar-right">
             <InstitutionLogo />
             <div className="portal-user-chip">
-              <span className="portal-user-name">{session.user.full_name}</span>
+              <span className="portal-user-name">
+                {session.user?.full_name || (dbDisconnected ? 'Session Paused' : 'Portal User')}
+              </span>
               <span className="portal-user-role">
-                {isStudent
-                  ? session.user.student_profile?.reg_no || session.user.role
-                  : session.user.faculty_profile?.staff_code || session.user.role}
+                {dbDisconnected
+                  ? 'API Disconnected'
+                  : isStudent
+                    ? session.user?.student_profile?.reg_no || session.user?.role
+                    : session.user?.faculty_profile?.staff_code || session.user?.role}
               </span>
             </div>
             <button type="button" className="btn-logout" onClick={handleLogout}>
@@ -129,8 +142,12 @@ export function PortalLandingRouter({ currentPath, onNavigate }: PortalShellProp
         <div className="portal-topbar-right">
           <InstitutionLogo />
           <div className="portal-user-chip">
-            <span className="portal-user-name">{session.user.full_name}</span>
-            <span className="portal-user-role">{session.user.role}</span>
+            <span className="portal-user-name">
+              {session.user?.full_name || (dbDisconnected ? 'Session Paused' : 'Portal User')}
+            </span>
+            <span className="portal-user-role">
+              {dbDisconnected ? 'API Disconnected' : session.user?.role}
+            </span>
           </div>
           <button type="button" className="btn-logout" onClick={handleLogout}>
             <LogOut size={15} />

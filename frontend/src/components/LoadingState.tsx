@@ -39,3 +39,75 @@ export function PortalLoadingCard({
     </div>
   );
 }
+
+export function PortalConnectionStatusBadge({
+  disconnected,
+  reconnecting,
+  onReconnect,
+}: {
+  disconnected: boolean;
+  reconnecting?: boolean;
+  onReconnect?: () => void;
+}) {
+  if (disconnected) {
+    return (
+      <button
+        type="button"
+        className="sp-api-disconnected-badge"
+        onClick={onReconnect}
+        disabled={reconnecting}
+        aria-label="Database Disconnected — API mode, click to reconnect"
+      >
+        <span className="sp-api-dot" aria-hidden="true" />
+        <span>{reconnecting ? 'API...' : 'API'}</span>
+      </button>
+    );
+  }
+  return (
+    <span className="sp-active-session-badge" aria-label="Session Active">
+      <span className="sp-active-dot" aria-hidden="true" />
+      <span>Active</span>
+    </span>
+  );
+}
+
+export function PortalDbDisconnectedView({
+  title,
+  reconnecting,
+  onReconnect,
+}: {
+  title: string;
+  reconnecting: boolean;
+  onReconnect: () => void;
+}) {
+  return (
+    <div className="sp-section-stack">
+      <div className="sp-section-header">
+        <h1 className="sp-page-title">{title}</h1>
+        <PortalConnectionStatusBadge
+          disconnected
+          reconnecting={reconnecting}
+          onReconnect={onReconnect}
+        />
+      </div>
+
+      <div className="sp-panel sp-db-paused-panel">
+        <h2 className="sp-panel-title">Database Disconnected</h2>
+        <p className="muted-copy">
+          After a page reload, database access is paused for security so no sensitive student or
+          portal data is displayed. Reconnect the API to resume loading records.
+        </p>
+        <div className="fp-actions-row">
+          <button
+            type="button"
+            className="btn-admin-dark sp-btn"
+            onClick={onReconnect}
+            disabled={reconnecting}
+          >
+            {reconnecting ? 'Connecting API...' : 'Reconnect API'}
+          </button>
+        </div>
+      </div>
+    </div>
+  );
+}
