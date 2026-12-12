@@ -13,7 +13,7 @@ import {
 } from 'lucide-react';
 import { ApiError, facultyApi, timetableApi } from '../api/client';
 import { PortalBrandLogo } from '../components/BrandLogo';
-import { PortalDbDisconnectedView, PortalLoadingCard } from '../components/LoadingState';
+import { PortalLoadingCard } from '../components/LoadingState';
 import { useAuth } from '../context/AuthContext';
 import { LIVE_REFRESH_EVENT } from '../utils/liveSync';
 import type {
@@ -102,9 +102,9 @@ export function FacultyPortalView({
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
 }) {
-  const { session, dbDisconnected } = useAuth();
+  const { session } = useAuth();
   const token = session?.token || '';
-  const fp = dbDisconnected ? undefined : session?.user?.faculty_profile;
+  const fp = session?.user.faculty_profile;
 
   const sectionFromUrl = _facultySectionFromPath(currentPath);
   const [fallbackSection, setFallbackSection] = useState<FacultySectionKey>(() => {
@@ -177,7 +177,7 @@ export function FacultyPortalView({
   const [pracMessage, setPracMessage] = useState<{ kind: 'ok' | 'err'; text: string } | null>(null);
 
   useEffect(() => {
-    if (!token || dbDisconnected) return;
+    if (!token) return;
     facultyApi
       .getWorkspace(token)
       .then((ws) => {
@@ -194,7 +194,7 @@ export function FacultyPortalView({
   }, [token]);
 
   const reloadClassContext = useCallback(async () => {
-    if (!token || !department || dbDisconnected) return;
+    if (!token || !department) return;
     try {
       setLoadError(null);
       const [ttRows, rosterRows, markedRows] = await Promise.all([
@@ -225,14 +225,14 @@ export function FacultyPortalView({
     } catch (err) {
       setLoadError(err instanceof ApiError ? err.message : 'Unable to load class data.');
     }
-  }, [token, department, semester, attDate, attHour, dbDisconnected]);
+  }, [token, department, semester, attDate, attHour]);
 
   useEffect(() => {
     reloadClassContext();
   }, [reloadClassContext]);
 
   useEffect(() => {
-    if (!token || dbDisconnected) return;
+    if (!token) return;
     const onLiveRefresh = () => {
       if (section === 'attendance' || section === 'timetable') {
         void reloadClassContext();
@@ -240,10 +240,10 @@ export function FacultyPortalView({
     };
     window.addEventListener(LIVE_REFRESH_EVENT, onLiveRefresh);
     return () => window.removeEventListener(LIVE_REFRESH_EVENT, onLiveRefresh);
-  }, [token, dbDisconnected, section, reloadClassContext]);
+  }, [token, section, reloadClassContext]);
 
   const reloadInternalMarks = useCallback(async () => {
-    if (!token || !department || dbDisconnected) return;
+    if (!token || !department) return;
     try {
       const rows = await facultyApi.listInternalMarks(token, department, semester);
       setSavedInternalMarks(rows);
@@ -270,7 +270,7 @@ export function FacultyPortalView({
   }, [section, reloadInternalMarks]);
 
   const reloadPracticums = useCallback(async () => {
-    if (!token || !department || dbDisconnected) return;
+    if (!token || !department) return;
     const chosenStudentId =
       typeof pracStudentId === 'number'
         ? pracStudentId
@@ -620,17 +620,11 @@ export function FacultyPortalView({
         </div>
 
         <div className="sp-student-meta">
-          <div className="sp-student-name">
-            {dbDisconnected ? 'Database Disconnected' : session?.user?.full_name || 'Faculty'}
-          </div>
+          <div className="sp-student-name">{session?.user.full_name}</div>
           <div className="sp-student-sub">
-            {dbDisconnected
-              ? 'API · Reloaded'
-              : fp
-                ? `${fp.staff_code} · ${session?.user?.role}`
-                : session?.user?.role}
+            {fp ? `${fp.staff_code} · ${session?.user.role}` : session?.user.role}
           </div>
-          {!dbDisconnected && fp && <div className="sp-student-dept">{fp.department}</div>}
+          {fp && <div className="sp-student-dept">{fp.department}</div>}
         </div>
 
         <nav className="sp-nav">
@@ -649,11 +643,7 @@ export function FacultyPortalView({
       </aside>
 
       <section className="sp-workspace">
-        {dbDisconnected ? (
-          <PortalDbDisconnectedView
-            title={navItems.find((i) => i.key === section)?.label || 'Faculty Portal'}
-          />
-        ) : !workspace && !loadError ? (
+        {!workspace && !loadError ? (
           <PortalLoadingCard label="Loading faculty workspace..." />
         ) : (
           <>

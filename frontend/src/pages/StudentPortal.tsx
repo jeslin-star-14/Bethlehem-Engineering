@@ -19,7 +19,6 @@ import { ApiError, studentApi } from '../api/client';
 import { PortalBrandLogo } from '../components/BrandLogo';
 import {
   PortalConnectionStatusBadge,
-  PortalDbDisconnectedView,
   PortalLoadingCard,
 } from '../components/LoadingState';
 import { OnlineFeePaymentFlow } from '../components/OnlineFeePaymentFlow';
@@ -102,7 +101,7 @@ export function StudentPortalView({
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
 }) {
-  const { session, dbDisconnected } = useAuth();
+  const { session } = useAuth();
   const sectionFromUrl = _studentSectionFromPath(currentPath);
   const [fallbackTab, setFallbackTab] = useState<StudentSectionKey>(() => {
     const saved = sessionStorage.getItem('bethlehem_student_tab');
@@ -111,7 +110,7 @@ export function StudentPortalView({
       : 'dashboard';
   });
   const activeTab: StudentSectionKey = sectionFromUrl ?? fallbackTab;
-  const sp = dbDisconnected ? undefined : session?.user?.student_profile;
+  const sp = session?.user.student_profile;
 
   useEffect(() => {
     if (!onNavigate) return;
@@ -174,17 +173,11 @@ export function StudentPortalView({
         </div>
 
         <div className="sp-student-meta">
-          <div className="sp-student-name">
-            {dbDisconnected ? 'Database Disconnected' : session?.user?.full_name || 'Student'}
-          </div>
+          <div className="sp-student-name">{session?.user.full_name}</div>
           <div className="sp-student-sub">
-            {dbDisconnected
-              ? 'API · Reloaded'
-              : sp
-                ? `${sp.reg_no} · Sem ${sp.semester}`
-                : session?.user?.username}
+            {sp ? `${sp.reg_no} · Sem ${sp.semester}` : session?.user.username}
           </div>
-          {!dbDisconnected && sp && <div className="sp-student-dept">{sp.department}</div>}
+          {sp && <div className="sp-student-dept">{sp.department}</div>}
         </div>
 
         <nav className="sp-nav">
@@ -203,31 +196,19 @@ export function StudentPortalView({
       </aside>
 
       <section className="sp-workspace">
-        {dbDisconnected ? (
-          <PortalDbDisconnectedView
-            title={
-              activeTab === 'dashboard'
-                ? 'Student Dashboard'
-                : SIDEBAR_ITEMS.find((i) => i.key === activeTab)?.label || 'Student Portal'
-            }
-          />
-        ) : (
-          <>
-            {session?.notice && <div className="portal-notice">{session.notice}</div>}
+        {session?.notice && <div className="portal-notice">{session.notice}</div>}
 
-            {activeTab === 'dashboard' && <DashboardSection token={token} />}
-            {activeTab === 'personal' && <PersonalInfoSection token={token} />}
-            {activeTab === 'attendance' && <ClassAttendanceSection token={token} />}
-            {activeTab === 'results' && <ExamResultSection token={token} />}
-            {activeTab === 'fees' && (
-              <FeesSection token={token} currentPath={currentPath} onNavigate={onNavigate} />
-            )}
-            {activeTab === 'hostel' && <HostelSection token={token} />}
-            {activeTab === 'leave' && <ApplyLeaveSection token={token} />}
-            {activeTab === 'other' && <OtherServicesSection token={token} />}
-            {activeTab === 'feedback' && <FeedbackSection token={token} />}
-          </>
+        {activeTab === 'dashboard' && <DashboardSection token={token} />}
+        {activeTab === 'personal' && <PersonalInfoSection token={token} />}
+        {activeTab === 'attendance' && <ClassAttendanceSection token={token} />}
+        {activeTab === 'results' && <ExamResultSection token={token} />}
+        {activeTab === 'fees' && (
+          <FeesSection token={token} currentPath={currentPath} onNavigate={onNavigate} />
         )}
+        {activeTab === 'hostel' && <HostelSection token={token} />}
+        {activeTab === 'leave' && <ApplyLeaveSection token={token} />}
+        {activeTab === 'other' && <OtherServicesSection token={token} />}
+        {activeTab === 'feedback' && <FeedbackSection token={token} />}
       </section>
     </div>
   );

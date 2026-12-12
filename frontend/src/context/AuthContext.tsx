@@ -5,7 +5,7 @@ import type { AuthResponse, PortalKind, UserSummary } from '../types/auth';
 interface AuthSession {
   token: string;
   portal: PortalKind;
-  user: UserSummary | null;
+  user: UserSummary;
   notice?: string | null;
 }
 
@@ -17,7 +17,6 @@ interface StoredMinimalSession {
 interface AuthContextValue {
   session: AuthSession | null;
   loading: boolean;
-  dbDisconnected: boolean;
   securityNotice: string | null;
   clearSecurityNotice: () => void;
   setAuthSession: (auth: AuthResponse) => void;
@@ -25,6 +24,7 @@ interface AuthContextValue {
 }
 
 const STORAGE_KEY = 'bethlehem_eduserve_session_v1';
+const IDLE_TIMEOUT_MS = 15 * 60 * 1000;
 const TAB_KEYS = [
   'bethlehem_student_tab',
   'bethlehem_student_att_subtab',
@@ -43,7 +43,6 @@ function clearSavedTabs() {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null);
   const [loading, setLoading] = useState(true);
-  const [dbDisconnected, setDbDisconnected] = useState(false);
   const [securityNotice, setSecurityNotice] = useState<string | null>(null);
   const tokenRef = useRef<string | null>(null);
 
@@ -52,7 +51,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     localStorage.removeItem(STORAGE_KEY);
     sessionStorage.removeItem(STORAGE_KEY);
     clearSavedTabs();
-    setDbDisconnected(false);
     setSession(null);
     if (notice) {
       setSecurityNotice(notice);
@@ -81,57 +79,84 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     return () => registerSecuritySignoutHandler(null);
   }, [logout]);
 
-  // On page reload: keep user inside the portal shell (no sudden kick-out),
-  // revoke any prior JWT in SQLite so the DB stays completely stopped,
-  // clear cached tokens/PII, and lock into loading + yellow "API" state until Sign out -> Login.
-  useEffect(() => {
+  // Verify stored token against live DB on load, reload, and bfcache restore (fail-closed)
+  const validateStoredSession = useCallback(async () => {
     localStorage.removeItem(STORAGE_KEY);
     const raw = sessionStorage.getItem(STORAGE_KEY);
-    if (raw) {
-      try {
-        const parsed = JSON.parse(raw) as StoredMinimalSession;
-        if (parsed?.portal) {
-          if (parsed.token) {
-            void authApi
-              .logout(parsed.token, 'Page reload stopped database session; re-login required.')
-              .catch(() => {});
-          }
-          tokenRef.current = null;
-          sessionStorage.setItem(
-            STORAGE_KEY,
-            JSON.stringify({ token: '', portal: parsed.portal } satisfies StoredMinimalSession)
-          );
-          setSession({
-            token: '',
-            portal: parsed.portal,
-            user: null,
-          });
-          setDbDisconnected(true);
-        } else {
-          wipeClientSession();
-        }
-      } catch {
-        wipeClientSession();
-      }
+    if (!raw) {
+      wipeClientSession();
+      setLoading(false);
+      return;
     }
-    setLoading(false);
+
+    try {
+      const parsed = JSON.parse(raw) as StoredMinimalSession;
+      if (!parsed?.token) {
+        wipeClientSession();
+        setLoading(false);
+        return;
+      }
+
+      tokenRef.current = parsed.token;
+      const me = await authApi.getMe(parsed.token);
+      setSession({
+        token: parsed.token,
+        portal: (me.portal as PortalKind) || parsed.portal,
+        user: me.user,
+      });
+    } catch {
+      wipeClientSession();
+    } finally {
+      setLoading(false);
+    }
+  }, [wipeClientSession]);
+
+  useEffect(() => {
+    void validateStoredSession();
 
     const onPageShow = (event: PageTransitionEvent) => {
       if (event.persisted) {
-        const active = tokenRef.current;
-        if (active) {
-          tokenRef.current = null;
-          void authApi
-            .logout(active, 'Browser bfcache restore terminated database session.')
-            .catch(() => {});
-        }
-        setDbDisconnected(true);
-        setSession((prev) => (prev ? { ...prev, token: '', user: null } : null));
+        setLoading(true);
+        void validateStoredSession();
       }
     };
     window.addEventListener('pageshow', onPageShow);
     return () => window.removeEventListener('pageshow', onPageShow);
-  }, [wipeClientSession]);
+  }, [validateStoredSession]);
+
+  // Automatic 15-minute idle inactivity sign-out with DB session revocation
+  useEffect(() => {
+    if (!session?.token) return;
+    let idleTimerId: number | undefined;
+
+    const resetIdleTimer = () => {
+      if (idleTimerId !== undefined) {
+        window.clearTimeout(idleTimerId);
+      }
+      idleTimerId = window.setTimeout(() => {
+        void logout('Automatic idle inactivity timeout (15 minutes).');
+      }, IDLE_TIMEOUT_MS);
+    };
+
+    resetIdleTimer();
+    const events: Array<keyof WindowEventMap> = [
+      'mousedown',
+      'keydown',
+      'scroll',
+      'touchstart',
+    ];
+    for (const evt of events) {
+      window.addEventListener(evt, resetIdleTimer, { passive: true });
+    }
+    return () => {
+      if (idleTimerId !== undefined) {
+        window.clearTimeout(idleTimerId);
+      }
+      for (const evt of events) {
+        window.removeEventListener(evt, resetIdleTimer);
+      }
+    };
+  }, [session?.token, logout]);
 
   const setAuthSession = (auth: AuthResponse) => {
     setSecurityNotice(null);
@@ -143,7 +168,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       portal: auth.portal,
     };
     sessionStorage.setItem(STORAGE_KEY, JSON.stringify(stored));
-    setDbDisconnected(false);
     setSession({
       token: auth.access_token,
       portal: auth.portal,
@@ -157,7 +181,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       value={{
         session,
         loading,
-        dbDisconnected,
         securityNotice,
         clearSecurityNotice: () => setSecurityNotice(null),
         setAuthSession,

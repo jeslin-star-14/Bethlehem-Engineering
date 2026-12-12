@@ -3216,27 +3216,6 @@ code {
   flex-shrink: 0;
 }
 
-.sp-api-disconnected-badge {
-  display: inline-flex;
-  align-items: center;
-  gap: 7px;
-  padding: 5px 12px;
-  border-radius: 4px;
-  border: 1px solid #f59e0b;
-  background: #fef3c7;
-  color: #92400e;
-  font-size: 12.5px;
-  font-weight: 700;
-}
-
-.sp-api-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: #d97706;
-  flex-shrink: 0;
-}
-
 @media (max-width: 640px) {
   .sp-fees-highlight-grid {
     grid-template-columns: 1fr;

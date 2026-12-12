@@ -27,32 +27,14 @@ export function PortalLoadingCard({
   );
 }
 
-export function PortalConnectionStatusBadge({ disconnected }: { disconnected: boolean }) {
+export function PortalConnectionStatusBadge({ disconnected = false }: { disconnected?: boolean }) {
   if (disconnected) {
-    return (
-      <span className="sp-api-disconnected-badge" aria-label="API Disconnected">
-        <span className="sp-api-dot" aria-hidden="true" />
-        <span>API</span>
-      </span>
-    );
+    return null;
   }
   return (
     <span className="sp-active-session-badge" aria-label="Session Active">
       <span className="sp-active-dot" aria-hidden="true" />
       <span>Active</span>
     </span>
-  );
-}
-
-export function PortalDbDisconnectedView({ title }: { title: string }) {
-  return (
-    <div className="sp-section-stack">
-      <div className="sp-section-header">
-        <h1 className="sp-page-title">{title}</h1>
-        <PortalConnectionStatusBadge disconnected />
-      </div>
-
-      <PortalLoadingCard label="Database connection stopped. Sign out and log in again to continue." />
-    </div>
   );
 }
