@@ -15,7 +15,9 @@ from app.models import (
     LeaveApplication,
     StudentEvent,
     StudentFeedback,
+    StudentFeeTransaction,
     StudentInternalMark,
+    StudentPayableFee,
     StudentPracticumMark,
     StudentProfile,
     TimetableSlot,
@@ -523,6 +525,68 @@ def _seed_student_portal_records(db: Session, profile: StudentProfile, *, hostel
                 message="Requesting Central Library reading room extension until 9:00 PM during internal and semester examinations.",
                 status="REVIEWED",
             )
+        )
+
+    ensure_student_fee_ledger(db, profile)
+
+
+def ensure_student_fee_ledger(db: Session, profile: StudentProfile) -> None:
+    """Idempotently initialize payable fee heads and initial paid receipts for a student."""
+    has_payable = db.scalar(
+        select(StudentPayableFee.id).where(StudentPayableFee.student_id == profile.id).limit(1)
+    )
+    if not has_payable:
+        db.add_all(
+            [
+                StudentPayableFee(
+                    student_id=profile.id,
+                    fee_code="TUITION",
+                    title=f"Semester {profile.semester} Tuition Fee",
+                    paid_amount_inr=25000,
+                    due_amount_inr=8500,
+                ),
+                StudentPayableFee(
+                    student_id=profile.id,
+                    fee_code="LAB",
+                    title="Laboratory & Practical Fee",
+                    paid_amount_inr=10000,
+                    due_amount_inr=0,
+                ),
+                StudentPayableFee(
+                    student_id=profile.id,
+                    fee_code="EXAM",
+                    title="University Exam Fees",
+                    paid_amount_inr=0,
+                    due_amount_inr=5000,
+                ),
+            ]
+        )
+
+    has_tx = db.scalar(
+        select(StudentFeeTransaction.id)
+        .where(StudentFeeTransaction.student_id == profile.id)
+        .limit(1)
+    )
+    if not has_tx:
+        db.add_all(
+            [
+                StudentFeeTransaction(
+                    student_id=profile.id,
+                    receipt_no=f"BIE/RCPT/2026/{profile.id:02d}94",
+                    title="Laboratory & Practical Fee",
+                    amount_inr=10000,
+                    status="Paid",
+                    paid_at_label="14 Aug 2026, 02:30 PM",
+                ),
+                StudentFeeTransaction(
+                    student_id=profile.id,
+                    receipt_no=f"BIE/RCPT/2026/{profile.id:02d}12",
+                    title=f"Semester {profile.semester} Tuition Fee",
+                    amount_inr=25000,
+                    status="Paid",
+                    paid_at_label="08 Jul 2026, 10:15 AM",
+                ),
+            ]
         )
 
 

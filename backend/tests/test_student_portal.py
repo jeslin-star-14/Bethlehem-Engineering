@@ -730,8 +730,81 @@ def test_end_to_end_hod_timetable_and_faculty_attendance_sync(client: TestClient
     assert cs406["total_classes"] == 2
     assert cs406["present_classes"] == 0
     assert cs406["od_classes"] == 1
+    assert course_rows
     assert cs406["present_percentage"] == 0.0
     assert cs406["percentage"] == 12.5
+
+
+def test_fee_payment_verification_and_razorpay_update(client: TestClient):
+    stu_token = _login_student(client, "BET24CS001")
+    headers = {"Authorization": f"Bearer {stu_token}"}
+
+    bad_verify = client.post(
+        "/api/v1/student/fees/verify-payable",
+        headers=headers,
+        json={
+            "reg_no": "BET24CS001",
+            "date_of_birth": "1999-01-01",
+            "full_name": "Aarav Thomas",
+        },
+    )
+    assert bad_verify.status_code == 400
+
+    verified = client.post(
+        "/api/v1/student/fees/verify-payable",
+        headers=headers,
+        json={
+            "reg_no": "BET24CS001",
+            "date_of_birth": "2005-08-15",
+            "full_name": "Aarav Thomas",
+        },
+    )
+    assert verified.status_code == 200, verified.text
+    vdata = verified.json()
+    assert vdata["verified"] is True
+    exam_fee = next(i for i in vdata["payable_items"] if i["fee_code"] == "EXAM")
+    assert exam_fee["due_amount_inr"] == 5000
+
+    # Create Razorpay order for partial/item payment -> balance must NOT mutate yet
+    order_res = client.post(
+        "/api/v1/student/fees/razorpay/create-order",
+        headers=headers,
+        json={
+            "reg_no": "BET24CS001",
+            "date_of_birth": "2005-08-15",
+            "full_name": "Aarav Thomas",
+            "phone": "9876543210",
+            "email": "aarav.thomas@bethlehem.edu",
+            "items": [{"fee_id": exam_fee["fee_id"], "amount_inr": 5000}],
+        },
+    )
+    assert order_res.status_code == 200, order_res.text
+    odata = order_res.json()
+    assert odata["amount_inr"] == 5000
+    assert client.get("/api/v1/student/fees", headers=headers).json()["balance_due_inr"] == 13500
+
+    # Verify Razorpay payment -> ONLY now should balance drop to 8500 and receipt be created
+    verify_res = client.post(
+        "/api/v1/student/fees/razorpay/verify-payment",
+        headers=headers,
+        json={
+            "order_id": odata["order_id"],
+            "payment_id": "pay_TESTBIE001",
+            "phone": "9876543210",
+            "email": "aarav.thomas@bethlehem.edu",
+            "items": [{"fee_id": exam_fee["fee_id"], "amount_inr": 5000}],
+        },
+    )
+    assert verify_res.status_code == 200, verify_res.text
+    vpdata = verify_res.json()
+    assert vpdata["updated_balance_due_inr"] == 8500
+    assert vpdata["receipt_no"].startswith("BIE/RCPT/")
+
+    updated_fees = client.get("/api/v1/student/fees", headers=headers).json()
+    assert updated_fees["paid_inr"] == 40000
+    assert updated_fees["balance_due_inr"] == 8500
+    assert any(tx["receipt_no"] == vpdata["receipt_no"] for tx in updated_fees["fee_transactions"])
+
 
 
 

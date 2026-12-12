@@ -158,6 +158,14 @@ class StudentProfile(Base):
         back_populates="student",
         cascade="all, delete-orphan",
     )
+    payable_fees: Mapped[list["StudentPayableFee"]] = relationship(
+        back_populates="student",
+        cascade="all, delete-orphan",
+    )
+    fee_transactions: Mapped[list["StudentFeeTransaction"]] = relationship(
+        back_populates="student",
+        cascade="all, delete-orphan",
+    )
 
 
 class FacultyProfile(Base):
@@ -499,6 +507,54 @@ class StudentPracticumMark(Base):
     )
 
     student: Mapped["StudentProfile"] = relationship(back_populates="practicum_marks")
+
+
+class StudentPayableFee(Base):
+    """Per-student payable fee heads and live remaining balances."""
+
+    __tablename__ = "student_payable_fees"
+    __table_args__ = (
+        UniqueConstraint("student_id", "fee_code", name="uq_student_payable_fee_code"),
+    )
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    student_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("student_profiles.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    fee_code: Mapped[str] = mapped_column(String(40), nullable=False)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    paid_amount_inr: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    due_amount_inr: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    updated_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, onupdate=_utcnow, nullable=False
+    )
+
+    student: Mapped["StudentProfile"] = relationship(back_populates="payable_fees")
+
+
+class StudentFeeTransaction(Base):
+    """Verified fee payment receipts generated after online/institutional settlement."""
+
+    __tablename__ = "student_fee_transactions"
+
+    id: Mapped[int] = mapped_column(Integer, primary_key=True, index=True)
+    student_id: Mapped[int] = mapped_column(
+        Integer, ForeignKey("student_profiles.id", ondelete="CASCADE"), index=True, nullable=False
+    )
+    receipt_no: Mapped[str] = mapped_column(String(64), unique=True, index=True, nullable=False)
+    title: Mapped[str] = mapped_column(String(240), nullable=False)
+    amount_inr: Mapped[int] = mapped_column(Integer, nullable=False)
+    status: Mapped[str] = mapped_column(String(30), default="Paid", nullable=False)
+    paid_at_label: Mapped[str] = mapped_column(String(60), nullable=False)
+    payer_phone: Mapped[str | None] = mapped_column(String(40), nullable=True)
+    payer_email: Mapped[str | None] = mapped_column(String(255), nullable=True)
+    razorpay_order_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    razorpay_payment_id: Mapped[str | None] = mapped_column(String(120), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(
+        DateTime(timezone=True), default=_utcnow, nullable=False
+    )
+
+    student: Mapped["StudentProfile"] = relationship(back_populates="fee_transactions")
 
 
 

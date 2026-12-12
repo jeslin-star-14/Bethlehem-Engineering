@@ -9,9 +9,12 @@ import type {
   FacultyPracticumOverviewData,
   FacultyRosterStudent,
   FacultyWorkspaceData,
+  FeeVerifyPayableResponse,
   LeaveApplicationItem,
   ParentPortalPreview,
   PracticumItem,
+  RazorpayCreateOrderResponse,
+  RazorpayVerifyPaymentResponse,
   StudentAttendanceData,
   StudentDashboardData,
   StudentExamResultsData,
@@ -307,6 +310,53 @@ export const studentApi = {
 
   getFees(token: string): Promise<StudentFeesData> {
     return request<StudentFeesData>('/student/fees', { method: 'GET' }, token);
+  },
+
+  verifyPayableFees(
+    token: string,
+    payload: { reg_no: string; date_of_birth: string; full_name: string }
+  ): Promise<FeeVerifyPayableResponse> {
+    return request<FeeVerifyPayableResponse>(
+      '/student/fees/verify-payable',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    );
+  },
+
+  createRazorpayFeeOrder(
+    token: string,
+    payload: {
+      reg_no: string;
+      date_of_birth: string;
+      full_name: string;
+      phone: string;
+      email: string;
+      items: Array<{ fee_id: number; amount_inr: number }>;
+    }
+  ): Promise<RazorpayCreateOrderResponse> {
+    return request<RazorpayCreateOrderResponse>(
+      '/student/fees/razorpay/create-order',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    );
+  },
+
+  verifyRazorpayFeePayment(
+    token: string,
+    payload: {
+      order_id: string;
+      payment_id: string;
+      signature?: string;
+      phone: string;
+      email: string;
+      items: Array<{ fee_id: number; amount_inr: number }>;
+    }
+  ): Promise<RazorpayVerifyPaymentResponse> {
+    return request<RazorpayVerifyPaymentResponse>(
+      '/student/fees/razorpay/verify-payment',
+      { method: 'POST', body: JSON.stringify(payload) },
+      token
+    );
   },
 
   listFeedback(token: string): Promise<StudentFeedbackItem[]> {

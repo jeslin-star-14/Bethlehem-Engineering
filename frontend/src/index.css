@@ -3073,6 +3073,163 @@ code {
   margin-bottom: 14px;
 }
 
+/* Online Fee Payment & Razorpay Checkout */
+.sp-pay-verify-btn-wrap {
+  justify-content: flex-end;
+}
+
+.sp-pay-verified-sub {
+  margin: 4px 0 0;
+  font-size: 13px;
+  color: #4b5563;
+}
+
+.sp-pay-input-cell {
+  display: inline-flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 3px;
+}
+
+.sp-pay-amt-input {
+  width: 140px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+
+.sp-pay-input-err {
+  border-color: #b91c1c !important;
+}
+
+.sp-pay-err-hint {
+  font-size: 11px;
+  font-weight: 600;
+  color: #b91c1c;
+}
+
+.sp-pay-contact-box {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid #e2e6ee;
+}
+
+.sp-pay-subhead {
+  margin: 0 0 12px;
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--accent-navy);
+}
+
+.sp-pay-razorpay-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 12px;
+  margin-top: 14px;
+}
+
+.sp-pay-note {
+  font-size: 12.5px;
+  color: #6b7280;
+}
+
+.sp-pay-success-panel {
+  border-color: #bbf7d0;
+  background: #f0fdf4;
+}
+
+.sp-pay-success-head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  color: #166534;
+}
+
+.sp-pay-success-meta {
+  margin-top: 4px;
+  font-size: 12.5px;
+  color: #374151;
+}
+
+.sp-rzp-modal {
+  width: min(460px, 94vw);
+}
+
+.sp-rzp-header {
+  background: #1b365d;
+  color: #ffffff;
+  padding: 16px 20px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+}
+
+.sp-rzp-merchant {
+  font-size: 15px;
+  font-weight: 700;
+}
+
+.sp-rzp-order {
+  font-size: 11.5px;
+  color: #dbeafe;
+  margin-top: 2px;
+}
+
+.sp-rzp-amount {
+  font-size: 20px;
+  font-weight: 700;
+  font-variant-numeric: tabular-nums;
+}
+
+.sp-rzp-payer-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  font-size: 12.5px;
+  color: #374151;
+  background: #f8fafc;
+  border: 1px solid #e2e6ee;
+  border-radius: 4px;
+  padding: 10px 12px;
+  margin-bottom: 14px;
+}
+
+.sp-rzp-methods {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.sp-rzp-methods-lbl {
+  font-size: 12px;
+  font-weight: 600;
+  color: #4b5563;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.sp-rzp-method-btn {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 11px 14px;
+  border: 1px solid #d5dbe3;
+  border-radius: 4px;
+  background: #ffffff;
+  font-size: 13.5px;
+  font-weight: 600;
+  color: #1f2937;
+  cursor: pointer;
+}
+
+.sp-rzp-method-btn.active {
+  border-color: var(--accent-navy);
+  background: #eef2f7;
+  color: var(--accent-navy);
+}
+
 @media (max-width: 640px) {
   .sp-fees-highlight-grid {
     grid-template-columns: 1fr;

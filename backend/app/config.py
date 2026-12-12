@@ -15,6 +15,8 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 480
     google_client_id: str = ""
     dev_simple_student_login: bool = True
+    razorpay_key_id: str = ""
+    razorpay_key_secret: str = ""
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173,http://localhost:3000"
 
     model_config = SettingsConfigDict(

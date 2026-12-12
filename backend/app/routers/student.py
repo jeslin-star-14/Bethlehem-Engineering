@@ -1,13 +1,21 @@
 """Student Portal routes: Dashboard (attendance), Personal Info, Class Attendance, Results, Leave, Other, Feedback."""
 
+import base64
 from collections import defaultdict
-from datetime import date
+from datetime import date, datetime
+import hashlib
+import hmac
+import json
+import re
 from typing import Any
+from urllib import request as urllib_request
+import uuid
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
+from app.config import get_settings
 from app.database import get_db
 from app.models import (
     AttendanceRecord,
@@ -19,7 +27,9 @@ from app.models import (
     StudentEvent,
     StudentEventAlert,
     StudentFeedback,
+    StudentFeeTransaction,
     StudentInternalMark,
+    StudentPayableFee,
     StudentPracticumMark,
     StudentProfile,
     TimetableSlot,
@@ -29,6 +39,8 @@ from app.schemas import (
     AttendanceRecordOut,
     EventBellToggleOut,
     ExamResultOut,
+    FeeVerifyPayableRequest,
+    FeeVerifyPayableResponse,
     HallTicketOut,
     HallTicketPaperOut,
     HostelRoommateOut,
@@ -36,8 +48,13 @@ from app.schemas import (
     InternalSeatingOut,
     LeaveApplicationCreate,
     LeaveApplicationOut,
+    PayableFeeItemOut,
     PracticalMarkOut,
     PracticumItemOut,
+    RazorpayCreateOrderRequest,
+    RazorpayCreateOrderResponse,
+    RazorpayVerifyPaymentRequest,
+    RazorpayVerifyPaymentResponse,
     SemesterGpaSummaryOut,
     StudentAttendanceResponse,
     StudentDashboardResponse,
@@ -52,6 +69,7 @@ from app.schemas import (
     UpcomingEventOut,
 )
 from app.security import get_current_claims, get_current_user, record_audit_log
+from app.seed import ensure_student_fee_ledger
 
 router = APIRouter(prefix="/student", tags=["Student Portal"])
 
@@ -1211,17 +1229,73 @@ def apply_leave(
     return LeaveApplicationOut.model_validate(leave)
 
 
+def _verify_student_payment_identity(
+    user: User, sp: StudentProfile, reg_no: str, date_of_birth: str, full_name: str
+) -> None:
+    if sp.reg_no.strip().upper() != reg_no.strip().upper():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Roll / Register Number does not match your student record.",
+        )
+    if sp.date_of_birth.strip() != date_of_birth.strip():
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Date of Birth does not match your student record.",
+        )
+    norm_input_name = re.sub(r"\s+", " ", full_name.strip()).lower()
+    norm_user_name = re.sub(r"\s+", " ", user.full_name.strip()).lower()
+    if norm_input_name != norm_user_name:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Student Name does not match your registered name.",
+        )
+
+
+def _validate_contact(phone: str, email: str) -> tuple[str, str]:
+    digits = re.sub(r"\D", "", phone)
+    if len(digits) < 10:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please enter a valid 10-digit Phone Number.",
+        )
+    email_clean = email.strip()
+    if not re.match(r"^[^@\s]+@[^@\s]+\.[^@\s]+$", email_clean):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please enter a valid Email ID.",
+        )
+    return phone.strip(), email_clean
+
+
 @router.get("/fees", response_model=StudentFeesResponse)
 def get_student_fees(
     ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
+    db: Session = Depends(get_db),
 ) -> StudentFeesResponse:
-    """Return semester fee summary, scholarship benefit, and receipt transactions for the student."""
+    """Return semester fee summary, real scholarship benefit, and paid receipts for the student."""
     _user, sp = ctx
-    tuition_inr = 38500
-    exam_lab_inr = 10000
-    total_inr = tuition_inr + exam_lab_inr
-    paid_inr = 35000
-    balance_inr = total_inr - paid_inr
+    ensure_student_fee_ledger(db, sp)
+    db.commit()
+
+    payable_rows = list(
+        db.scalars(
+            select(StudentPayableFee)
+            .where(StudentPayableFee.student_id == sp.id)
+            .order_by(StudentPayableFee.id.asc())
+        ).all()
+    )
+    tx_rows = list(
+        db.scalars(
+            select(StudentFeeTransaction)
+            .where(StudentFeeTransaction.student_id == sp.id)
+            .order_by(StudentFeeTransaction.id.desc())
+        ).all()
+    )
+
+    paid_inr = sum(tx.amount_inr for tx in tx_rows if tx.status.lower() == "paid")
+    balance_inr = sum(max(0, p.due_amount_inr) for p in payable_rows)
+    total_inr = paid_inr + balance_inr
+
     scholarship_inr = max(0, int(sp.scholarship_amount_inr or 0))
     scholarship_scheme = (
         (sp.scholarship_scheme or "").strip() or "Scholarship Assigned"
@@ -1243,27 +1317,296 @@ def get_student_fees(
             if sp.is_hosteler
             else "Not Applicable (Day Scholar)"
         ),
-        payment_status="Partially Paid" if balance_inr > 0 else "Paid",
+        payment_status="Paid" if balance_inr == 0 else "Partially Paid",
         line_items=[
-            {"particular": f"Semester {sp.semester} Tuition Fee", "amount_inr": tuition_inr, "status": "Paid ₹35,000"},
-            {"particular": "Laboratory & University Exam Fee", "amount_inr": exam_lab_inr, "status": "Due"},
+            {
+                "particular": row.title,
+                "amount_inr": row.paid_amount_inr + row.due_amount_inr,
+                "status": "Paid" if row.due_amount_inr == 0 else f"Due ₹{row.due_amount_inr:,}",
+            }
+            for row in payable_rows
         ],
         fee_transactions=[
             {
-                "date_time": "14 Aug 2026, 02:30 PM",
-                "receipt_no": "BIE/RCPT/2026/0894",
-                "title": "Laboratory & Practical Fee",
-                "amount_inr": 10000,
-                "status": "Paid",
-            },
-            {
-                "date_time": "08 Jul 2026, 10:15 AM",
-                "receipt_no": "BIE/RCPT/2026/0412",
-                "title": f"Semester {sp.semester} Tuition Fee",
-                "amount_inr": 25000,
-                "status": "Paid",
-            },
+                "date_time": tx.paid_at_label,
+                "receipt_no": tx.receipt_no,
+                "title": tx.title,
+                "amount_inr": tx.amount_inr,
+                "status": tx.status,
+            }
+            for tx in tx_rows
+            if tx.status.lower() == "paid"
         ],
+    )
+
+
+@router.post("/fees/verify-payable", response_model=FeeVerifyPayableResponse)
+def verify_student_payable_fees(
+    payload: FeeVerifyPayableRequest,
+    ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
+    db: Session = Depends(get_db),
+) -> FeeVerifyPayableResponse:
+    """Verify Reg No, Date of Birth, and Name before listing payable fees."""
+    user, sp = ctx
+    _verify_student_payment_identity(
+        user, sp, payload.reg_no, payload.date_of_birth, payload.full_name
+    )
+    ensure_student_fee_ledger(db, sp)
+    db.commit()
+
+    payable_rows = list(
+        db.scalars(
+            select(StudentPayableFee)
+            .where(StudentPayableFee.student_id == sp.id)
+            .order_by(StudentPayableFee.id.asc())
+        ).all()
+    )
+
+    return FeeVerifyPayableResponse(
+        verified=True,
+        student_name=user.full_name,
+        reg_no=sp.reg_no,
+        department=sp.department,
+        default_phone=sp.student_phone or "",
+        default_email=sp.personal_email or user.email or "",
+        payable_items=[
+            PayableFeeItemOut(
+                fee_id=row.id,
+                fee_code=row.fee_code,
+                title=row.title,
+                paid_amount_inr=row.paid_amount_inr,
+                due_amount_inr=row.due_amount_inr,
+            )
+            for row in payable_rows
+            if row.due_amount_inr > 0
+        ],
+    )
+
+
+@router.post("/fees/razorpay/create-order", response_model=RazorpayCreateOrderResponse)
+def create_razorpay_fee_order(
+    payload: RazorpayCreateOrderRequest,
+    ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
+    db: Session = Depends(get_db),
+) -> RazorpayCreateOrderResponse:
+    """Validate entered fee amounts, phone, and email, then create a Razorpay order."""
+    user, sp = ctx
+    _verify_student_payment_identity(
+        user, sp, payload.reg_no, payload.date_of_birth, payload.full_name
+    )
+    phone_clean, email_clean = _validate_contact(payload.phone, payload.email)
+
+    fee_map = {
+        row.id: row
+        for row in db.scalars(
+            select(StudentPayableFee).where(StudentPayableFee.student_id == sp.id)
+        ).all()
+    }
+    total_inr = 0
+    titles: list[str] = []
+    seen_ids: set[int] = set()
+    for line in payload.items:
+        if line.fee_id in seen_ids:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Duplicate fee head in payment selection.",
+            )
+        seen_ids.add(line.fee_id)
+        row = fee_map.get(line.fee_id)
+        if not row or row.due_amount_inr <= 0:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="One of the selected fee heads has no remaining balance due.",
+            )
+        if line.amount_inr > row.due_amount_inr:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Entered amount ₹{line.amount_inr:,} exceeds balance ₹{row.due_amount_inr:,} for {row.title}.",
+            )
+        total_inr += line.amount_inr
+        titles.append(row.title)
+
+    if total_inr <= 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Please enter a payable amount greater than zero.",
+        )
+
+    amount_paise = total_inr * 100
+    summary_title = ", ".join(titles)
+    settings = get_settings()
+
+    if settings.razorpay_key_id and settings.razorpay_key_secret:
+        auth_bytes = f"{settings.razorpay_key_id}:{settings.razorpay_key_secret}".encode("utf-8")
+        auth_hdr = base64.b64encode(auth_bytes).decode("ascii")
+        req_body = json.dumps(
+            {
+                "amount": amount_paise,
+                "currency": "INR",
+                "receipt": f"BIE-{sp.reg_no}-{uuid.uuid4().hex[:8].upper()}",
+                "notes": {"reg_no": sp.reg_no, "phone": phone_clean, "email": email_clean},
+            }
+        ).encode("utf-8")
+        req = urllib_request.Request(
+            "https://api.razorpay.com/v1/orders",
+            data=req_body,
+            headers={
+                "Content-Type": "application/json",
+                "Authorization": f"Basic {auth_hdr}",
+            },
+            method="POST",
+        )
+        try:
+            with urllib_request.urlopen(req, timeout=10) as resp:
+                order_data = json.loads(resp.read().decode("utf-8"))
+        except Exception as exc:  # pragma: no cover - external Razorpay network path
+            raise HTTPException(
+                status_code=status.HTTP_502_BAD_GATEWAY,
+                detail=f"Unable to initialize Razorpay order: {exc}",
+            ) from exc
+
+        return RazorpayCreateOrderResponse(
+            mode="LIVE",
+            key_id=settings.razorpay_key_id,
+            order_id=order_data["id"],
+            amount_paise=amount_paise,
+            amount_inr=total_inr,
+            merchant_name="Bethlehem College of Engineering",
+            student_name=user.full_name,
+            reg_no=sp.reg_no,
+            phone=phone_clean,
+            email=email_clean,
+            summary_title=summary_title,
+        )
+
+    return RazorpayCreateOrderResponse(
+        mode="RAZORPAY_TEST",
+        key_id="rzp_test_bethlehem_demo",
+        order_id=f"order_BIE{uuid.uuid4().hex[:12].upper()}",
+        amount_paise=amount_paise,
+        amount_inr=total_inr,
+        merchant_name="Bethlehem College of Engineering",
+        student_name=user.full_name,
+        reg_no=sp.reg_no,
+        phone=phone_clean,
+        email=email_clean,
+        summary_title=summary_title,
+    )
+
+
+@router.post("/fees/razorpay/verify-payment", response_model=RazorpayVerifyPaymentResponse)
+def verify_razorpay_fee_payment(
+    payload: RazorpayVerifyPaymentRequest,
+    ctx: tuple[User, StudentProfile] = Depends(_require_student_session),
+    db: Session = Depends(get_db),
+) -> RazorpayVerifyPaymentResponse:
+    """Verify completed Razorpay payment and update student payable balance & receipts in SQLite."""
+    user, sp = ctx
+    phone_clean, email_clean = _validate_contact(payload.phone, payload.email)
+
+    existing_payment = db.scalar(
+        select(StudentFeeTransaction).where(
+            StudentFeeTransaction.razorpay_payment_id == payload.payment_id
+        )
+    )
+    if existing_payment:
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This payment transaction has already been recorded.",
+        )
+
+    settings = get_settings()
+    if settings.razorpay_key_id and settings.razorpay_key_secret:
+        if not payload.signature:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Missing Razorpay payment signature.",
+            )
+        expected = hmac.new(
+            settings.razorpay_key_secret.encode("utf-8"),
+            f"{payload.order_id}|{payload.payment_id}".encode("utf-8"),
+            hashlib.sha256,
+        ).hexdigest()
+        if not hmac.compare_digest(expected, payload.signature):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Razorpay signature verification failed. Fee ledger was not modified.",
+            )
+    else:
+        if not payload.order_id.startswith("order_") or not payload.payment_id.startswith("pay_"):
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid Razorpay checkout confirmation reference.",
+            )
+
+    fee_map = {
+        row.id: row
+        for row in db.scalars(
+            select(StudentPayableFee).where(StudentPayableFee.student_id == sp.id)
+        ).all()
+    }
+    total_paid_now = 0
+    paid_titles: list[str] = []
+    seen_ids: set[int] = set()
+
+    for line in payload.items:
+        if line.fee_id in seen_ids:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Duplicate fee line in payment payload.",
+            )
+        seen_ids.add(line.fee_id)
+        row = fee_map.get(line.fee_id)
+        if not row or line.amount_inr > row.due_amount_inr:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Payment amount exceeds current fee balance.",
+            )
+        row.due_amount_inr -= line.amount_inr
+        row.paid_amount_inr += line.amount_inr
+        total_paid_now += line.amount_inr
+        paid_titles.append(row.title)
+
+    now_local = datetime.now()
+    paid_at_label = now_local.strftime("%d %b %Y, %I:%M %p")
+    receipt_no = f"BIE/RCPT/{now_local.year}/{uuid.uuid4().hex[:6].upper()}"
+
+    tx = StudentFeeTransaction(
+        student_id=sp.id,
+        receipt_no=receipt_no,
+        title=", ".join(paid_titles),
+        amount_inr=total_paid_now,
+        status="Paid",
+        paid_at_label=paid_at_label,
+        payer_phone=phone_clean,
+        payer_email=email_clean,
+        razorpay_order_id=payload.order_id,
+        razorpay_payment_id=payload.payment_id,
+    )
+    db.add(tx)
+
+    updated_due = sum(max(0, row.due_amount_inr) for row in fee_map.values())
+    record_audit_log(
+        db,
+        actor_user_id=user.id,
+        actor_role=user.role,
+        action="STUDENT_FEE_PAYMENT_RAZORPAY",
+        target_type="STUDENT_FEE_TRANSACTION",
+        target_id=receipt_no,
+        detail=f"{sp.reg_no} paid ₹{total_paid_now:,} via Razorpay ({payload.payment_id}). Remaining due ₹{updated_due:,}.",
+    )
+    db.commit()
+
+    return RazorpayVerifyPaymentResponse(
+        receipt_no=receipt_no,
+        payment_id=payload.payment_id,
+        order_id=payload.order_id,
+        amount_inr=total_paid_now,
+        paid_at_label=paid_at_label,
+        updated_balance_due_inr=updated_due,
+        sms_status="Scheduled (SMS design will be added later)",
+        email_status="Scheduled (Email design will be added later)",
+        message=f"Payment of ₹{total_paid_now:,} verified successfully. Receipt {receipt_no} generated.",
     )
 
 

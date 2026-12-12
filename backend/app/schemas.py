@@ -689,6 +689,80 @@ class StudentFeesResponse(BaseModel):
     fee_transactions: list[dict[str, int | str]] = Field(default_factory=list)
 
 
+class FeeVerifyPayableRequest(BaseModel):
+    reg_no: str = Field(..., min_length=3, max_length=64)
+    date_of_birth: str = Field(..., min_length=8, max_length=20)
+    full_name: str = Field(..., min_length=2, max_length=200)
+
+
+class PayableFeeItemOut(BaseModel):
+    fee_id: int
+    fee_code: str
+    title: str
+    paid_amount_inr: int
+    due_amount_inr: int
+
+
+class FeeVerifyPayableResponse(BaseModel):
+    verified: bool
+    student_name: str
+    reg_no: str
+    department: str
+    default_phone: str
+    default_email: str
+    payable_items: list[PayableFeeItemOut]
+
+
+class FeePaymentLineItem(BaseModel):
+    fee_id: int
+    amount_inr: int = Field(..., ge=1)
+
+
+class RazorpayCreateOrderRequest(BaseModel):
+    reg_no: str = Field(..., min_length=3, max_length=64)
+    date_of_birth: str = Field(..., min_length=8, max_length=20)
+    full_name: str = Field(..., min_length=2, max_length=200)
+    phone: str = Field(..., min_length=7, max_length=40)
+    email: str = Field(..., min_length=5, max_length=255)
+    items: list[FeePaymentLineItem] = Field(..., min_length=1)
+
+
+class RazorpayCreateOrderResponse(BaseModel):
+    mode: str
+    key_id: str
+    order_id: str
+    amount_paise: int
+    amount_inr: int
+    currency: str = "INR"
+    merchant_name: str
+    student_name: str
+    reg_no: str
+    phone: str
+    email: str
+    summary_title: str
+
+
+class RazorpayVerifyPaymentRequest(BaseModel):
+    order_id: str = Field(..., min_length=5, max_length=120)
+    payment_id: str = Field(..., min_length=5, max_length=120)
+    signature: str | None = None
+    phone: str = Field(..., min_length=7, max_length=40)
+    email: str = Field(..., min_length=5, max_length=255)
+    items: list[FeePaymentLineItem] = Field(..., min_length=1)
+
+
+class RazorpayVerifyPaymentResponse(BaseModel):
+    receipt_no: str
+    payment_id: str
+    order_id: str
+    amount_inr: int
+    paid_at_label: str
+    updated_balance_due_inr: int
+    sms_status: str
+    email_status: str
+    message: str
+
+
 class StudentFeedbackCreate(BaseModel):
     category: str = Field(..., min_length=2, max_length=60)
     subject: str = Field(..., min_length=3, max_length=180)

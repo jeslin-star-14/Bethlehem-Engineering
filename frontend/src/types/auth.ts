@@ -542,6 +542,51 @@ export interface StudentFeesData {
   }>;
 }
 
+export interface PayableFeeItem {
+  fee_id: number;
+  fee_code: string;
+  title: string;
+  paid_amount_inr: number;
+  due_amount_inr: number;
+}
+
+export interface FeeVerifyPayableResponse {
+  verified: boolean;
+  student_name: string;
+  reg_no: string;
+  department: string;
+  default_phone: string;
+  default_email: string;
+  payable_items: PayableFeeItem[];
+}
+
+export interface RazorpayCreateOrderResponse {
+  mode: string;
+  key_id: string;
+  order_id: string;
+  amount_paise: number;
+  amount_inr: number;
+  currency: string;
+  merchant_name: string;
+  student_name: string;
+  reg_no: string;
+  phone: string;
+  email: string;
+  summary_title: string;
+}
+
+export interface RazorpayVerifyPaymentResponse {
+  receipt_no: string;
+  payment_id: string;
+  order_id: string;
+  amount_inr: number;
+  paid_at_label: string;
+  updated_balance_due_inr: number;
+  sms_status: string;
+  email_status: string;
+  message: string;
+}
+
 export interface FacultyWorkspaceData {
   staff_code: string;
   full_name: string;
