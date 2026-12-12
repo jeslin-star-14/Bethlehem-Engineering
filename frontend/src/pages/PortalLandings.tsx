@@ -15,10 +15,11 @@ import { StudentPortalView } from './StudentPortal';
 import { FacultyPortalView } from './FacultyPortal';
 
 interface PortalShellProps {
-  onNavigate: (path: string) => void;
+  currentPath: string;
+  onNavigate: (path: string, replace?: boolean) => void;
 }
 
-export function PortalLandingRouter({ onNavigate }: PortalShellProps) {
+export function PortalLandingRouter({ currentPath, onNavigate }: PortalShellProps) {
   const { session, logout } = useAuth();
   const [mobileSidebarOpen, setMobileSidebarOpen] = useState(false);
 
@@ -38,12 +39,14 @@ export function PortalLandingRouter({ onNavigate }: PortalShellProps) {
       case 'STUDENT_AFFAIRS_ADMIN':
         return <AdminPortalView token={session.token} />;
       case 'FACULTY_PORTAL':
-        return <FacultyPortalView />;
+        return <FacultyPortalView currentPath={currentPath} onNavigate={onNavigate} />;
       case 'STUDENT_PORTAL':
       default:
         return (
           <StudentPortalView
             token={session.token}
+            currentPath={currentPath}
+            onNavigate={onNavigate}
             mobileOpen={mobileSidebarOpen}
             onCloseMobile={() => setMobileSidebarOpen(false)}
           />
@@ -99,11 +102,15 @@ export function PortalLandingRouter({ onNavigate }: PortalShellProps) {
         {isStudent ? (
           <StudentPortalView
             token={session.token}
+            currentPath={currentPath}
+            onNavigate={onNavigate}
             mobileOpen={mobileSidebarOpen}
             onCloseMobile={() => setMobileSidebarOpen(false)}
           />
         ) : (
           <FacultyPortalView
+            currentPath={currentPath}
+            onNavigate={onNavigate}
             mobileOpen={mobileSidebarOpen}
             onCloseMobile={() => setMobileSidebarOpen(false)}
           />

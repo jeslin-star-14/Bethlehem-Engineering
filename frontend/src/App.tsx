@@ -12,9 +12,13 @@ function AppRoutes() {
   const { session, loading } = useAuth();
   const [path, setPath] = useState<string>(() => window.location.pathname || '/');
 
-  const navigate = useCallback((nextPath: string) => {
+  const navigate = useCallback((nextPath: string, replace = false) => {
     if (window.location.pathname !== nextPath) {
-      window.history.pushState({}, '', nextPath);
+      if (replace) {
+        window.history.replaceState({}, '', nextPath);
+      } else {
+        window.history.pushState({}, '', nextPath);
+      }
     }
     setPath(nextPath);
   }, []);
@@ -26,6 +30,13 @@ function AppRoutes() {
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
   }, []);
+
+  useEffect(() => {
+    if (!loading && !session && (path === '/portal' || path.startsWith('/portal/'))) {
+      window.history.replaceState({}, '', '/');
+      setPath('/');
+    }
+  }, [loading, session, path]);
 
   if (loading) {
     return (
@@ -49,9 +60,9 @@ function AppRoutes() {
     return <FeePaymentPage onNavigate={navigate} />;
   }
 
-  if (path === '/portal') {
+  if (path === '/portal' || path.startsWith('/portal/')) {
     if (session) {
-      return <PortalLandingRouter onNavigate={navigate} />;
+      return <PortalLandingRouter currentPath={path} onNavigate={navigate} />;
     }
     return <RoleSelectPage onNavigate={navigate} />;
   }
@@ -70,7 +81,7 @@ function AppRoutes() {
   }
 
   if (session && path === '/') {
-    return <PortalLandingRouter onNavigate={navigate} />;
+    return <PortalLandingRouter currentPath={path} onNavigate={navigate} />;
   }
 
   return <RoleSelectPage onNavigate={navigate} />;

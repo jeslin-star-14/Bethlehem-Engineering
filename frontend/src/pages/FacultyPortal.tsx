@@ -74,10 +74,29 @@ function _periodHour(period: string): number | null {
   return n >= 1 && n <= 9 ? n : null;
 }
 
+const FACULTY_SECTION_PATHS: Record<FacultySectionKey, string> = {
+  attendance: '/portal/attendance-entry',
+  internal_marks: '/portal/internal-marks',
+  practicums: '/portal/practicums',
+  timetable: '/portal/timetable',
+  overview: '/portal/faculty-overview',
+};
+
+function _facultySectionFromPath(path: string): FacultySectionKey | null {
+  const entry = (Object.entries(FACULTY_SECTION_PATHS) as Array<[FacultySectionKey, string]>).find(
+    ([, routePath]) => routePath === path
+  );
+  return entry ? entry[0] : null;
+}
+
 export function FacultyPortalView({
+  currentPath = '/portal/attendance-entry',
+  onNavigate,
   mobileOpen = false,
   onCloseMobile,
 }: {
+  currentPath?: string;
+  onNavigate?: (path: string, replace?: boolean) => void;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
 }) {
@@ -85,7 +104,8 @@ export function FacultyPortalView({
   const token = session?.token || '';
   const fp = session?.user.faculty_profile;
 
-  const [section, setSection] = useState<FacultySectionKey>(() => {
+  const sectionFromUrl = _facultySectionFromPath(currentPath);
+  const [fallbackSection, setFallbackSection] = useState<FacultySectionKey>(() => {
     const saved = sessionStorage.getItem('bethlehem_faculty_tab');
     return saved === 'attendance' ||
       saved === 'timetable' ||
@@ -95,6 +115,16 @@ export function FacultyPortalView({
       ? saved
       : 'attendance';
   });
+  const section: FacultySectionKey = sectionFromUrl ?? fallbackSection;
+
+  useEffect(() => {
+    if (!onNavigate) return;
+    if (!sectionFromUrl) {
+      onNavigate(FACULTY_SECTION_PATHS[fallbackSection], true);
+    } else {
+      sessionStorage.setItem('bethlehem_faculty_tab', sectionFromUrl);
+    }
+  }, [sectionFromUrl, fallbackSection, onNavigate]);
   const [workspace, setWorkspace] = useState<FacultyWorkspaceData | null>(null);
   const [department, setDepartment] = useState<string>(fp?.department || 'Computer Science & Engineering');
   const [semester, setSemester] = useState<number>(4);
@@ -529,7 +559,8 @@ export function FacultyPortalView({
 
   const handleNavClick = (key: FacultySectionKey) => {
     sessionStorage.setItem('bethlehem_faculty_tab', key);
-    setSection(key);
+    setFallbackSection(key);
+    onNavigate?.(FACULTY_SECTION_PATHS[key]);
     onCloseMobile?.();
   };
 

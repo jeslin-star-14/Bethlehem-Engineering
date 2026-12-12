@@ -64,23 +64,65 @@ const SIDEBAR_ITEMS: SidebarItem[] = [
   { key: 'feedback', label: 'Feedback', icon: <MessageSquare size={16} /> },
 ];
 
+const STUDENT_SECTION_PATHS: Record<StudentSectionKey, string> = {
+  dashboard: '/portal/dashboard',
+  personal: '/portal/personal-info',
+  attendance: '/portal/attendance',
+  results: '/portal/exam-result',
+  fees: '/portal/fees',
+  hostel: '/portal/hostel',
+  leave: '/portal/apply-leave',
+  other: '/portal/other',
+  feedback: '/portal/feedback',
+};
+
+function _studentSectionFromPath(path: string): StudentSectionKey | null {
+  if (path === '/portal/fees/pay') return 'fees';
+  const entry = (Object.entries(STUDENT_SECTION_PATHS) as Array<[StudentSectionKey, string]>).find(
+    ([, routePath]) => routePath === path
+  );
+  return entry ? entry[0] : null;
+}
+
 export function StudentPortalView({
   token,
+  currentPath = '/portal/dashboard',
+  onNavigate,
   mobileOpen = false,
   onCloseMobile,
 }: {
   token: string;
+  currentPath?: string;
+  onNavigate?: (path: string, replace?: boolean) => void;
   mobileOpen?: boolean;
   onCloseMobile?: () => void;
 }) {
   const { session } = useAuth();
-  const [activeTab, setActiveTab] = useState<StudentSectionKey>(() => {
+  const sectionFromUrl = _studentSectionFromPath(currentPath);
+  const [fallbackTab, setFallbackTab] = useState<StudentSectionKey>(() => {
     const saved = sessionStorage.getItem('bethlehem_student_tab');
     return SIDEBAR_ITEMS.some((i) => i.key === saved)
       ? (saved as StudentSectionKey)
       : 'dashboard';
   });
+  const activeTab: StudentSectionKey = sectionFromUrl ?? fallbackTab;
   const sp = session?.user.student_profile;
+
+  useEffect(() => {
+    if (!onNavigate) return;
+    if (!sectionFromUrl) {
+      onNavigate(STUDENT_SECTION_PATHS[fallbackTab], true);
+    } else {
+      sessionStorage.setItem('bethlehem_student_tab', sectionFromUrl);
+    }
+  }, [sectionFromUrl, fallbackTab, onNavigate]);
+
+  useEffect(() => {
+    const activeItem = SIDEBAR_ITEMS.find((i) => i.key === activeTab);
+    if (activeItem) {
+      document.title = `${activeItem.label} — ${BRAND_CONFIG.institutionName} Portal`;
+    }
+  }, [activeTab]);
 
   useEffect(() => {
     if (!mobileOpen) return;
@@ -95,7 +137,8 @@ export function StudentPortalView({
 
   const handleSelectTab = (key: StudentSectionKey) => {
     sessionStorage.setItem('bethlehem_student_tab', key);
-    setActiveTab(key);
+    setFallbackTab(key);
+    onNavigate?.(STUDENT_SECTION_PATHS[key]);
     onCloseMobile?.();
   };
 
@@ -155,7 +198,9 @@ export function StudentPortalView({
         {activeTab === 'personal' && <PersonalInfoSection token={token} />}
         {activeTab === 'attendance' && <ClassAttendanceSection token={token} />}
         {activeTab === 'results' && <ExamResultSection token={token} />}
-        {activeTab === 'fees' && <FeesSection token={token} />}
+        {activeTab === 'fees' && (
+          <FeesSection token={token} currentPath={currentPath} onNavigate={onNavigate} />
+        )}
         {activeTab === 'hostel' && <HostelSection token={token} />}
         {activeTab === 'leave' && <ApplyLeaveSection token={token} />}
         {activeTab === 'other' && <OtherServicesSection token={token} />}
@@ -2469,14 +2514,22 @@ function ApplyLeaveSection({ token }: { token: string }) {
   );
 }
 
-function FeesSection({ token }: { token: string }) {
+function FeesSection({
+  token,
+  currentPath,
+  onNavigate,
+}: {
+  token: string;
+  currentPath: string;
+  onNavigate?: (path: string, replace?: boolean) => void;
+}) {
   const { session } = useAuth();
   const [data, setData] = useState<StudentFeesData | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [feesView, setFeesView] = useState<'ledger' | 'pay'>('ledger');
   const [previewTx, setPreviewTx] = useState<StudentFeesData['fee_transactions'][number] | null>(
     null
   );
+  const feesView = currentPath === '/portal/fees/pay' ? 'pay' : 'ledger';
 
   const loadFees = useCallback(() => {
     studentApi
@@ -2509,7 +2562,7 @@ function FeesSection({ token }: { token: string }) {
       <OnlineFeePaymentFlow
         studentToken={token}
         backLabel="Back to Fees"
-        onBack={() => setFeesView('ledger')}
+        onBack={() => onNavigate?.('/portal/fees')}
         onPaymentCompleted={loadFees}
       />
     );
@@ -2527,7 +2580,7 @@ function FeesSection({ token }: { token: string }) {
         <button
           type="button"
           className="btn-admin-dark sp-btn sp-ht-action-btn"
-          onClick={() => setFeesView('pay')}
+          onClick={() => onNavigate?.('/portal/fees/pay')}
         >
           <CreditCard size={14} />
           <span>Pay Fees</span>
