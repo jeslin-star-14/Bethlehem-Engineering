@@ -1,6 +1,7 @@
 """FastAPI application entrypoint for Bethlehem Engineering EduServe Portal."""
 
 from contextlib import asynccontextmanager
+from datetime import datetime, timezone
 from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
 
@@ -44,6 +45,7 @@ def create_app() -> FastAPI:
         allow_credentials=True,
         allow_methods=["*"],
         allow_headers=["*"],
+        expose_headers=["X-Server-Time"],
     )
 
     @app.middleware("http")
@@ -55,6 +57,7 @@ def create_app() -> FastAPI:
         response.headers["X-Content-Type-Options"] = "nosniff"
         response.headers["X-Frame-Options"] = "DENY"
         response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["X-Server-Time"] = datetime.now(timezone.utc).isoformat()
         return response
 
     app.include_router(auth.router, prefix=settings.api_v1_prefix)

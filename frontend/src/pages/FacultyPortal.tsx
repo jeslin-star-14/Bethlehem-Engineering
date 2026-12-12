@@ -15,6 +15,7 @@ import { ApiError, facultyApi, timetableApi } from '../api/client';
 import { PortalBrandLogo } from '../components/BrandLogo';
 import { PortalDbDisconnectedView, PortalLoadingCard } from '../components/LoadingState';
 import { useAuth } from '../context/AuthContext';
+import { LIVE_REFRESH_EVENT } from '../utils/liveSync';
 import type {
   FacultyInternalMarkRecord,
   FacultyMarkedRecord,
@@ -229,6 +230,17 @@ export function FacultyPortalView({
   useEffect(() => {
     reloadClassContext();
   }, [reloadClassContext]);
+
+  useEffect(() => {
+    if (!token || dbDisconnected) return;
+    const onLiveRefresh = () => {
+      if (section === 'attendance' || section === 'timetable') {
+        void reloadClassContext();
+      }
+    };
+    window.addEventListener(LIVE_REFRESH_EVENT, onLiveRefresh);
+    return () => window.removeEventListener(LIVE_REFRESH_EVENT, onLiveRefresh);
+  }, [token, dbDisconnected, section, reloadClassContext]);
 
   const reloadInternalMarks = useCallback(async () => {
     if (!token || !department || dbDisconnected) return;

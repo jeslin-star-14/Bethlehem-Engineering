@@ -38,6 +38,7 @@ import type {
   UpcomingEventItem,
 } from '../types/auth';
 import { downloadFeeReceiptHtml, numberToIndianWords } from '../utils/feeReceipt';
+import { getSynchronizedNow, useLiveAutoRefresh } from '../utils/liveSync';
 
 type StudentSectionKey =
   | 'dashboard'
@@ -306,42 +307,28 @@ function DashboardSection({ token }: { token: string }) {
   const [bellError, setBellError] = useState<string | null>(null);
   const checkedOnAppOpenRef = useRef(false);
 
-  useEffect(() => {
-    let active = true;
-    const loadDashboard = () => {
-      studentApi
-        .getDashboard(token)
-        .then((res) => {
-          if (!active) return;
-          setError(null);
-          setData(res);
-          const list = res.upcoming_events || [];
-          setEvents(list);
-          if (!checkedOnAppOpenRef.current) {
-            checkedOnAppOpenRef.current = true;
-            const belledNear = list.filter((item) => item.alert_enabled && item.is_near);
-            if (belledNear.length > 0) {
-              setPopupEvents(belledNear);
-            }
+  const fetchDashboard = useCallback(() => {
+    studentApi
+      .getDashboard(token)
+      .then((res) => {
+        setError(null);
+        setData(res);
+        const list = res.upcoming_events || [];
+        setEvents(list);
+        if (!checkedOnAppOpenRef.current) {
+          checkedOnAppOpenRef.current = true;
+          const belledNear = list.filter((item) => item.alert_enabled && item.is_near);
+          if (belledNear.length > 0) {
+            setPopupEvents(belledNear);
           }
-        })
-        .catch((err) => {
-          if (!active) return;
-          setError(err instanceof ApiError ? err.message : 'Unable to load dashboard.');
-        });
-    };
-    loadDashboard();
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') loadDashboard();
-    };
-    window.addEventListener('focus', loadDashboard);
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      active = false;
-      window.removeEventListener('focus', loadDashboard);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
+        }
+      })
+      .catch((err) => {
+        setError(err instanceof ApiError ? err.message : 'Unable to load dashboard.');
+      });
   }, [token]);
+
+  useLiveAutoRefresh(fetchDashboard, { intervalMs: 12000 });
 
   useEffect(() => {
     if (!popupEvents) return;
@@ -592,14 +579,19 @@ function PersonalInfoSection({ token }: { token: string }) {
   const [error, setError] = useState<string | null>(null);
   const [subTab, setSubTab] = useState<PersonalSubTab>('student');
 
-  useEffect(() => {
+  const fetchPersonalInfo = useCallback(() => {
     studentApi
       .getPersonalInfo(token)
-      .then(setInfo)
+      .then((res) => {
+        setError(null);
+        setInfo(res);
+      })
       .catch((err) =>
         setError(err instanceof ApiError ? err.message : 'Unable to load personal information.')
       );
   }, [token]);
+
+  useLiveAutoRefresh(fetchPersonalInfo, { intervalMs: 15000 });
 
   if (error) return <div className="form-error">{error}</div>;
   if (!info) return <PortalLoadingCard label="Loading personal information..." />;
@@ -790,14 +782,19 @@ function HostelSection({ token }: { token: string }) {
   const [info, setInfo] = useState<StudentPersonalInfoData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const fetchHostelInfo = useCallback(() => {
     studentApi
       .getPersonalInfo(token)
-      .then(setInfo)
+      .then((res) => {
+        setError(null);
+        setInfo(res);
+      })
       .catch((err) =>
         setError(err instanceof ApiError ? err.message : 'Unable to load hostel details.')
       );
   }, [token]);
+
+  useLiveAutoRefresh(fetchHostelInfo, { intervalMs: 15000 });
 
   if (error) return <div className="form-error">{error}</div>;
   if (!info) return <PortalLoadingCard label="Loading hostel details..." />;
@@ -953,7 +950,7 @@ function ClassAttendanceSection({ token }: { token: string }) {
   const [selectedTerm, setSelectedTerm] = useState<string>('');
   const [requestedTerm, setRequestedTerm] = useState<string | undefined>(undefined);
   const [weekOffset, setWeekOffset] = useState<number>(0);
-  const [now, setNow] = useState<Date>(() => new Date());
+  const [now, setNow] = useState<Date>(() => getSynchronizedNow());
   const [error, setError] = useState<string | null>(null);
 
   const handleSelectSubTab = (next: AttendanceSubTab) => {
@@ -962,7 +959,7 @@ function ClassAttendanceSection({ token }: { token: string }) {
   };
 
   useEffect(() => {
-    const syncClock = () => setNow(new Date());
+    const syncClock = () => setNow(getSynchronizedNow());
     const timerId = window.setInterval(syncClock, 1000);
     window.addEventListener('focus', syncClock);
     document.addEventListener('visibilitychange', syncClock);
@@ -973,24 +970,20 @@ function ClassAttendanceSection({ token }: { token: string }) {
     };
   }, []);
 
-  useEffect(() => {
-    let active = true;
+  const fetchAttendance = useCallback(() => {
     studentApi
       .getAttendance(token, undefined, undefined, requestedTerm)
       .then((res) => {
-        if (!active) return;
         setError(null);
         setData(res);
         setSelectedTerm(res.selected_term || res.academic_terms?.[0] || '2026-27 Even Semester');
       })
       .catch((err) => {
-        if (!active) return;
         setError(err instanceof ApiError ? err.message : 'Unable to load class attendance.');
       });
-    return () => {
-      active = false;
-    };
-  }, [token, subTab, requestedTerm]);
+  }, [token, requestedTerm]);
+
+  useLiveAutoRefresh(fetchAttendance, { intervalMs: 12000 });
 
   if (error) return <div className="form-error">{error}</div>;
   if (!data) return <PortalLoadingCard label="Loading class attendance records..." />;
@@ -1606,43 +1599,26 @@ function ExamResultSection({ token }: { token: string }) {
     setSubTab(next);
   };
 
-  useEffect(() => {
-    let active = true;
+  const loadResults = useCallback(() => {
     const semParam = selectedSemester === 'ALL' ? undefined : Number(selectedSemester);
-    const loadResults = () => {
-      studentApi
-        .getExamResults(token, semParam, internalSemester, practicalSemester)
-        .then((res) => {
-          if (!active) return;
-          setError(null);
-          setData(res);
-          if (internalSemester === undefined && res.current_semester) {
-            setInternalSemester(res.current_semester);
-          }
-          if (practicalSemester === undefined && res.current_semester) {
-            setPracticalSemester(res.current_semester);
-          }
-        })
-        .catch((err) => {
-          if (!active) return;
-          setError(err instanceof ApiError ? err.message : 'Unable to load exam results.');
-        });
-    };
+    studentApi
+      .getExamResults(token, semParam, internalSemester, practicalSemester)
+      .then((res) => {
+        setError(null);
+        setData(res);
+        if (internalSemester === undefined && res.current_semester) {
+          setInternalSemester(res.current_semester);
+        }
+        if (practicalSemester === undefined && res.current_semester) {
+          setPracticalSemester(res.current_semester);
+        }
+      })
+      .catch((err) => {
+        setError(err instanceof ApiError ? err.message : 'Unable to load exam results.');
+      });
+  }, [token, selectedSemester, internalSemester, practicalSemester]);
 
-    loadResults();
-    const timerId = window.setInterval(loadResults, 20000);
-    const onVisible = () => {
-      if (document.visibilityState === 'visible') loadResults();
-    };
-    window.addEventListener('focus', loadResults);
-    document.addEventListener('visibilitychange', onVisible);
-    return () => {
-      active = false;
-      window.clearInterval(timerId);
-      window.removeEventListener('focus', loadResults);
-      document.removeEventListener('visibilitychange', onVisible);
-    };
-  }, [token, subTab, selectedSemester, internalSemester, practicalSemester]);
+  useLiveAutoRefresh(loadResults, { intervalMs: 12000 });
 
   if (error) return <div className="form-error">{error}</div>;
   if (!data) return <PortalLoadingCard label="Loading examination results..." />;
@@ -2371,10 +2347,10 @@ function ApplyLeaveSection({ token }: { token: string }) {
   const [message, setMessage] = useState<string | null>(null);
 
   const loadLeaves = useCallback(() => {
-    setLoading(true);
     studentApi
       .listLeaves(token)
       .then((rows) => {
+        setError(null);
         setLeaves(rows);
         setLoading(false);
       })
@@ -2384,9 +2360,7 @@ function ApplyLeaveSection({ token }: { token: string }) {
       });
   }, [token]);
 
-  useEffect(() => {
-    loadLeaves();
-  }, [loadLeaves]);
+  useLiveAutoRefresh(loadLeaves, { intervalMs: 12000 });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -2564,9 +2538,7 @@ function FeesSection({
       .catch((err) => setError(err instanceof ApiError ? err.message : 'Unable to load fees details.'));
   }, [token]);
 
-  useEffect(() => {
-    loadFees();
-  }, [loadFees]);
+  useLiveAutoRefresh(loadFees, { enabled: feesView === 'ledger', intervalMs: 15000 });
 
   useEffect(() => {
     const triggerSecuritySignout = (reason: string) => {
@@ -2857,14 +2829,19 @@ function OtherServicesSection({ token }: { token: string }) {
   const [data, setData] = useState<StudentOtherServicesData | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const fetchOtherServices = useCallback(() => {
     studentApi
       .getOtherServices(token)
-      .then(setData)
+      .then((res) => {
+        setError(null);
+        setData(res);
+      })
       .catch((err) =>
         setError(err instanceof ApiError ? err.message : 'Unable to load other services.')
       );
   }, [token]);
+
+  useLiveAutoRefresh(fetchOtherServices, { intervalMs: 15000 });
 
   if (error) return <div className="form-error">{error}</div>;
   if (!data) return <PortalLoadingCard label="Loading student services..." />;
@@ -2957,10 +2934,10 @@ function FeedbackSection({ token }: { token: string }) {
   const [success, setSuccess] = useState<string | null>(null);
 
   const loadFeedback = useCallback(() => {
-    setLoading(true);
     studentApi
       .listFeedback(token)
       .then((rows) => {
+        setError(null);
         setItems(rows);
         setLoading(false);
       })
@@ -2970,9 +2947,7 @@ function FeedbackSection({ token }: { token: string }) {
       });
   }, [token]);
 
-  useEffect(() => {
-    loadFeedback();
-  }, [loadFeedback]);
+  useLiveAutoRefresh(loadFeedback, { intervalMs: 15000 });
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();

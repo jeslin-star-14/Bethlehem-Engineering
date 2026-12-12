@@ -1,9 +1,10 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useState } from 'react';
 import {
   CreditCard,
   LogOut,
   Menu,
   PlusCircle,
+  RefreshCw,
   Shield,
 } from 'lucide-react';
 import { adminApi, ApiError, authApi } from '../api/client';
@@ -11,8 +12,55 @@ import { InstitutionLogo, PortalBrandLogo } from '../components/BrandLogo';
 import { PortalDbDisconnectedView, PortalLoadingCard } from '../components/LoadingState';
 import { useAuth } from '../context/AuthContext';
 import type { AdminOverview, ParentPortalPreview } from '../types/auth';
+import {
+  formatIstClock,
+  getSynchronizedNow,
+  triggerLivePageRefresh,
+  useLiveAutoRefresh,
+} from '../utils/liveSync';
 import { StudentPortalView } from './StudentPortal';
 import { FacultyPortalView } from './FacultyPortal';
+
+function LivePortalClockAndRefresh({ disabled }: { disabled?: boolean }) {
+  const [now, setNow] = useState<Date>(() => getSynchronizedNow());
+  const [spinning, setSpinning] = useState(false);
+
+  useEffect(() => {
+    const tick = () => setNow(getSynchronizedNow());
+    const id = window.setInterval(tick, 1000);
+    window.addEventListener('focus', tick);
+    return () => {
+      window.clearInterval(id);
+      window.removeEventListener('focus', tick);
+    };
+  }, []);
+
+  const handleSilentRefresh = () => {
+    if (disabled) return;
+    setSpinning(true);
+    triggerLivePageRefresh();
+    window.setTimeout(() => setSpinning(false), 500);
+  };
+
+  return (
+    <div className="sp-topbar-live-group">
+      <span className="sp-topbar-clock sp-mono" title="Synchronized Server Time (IST)">
+        {formatIstClock(now)} IST
+      </span>
+      <button
+        type="button"
+        className="sp-topbar-refresh-btn"
+        onClick={handleSilentRefresh}
+        disabled={disabled}
+        title="Refresh active page data without reloading"
+        aria-label="Refresh active page data without reloading"
+      >
+        <RefreshCw size={14} className={spinning ? 'sp-spin-once' : ''} />
+        <span>Refresh</span>
+      </button>
+    </div>
+  );
+}
 
 interface PortalShellProps {
   currentPath: string;
@@ -90,6 +138,7 @@ export function PortalLandingRouter({ currentPath, onNavigate }: PortalShellProp
             </span>
           </div>
           <div className="portal-topbar-right">
+            <LivePortalClockAndRefresh disabled={dbDisconnected} />
             <InstitutionLogo />
             <div className="portal-user-chip">
               <span className="portal-user-name">
@@ -138,6 +187,7 @@ export function PortalLandingRouter({ currentPath, onNavigate }: PortalShellProp
           <span className="portal-pill">{session.portal.replace(/_/g, ' ')}</span>
         </div>
         <div className="portal-topbar-right">
+          <LivePortalClockAndRefresh disabled={dbDisconnected} />
           <InstitutionLogo />
           <div className="portal-user-chip">
             <span className="portal-user-name">
@@ -166,12 +216,17 @@ function ParentPortalView({ token }: { token: string }) {
   const [preview, setPreview] = useState<ParentPortalPreview | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
+  const loadPreview = useCallback(() => {
     authApi
       .getParentPreview(token)
-      .then(setPreview)
+      .then((res) => {
+        setError(null);
+        setPreview(res);
+      })
       .catch((err) => setError(err instanceof ApiError ? err.message : 'Failed to load preview'));
   }, [token]);
+
+  useLiveAutoRefresh(loadPreview, { intervalMs: 15000 });
 
   if (error) return <div className="form-error">{error}</div>;
   if (!preview) return <PortalLoadingCard label="Loading Parent Portal..." />;
@@ -293,18 +348,17 @@ function AdminPortalView({ token }: { token: string }) {
   const [punchId, setPunchId] = useState('');
   const [bioEnabled, setBioEnabled] = useState(false);
 
-  const loadOverview = async () => {
+  const loadOverview = useCallback(async () => {
     try {
       const data = await adminApi.getOverview(token);
+      setError(null);
       setOverview(data);
     } catch (err) {
       setError(err instanceof ApiError ? err.message : 'Unable to load Student Affairs overview.');
     }
-  };
-
-  useEffect(() => {
-    loadOverview();
   }, [token]);
+
+  useLiveAutoRefresh(loadOverview, { intervalMs: 15000 });
 
   const handleCreateStudent = async (e: React.FormEvent) => {
     e.preventDefault();

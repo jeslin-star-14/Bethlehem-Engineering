@@ -32,6 +32,11 @@ const API_BASE = '/api/v1';
 
 type SecuritySignoutListener = (detail: string) => void;
 let securitySignoutListener: SecuritySignoutListener | null = null;
+let serverClockOffsetMs = 0;
+
+export function getServerClockOffsetMs(): number {
+  return serverClockOffsetMs;
+}
 
 export function registerSecuritySignoutHandler(listener: SecuritySignoutListener | null): void {
   securitySignoutListener = listener;
@@ -91,6 +96,14 @@ async function request<T>(
 
   if (lastNetErr || !response) {
     throw new ApiError('Unable to connect to the server. Please verify the backend is running.', 0);
+  }
+
+  const serverTimeHdr = response.headers.get('X-Server-Time') || response.headers.get('Date');
+  if (serverTimeHdr) {
+    const parsedServerMs = Date.parse(serverTimeHdr);
+    if (!Number.isNaN(parsedServerMs)) {
+      serverClockOffsetMs = parsedServerMs - Date.now();
+    }
   }
 
   if (!response.ok) {
