@@ -66,10 +66,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     registerSecuritySignoutHandler((detail) => {
-      void logout(
-        `API security invalidation: ${detail}`,
-        'Your session was signed out for security. Please sign in again.'
-      );
+      void logout(`API security invalidation: ${detail}`);
     });
     return () => registerSecuritySignoutHandler(null);
   }, [logout]);

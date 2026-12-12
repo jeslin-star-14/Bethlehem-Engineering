@@ -40,10 +40,7 @@ function AppRoutes() {
       // If an authenticated user presses Browser Back onto any login page,
       // immediately revoke the DB session & wipe client state so Forward cannot re-enter.
       if (session && LOGIN_ROUTES.has(nextPath)) {
-        void logout(
-          'Browser back navigation to login page ended active session.',
-          'Signed out automatically when navigating back to the login screen.'
-        );
+        void logout('Browser back navigation to login page ended active session.');
         window.history.replaceState({}, '', '/');
         setPath('/');
       }

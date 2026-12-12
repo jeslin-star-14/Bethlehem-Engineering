@@ -2546,10 +2546,10 @@ function FeesSection({
   }, [loadFees]);
 
   useEffect(() => {
-    const triggerSecuritySignout = (reason: string, notice: string) => {
+    const triggerSecuritySignout = (reason: string) => {
       setData(null);
       setPreviewTx(null);
-      void logout(reason, notice);
+      void logout(reason);
       window.history.replaceState({}, '', '/');
     };
 
@@ -2564,19 +2564,13 @@ function FeesSection({
           Boolean(el?.isContentEditable));
       if (!isEditable) {
         event.preventDefault();
-        triggerSecuritySignout(
-          'Backspace navigation check triggered on sensitive Fees section.',
-          'Signed out from database for security due to Backspace navigation on the Fees page.'
-        );
+        triggerSecuritySignout('Backspace navigation check triggered on sensitive Fees section.');
       }
     };
 
     const onPopState = () => {
       if (feesView === 'pay') {
-        triggerSecuritySignout(
-          'Browser Back navigation detected during active Fee Payment session.',
-          'Signed out from database for security after back navigation during fee payment.'
-        );
+        triggerSecuritySignout('Browser Back navigation detected during active Fee Payment session.');
       }
     };
 
