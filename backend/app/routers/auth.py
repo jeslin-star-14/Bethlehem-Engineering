@@ -7,7 +7,8 @@ from urllib.error import URLError
 from urllib.parse import urlencode
 from urllib.request import urlopen
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Body, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy import func, or_, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -33,8 +34,13 @@ from app.security import (
     get_current_claims,
     get_current_user,
     record_audit_log,
+    revoke_session_by_jti,
     verify_password,
 )
+
+
+class LogoutRequest(BaseModel):
+    reason: str | None = None
 
 router = APIRouter(prefix="/auth", tags=["Authentication"])
 
@@ -80,7 +86,9 @@ def _issue_auth_response(
         role=role,
         portal=portal,
         extra=extra_claims,
+        db=db,
     )
+    db.commit()
     return AuthResponse(
         access_token=token,
         portal=portal,
@@ -501,19 +509,26 @@ def get_parent_portal_preview(
 
 @router.post("/logout")
 def logout(
+    payload: LogoutRequest | None = Body(default=None),
     claims: dict[str, Any] = Depends(get_current_claims),
     current_user: User = Depends(get_current_user),
     db: Session = Depends(get_db),
 ) -> dict[str, str]:
-    """Record user sign-out in audit logs."""
+    """Revoke the JWT session in SQLite and record user/security sign-out in audit logs."""
+    reason_clean = (
+        payload.reason.strip()
+        if payload and payload.reason
+        else f"Signed out from {claims.get('portal', 'PORTAL')}."
+    )
+    revoke_session_by_jti(db, claims.get("jti"), reason_clean)
     record_audit_log(
         db,
         actor_user_id=current_user.id,
         actor_role=str(claims.get("role", current_user.role)),
-        action="LOGOUT",
+        action="SECURITY_SIGNOUT" if payload and payload.reason else "LOGOUT",
         target_type="USER",
         target_id=str(current_user.id),
-        detail=f"Signed out from {claims.get('portal', 'PORTAL')}.",
+        detail=reason_clean,
     )
     db.commit()
     return {"status": "signed_out"}

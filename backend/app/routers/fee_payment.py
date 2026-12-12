@@ -10,7 +10,8 @@ from typing import Any
 from urllib import request as urllib_request
 import uuid
 
-from fastapi import APIRouter, Depends, HTTPException, status
+from fastapi import APIRouter, Body, Depends, HTTPException, status
+from pydantic import BaseModel
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session, selectinload
 
@@ -33,10 +34,15 @@ from app.security import (
     create_fee_payment_token,
     get_current_claims,
     record_audit_log,
+    revoke_session_by_jti,
 )
 from app.seed import ensure_student_fee_ledger
 
 router = APIRouter(prefix="/public/fee-payment", tags=["Public Fee Payment"])
+
+
+class PublicFeeLogoutRequest(BaseModel):
+    reason: str | None = None
 
 
 def verify_student_payment_identity(
@@ -377,7 +383,10 @@ def public_verify_student_for_fee_payment(
             .order_by(StudentPayableFee.id.asc())
         ).all()
     )
-    token = create_fee_payment_token(sp.id, sp.reg_no)
+    token = create_fee_payment_token(
+        db, user_id=sp.user.id, student_id=sp.id, reg_no=sp.reg_no
+    )
+    db.commit()
 
     return PublicFeeVerifyResponse(
         verified=True,
@@ -424,3 +433,25 @@ def public_verify_razorpay_payment(
     """Verify completed Razorpay payment using public fee token and settle DB balances."""
     user, sp = ctx
     return verify_and_settle_razorpay_for_student(db, user, sp, payload)
+
+
+@router.post("/logout")
+def public_fee_logout(
+    payload: PublicFeeLogoutRequest | None = Body(default=None),
+    claims: dict[str, Any] = Depends(get_current_claims),
+    db: Session = Depends(get_db),
+) -> dict[str, str]:
+    """Revoke the scoped PUBLIC_FEE_PAYMENT token in SQLite on sign-out or back navigation."""
+    if claims.get("portal") != PUBLIC_FEE_PORTAL or claims.get("scope") != PUBLIC_FEE_SCOPE:
+        raise HTTPException(
+            status_code=status.HTTP_403_FORBIDDEN,
+            detail="Only public fee payment sessions can be revoked here.",
+        )
+    reason = (
+        payload.reason.strip()
+        if payload and payload.reason
+        else "Public fee payment session terminated."
+    )
+    revoke_session_by_jti(db, claims.get("jti"), reason)
+    db.commit()
+    return {"status": "signed_out"}

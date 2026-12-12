@@ -2523,7 +2523,7 @@ function FeesSection({
   currentPath: string;
   onNavigate?: (path: string, replace?: boolean) => void;
 }) {
-  const { session } = useAuth();
+  const { session, logout } = useAuth();
   const [data, setData] = useState<StudentFeesData | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [previewTx, setPreviewTx] = useState<StudentFeesData['fee_transactions'][number] | null>(
@@ -2544,6 +2544,49 @@ function FeesSection({
   useEffect(() => {
     loadFees();
   }, [loadFees]);
+
+  useEffect(() => {
+    const triggerSecuritySignout = (reason: string, notice: string) => {
+      setData(null);
+      setPreviewTx(null);
+      void logout(reason, notice);
+      window.history.replaceState({}, '', '/');
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Backspace') return;
+      const el = event.target as HTMLElement | null;
+      const isEditable =
+        Boolean(el) &&
+        (el?.tagName === 'INPUT' ||
+          el?.tagName === 'TEXTAREA' ||
+          el?.tagName === 'SELECT' ||
+          Boolean(el?.isContentEditable));
+      if (!isEditable) {
+        event.preventDefault();
+        triggerSecuritySignout(
+          'Backspace navigation check triggered on sensitive Fees section.',
+          'Signed out from database for security due to Backspace navigation on the Fees page.'
+        );
+      }
+    };
+
+    const onPopState = () => {
+      if (feesView === 'pay') {
+        triggerSecuritySignout(
+          'Browser Back navigation detected during active Fee Payment session.',
+          'Signed out from database for security after back navigation during fee payment.'
+        );
+      }
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('popstate', onPopState);
+    };
+  }, [feesView, logout]);
 
   if (error) return <div className="form-error">{error}</div>;
   if (!data) return <PortalLoadingCard label="Loading fee ledger..." />;
@@ -2597,9 +2640,8 @@ function FeesSection({
         </div>
 
         <div
-          className={`sp-fee-highlight-card ${
-            data.scholarship_amount_inr > 0 ? 'sp-fee-scholarship' : 'sp-fee-scholarship-none'
-          }`}
+          className={`sp-fee-highlight-card ${data.scholarship_amount_inr > 0 ? 'sp-fee-scholarship' : 'sp-fee-scholarship-none'
+            }`}
         >
           <span className="sp-fee-highlight-label">Scholarship Amount</span>
           <strong className="sp-fee-highlight-value">

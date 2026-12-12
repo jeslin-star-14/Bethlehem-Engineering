@@ -8,8 +8,16 @@ import { RoleSelectPage } from './pages/RoleSelectPage';
 import { StaffParentLoginPage } from './pages/StaffParentLoginPage';
 import { StudentLoginPage } from './pages/StudentLoginPage';
 
+const LOGIN_ROUTES = new Set([
+  '/',
+  '/student-login',
+  '/staff-parent-login',
+  '/student-affairs',
+  '/student-affairs/login',
+]);
+
 function AppRoutes() {
-  const { session, loading } = useAuth();
+  const { session, loading, logout } = useAuth();
   const [path, setPath] = useState<string>(() => window.location.pathname || '/');
 
   const navigate = useCallback((nextPath: string, replace = false) => {
@@ -25,16 +33,38 @@ function AppRoutes() {
 
   useEffect(() => {
     const onPopState = () => {
-      setPath(window.location.pathname || '/');
+      const nextPath = window.location.pathname || '/';
+      setPath(nextPath);
+
+      // Strict Back-button security lock:
+      // If an authenticated user presses Browser Back onto any login page,
+      // immediately revoke the DB session & wipe client state so Forward cannot re-enter.
+      if (session && LOGIN_ROUTES.has(nextPath)) {
+        void logout(
+          'Browser back navigation to login page ended active session.',
+          'Signed out automatically when navigating back to the login screen.'
+        );
+        window.history.replaceState({}, '', '/');
+        setPath('/');
+      }
     };
     window.addEventListener('popstate', onPopState);
     return () => window.removeEventListener('popstate', onPopState);
-  }, []);
+  }, [session, logout]);
 
+  // Fail-closed: if not signed in, never remain on a protected /portal URL
   useEffect(() => {
     if (!loading && !session && (path === '/portal' || path.startsWith('/portal/'))) {
       window.history.replaceState({}, '', '/');
       setPath('/');
+    }
+  }, [loading, session, path]);
+
+  // If signed in and user hits '/', replace cleanly into portal dashboard without leaving login history
+  useEffect(() => {
+    if (!loading && session && path === '/') {
+      window.history.replaceState({}, '', '/portal');
+      setPath('/portal');
     }
   }, [loading, session, path]);
 
@@ -49,7 +79,7 @@ function AppRoutes() {
           />
           <div className="loading-spinner" />
           <p style={{ margin: 0, fontWeight: 600, color: '#1b365d' }}>
-            Loading {BRAND_CONFIG.portalName}...
+            Verifying {BRAND_CONFIG.portalName} session...
           </p>
         </div>
       </div>
@@ -78,10 +108,6 @@ function AppRoutes() {
   // Hidden Student Affairs Administration login route (not shown in public role selector)
   if (path === '/student-affairs' || path === '/student-affairs/login') {
     return <HiddenAdminLoginPage onNavigate={navigate} />;
-  }
-
-  if (session && path === '/') {
-    return <PortalLandingRouter currentPath={path} onNavigate={navigate} />;
   }
 
   return <RoleSelectPage onNavigate={navigate} />;

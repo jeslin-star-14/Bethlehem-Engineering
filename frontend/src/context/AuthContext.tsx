@@ -1,5 +1,5 @@
-import React, { createContext, useContext, useEffect, useState } from 'react';
-import { ApiError, authApi } from '../api/client';
+import React, { createContext, useCallback, useContext, useEffect, useState } from 'react';
+import { authApi, registerSecuritySignoutHandler } from '../api/client';
 import type { AuthResponse, PortalKind, UserSummary } from '../types/auth';
 
 interface AuthSession {
@@ -12,8 +12,10 @@ interface AuthSession {
 interface AuthContextValue {
   session: AuthSession | null;
   loading: boolean;
+  securityNotice: string | null;
+  clearSecurityNotice: () => void;
   setAuthSession: (auth: AuthResponse) => void;
-  logout: () => Promise<void>;
+  logout: (reason?: string, userMessage?: string) => Promise<void>;
 }
 
 const STORAGE_KEY = 'bethlehem_eduserve_session_v1';
@@ -35,85 +37,113 @@ function clearSavedTabs() {
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const [session, setSession] = useState<AuthSession | null>(null);
   const [loading, setLoading] = useState(true);
+  const [securityNotice, setSecurityNotice] = useState<string | null>(null);
+
+  const wipeClientSession = useCallback((notice?: string) => {
+    localStorage.removeItem(STORAGE_KEY);
+    sessionStorage.removeItem(STORAGE_KEY);
+    clearSavedTabs();
+    setSession(null);
+    if (notice) {
+      setSecurityNotice(notice);
+    }
+  }, []);
+
+  const logout = useCallback(
+    async (reason?: string, userMessage?: string) => {
+      const activeToken = session?.token;
+      wipeClientSession(userMessage);
+      if (activeToken) {
+        try {
+          await authApi.logout(activeToken, reason);
+        } catch {
+          // Session already wiped locally
+        }
+      }
+    },
+    [session?.token, wipeClientSession]
+  );
 
   useEffect(() => {
-    const raw = localStorage.getItem(STORAGE_KEY);
+    registerSecuritySignoutHandler((detail) => {
+      void logout(
+        `API security invalidation: ${detail}`,
+        'Your session was signed out for security. Please sign in again.'
+      );
+    });
+    return () => registerSecuritySignoutHandler(null);
+  }, [logout]);
+
+  const validateStoredSession = useCallback(async () => {
+    localStorage.removeItem(STORAGE_KEY);
+    const raw = sessionStorage.getItem(STORAGE_KEY);
     if (!raw) {
+      setSession(null);
       setLoading(false);
       return;
     }
 
-    let cancelled = false;
     try {
       const parsed = JSON.parse(raw) as AuthSession;
       if (!parsed?.token) {
-        localStorage.removeItem(STORAGE_KEY);
+        wipeClientSession();
         setLoading(false);
         return;
       }
 
-      const validateSession = async () => {
-        try {
-          const me = await authApi.getMe(parsed.token);
-          if (cancelled) return;
-          setSession({
-            token: parsed.token,
-            portal: (me.portal as PortalKind) || parsed.portal,
-            user: me.user,
-            notice: parsed.notice,
-          });
-        } catch (err) {
-          if (cancelled) return;
-          if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
-            localStorage.removeItem(STORAGE_KEY);
-            clearSavedTabs();
-            setSession(null);
-          } else {
-            // Preserve valid cached session across brief backend reload / network hiccup
-            setSession(parsed);
-          }
-        } finally {
-          if (!cancelled) setLoading(false);
-        }
-      };
-
-      void validateSession();
+      const me = await authApi.getMe(parsed.token);
+      setSession({
+        token: parsed.token,
+        portal: (me.portal as PortalKind) || parsed.portal,
+        user: me.user,
+        notice: parsed.notice,
+      });
     } catch {
-      localStorage.removeItem(STORAGE_KEY);
+      // Fail-closed: never display cached session data if DB verification fails
+      wipeClientSession();
+    } finally {
       setLoading(false);
     }
-    return () => {
-      cancelled = true;
+  }, [wipeClientSession]);
+
+  useEffect(() => {
+    void validateStoredSession();
+
+    const onPageShow = (event: PageTransitionEvent) => {
+      if (event.persisted) {
+        setLoading(true);
+        void validateStoredSession();
+      }
     };
-  }, []);
+    window.addEventListener('pageshow', onPageShow);
+    return () => window.removeEventListener('pageshow', onPageShow);
+  }, [validateStoredSession]);
 
   const setAuthSession = (auth: AuthResponse) => {
+    setSecurityNotice(null);
     clearSavedTabs();
+    localStorage.removeItem(STORAGE_KEY);
     const next: AuthSession = {
       token: auth.access_token,
       portal: auth.portal,
       user: auth.user,
       notice: auth.notice,
     };
-    localStorage.setItem(STORAGE_KEY, JSON.stringify(next));
+    sessionStorage.setItem(STORAGE_KEY, JSON.stringify(next));
     setSession(next);
   };
 
-  const logout = async () => {
-    if (session?.token) {
-      try {
-        await authApi.logout(session.token);
-      } catch {
-        // ignore network failures on sign out
-      }
-    }
-    localStorage.removeItem(STORAGE_KEY);
-    clearSavedTabs();
-    setSession(null);
-  };
-
   return (
-    <AuthContext.Provider value={{ session, loading, setAuthSession, logout }}>
+    <AuthContext.Provider
+      value={{
+        session,
+        loading,
+        securityNotice,
+        clearSecurityNotice: () => setSecurityNotice(null),
+        setAuthSession,
+        logout,
+      }}
+    >
       {children}
     </AuthContext.Provider>
   );

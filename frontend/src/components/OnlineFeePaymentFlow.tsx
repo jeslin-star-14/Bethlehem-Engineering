@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   ArrowLeft,
   CheckCircle2,
@@ -75,6 +75,51 @@ export function OnlineFeePaymentFlow({
     regNo: string;
     department: string;
   } | null>(null);
+
+  useEffect(() => {
+    if (studentToken) return;
+    if (!publicPaymentToken && !verifiedData && !activeOrder) return;
+
+    const triggerPublicSecurityReset = (reason: string) => {
+      if (publicPaymentToken) {
+        void publicFeeApi.logout(publicPaymentToken, reason).catch(() => {});
+      }
+      setPublicPaymentToken(null);
+      setVerifiedData(null);
+      setPayAmounts({});
+      setActiveOrder(null);
+      setPaymentReceiptResult(null);
+      setVerifyError(
+        'Fee payment session signed out from database for security after back navigation.'
+      );
+    };
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== 'Backspace') return;
+      const el = event.target as HTMLElement | null;
+      const isEditable =
+        Boolean(el) &&
+        (el?.tagName === 'INPUT' ||
+          el?.tagName === 'TEXTAREA' ||
+          el?.tagName === 'SELECT' ||
+          Boolean(el?.isContentEditable));
+      if (!isEditable) {
+        event.preventDefault();
+        triggerPublicSecurityReset('Backspace key pressed outside input on public fee payment page.');
+      }
+    };
+
+    const onPopState = () => {
+      triggerPublicSecurityReset('Browser Back pressed during active public fee payment session.');
+    };
+
+    window.addEventListener('keydown', onKeyDown);
+    window.addEventListener('popstate', onPopState);
+    return () => {
+      window.removeEventListener('keydown', onKeyDown);
+      window.removeEventListener('popstate', onPopState);
+    };
+  }, [studentToken, publicPaymentToken, verifiedData, activeOrder]);
 
   const handleCheckPayable = async (e: React.FormEvent) => {
     e.preventDefault();

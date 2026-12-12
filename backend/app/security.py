@@ -2,16 +2,18 @@
 
 from datetime import datetime, timedelta, timezone
 from typing import Any
+import uuid
 
 import bcrypt
 import jwt
 from fastapi import Depends, HTTPException, status
 from fastapi.security import HTTPAuthorizationCredentials, HTTPBearer
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.config import get_settings
 from app.database import get_db
-from app.models import AuditLog, User
+from app.models import AuditLog, User, UserSession
 
 bearer_scheme = HTTPBearer(auto_error=False)
 
@@ -38,13 +40,21 @@ def verify_password(plain_password: str, password_hash: str | None) -> bool:
         return False
 
 
-def create_access_token(subject: str, role: str, portal: str, extra: dict[str, Any] | None = None) -> str:
-    """Create a signed JWT access token."""
+def create_access_token(
+    subject: str,
+    role: str,
+    portal: str,
+    extra: dict[str, Any] | None = None,
+    db: Session | None = None,
+) -> str:
+    """Create a signed, server-tracked JWT access token."""
     settings = get_settings()
     now = datetime.now(timezone.utc)
     expire = now + timedelta(minutes=settings.access_token_expire_minutes)
+    jti = uuid.uuid4().hex
     payload: dict[str, Any] = {
         "sub": subject,
+        "jti": jti,
         "role": role,
         "portal": portal,
         "iat": now,
@@ -52,16 +62,34 @@ def create_access_token(subject: str, role: str, portal: str, extra: dict[str, A
     }
     if extra:
         payload.update(extra)
+    if db is not None and str(subject).isdigit():
+        db.add(
+            UserSession(
+                jti=jti,
+                user_id=int(subject),
+                portal=portal,
+                is_revoked=False,
+                expires_at=expire,
+            )
+        )
     return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
 
 
-def create_fee_payment_token(student_id: int, reg_no: str) -> str:
-    """Issue a short-lived, single-purpose JWT strictly scoped to public fee payment APIs."""
+def create_fee_payment_token(
+    db: Session,
+    *,
+    user_id: int,
+    student_id: int,
+    reg_no: str,
+) -> str:
+    """Issue a short-lived, server-tracked JWT strictly scoped to public fee payment APIs."""
     settings = get_settings()
     now = datetime.now(timezone.utc)
     expire = now + timedelta(minutes=15)
+    jti = uuid.uuid4().hex
     payload: dict[str, Any] = {
         "sub": str(student_id),
+        "jti": jti,
         "reg_no": reg_no,
         "role": "FEE_PAYER",
         "portal": PUBLIC_FEE_PORTAL,
@@ -69,7 +97,26 @@ def create_fee_payment_token(student_id: int, reg_no: str) -> str:
         "iat": now,
         "exp": expire,
     }
+    db.add(
+        UserSession(
+            jti=jti,
+            user_id=user_id,
+            portal=PUBLIC_FEE_PORTAL,
+            is_revoked=False,
+            expires_at=expire,
+        )
+    )
     return jwt.encode(payload, settings.jwt_secret_key, algorithm=settings.jwt_algorithm)
+
+
+def revoke_session_by_jti(db: Session, jti: str | None, reason: str) -> None:
+    """Mark a JWT session revoked in SQLite so it can never be replayed."""
+    if not jti:
+        return
+    row = db.scalar(select(UserSession).where(UserSession.jti == jti))
+    if row and not row.is_revoked:
+        row.is_revoked = True
+        row.revoked_reason = reason[:160]
 
 
 def decode_access_token(token: str) -> dict[str, Any]:
@@ -113,14 +160,38 @@ def record_audit_log(
 
 def get_current_claims(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
+    db: Session = Depends(get_db),
 ) -> dict[str, Any]:
-    """Extract and validate JWT claims from the Authorization Bearer header."""
+    """Validate JWT signature AND verify active unrevoked session in SQLite."""
     if not credentials or credentials.scheme.lower() != "bearer":
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
             detail="Authentication required.",
         )
-    return decode_access_token(credentials.credentials)
+    claims = decode_access_token(credentials.credentials)
+    jti = claims.get("jti")
+    if not jti:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Invalid or unverified session token.",
+        )
+
+    session_row = db.scalar(select(UserSession).where(UserSession.jti == jti))
+    if not session_row or session_row.is_revoked:
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session has been signed out or revoked. Please sign in again.",
+        )
+
+    exp = session_row.expires_at
+    if exp.tzinfo is None:
+        exp = exp.replace(tzinfo=timezone.utc)
+    if exp <= datetime.now(timezone.utc):
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED,
+            detail="Session expired. Please sign in again.",
+        )
+    return claims
 
 
 def get_current_user(

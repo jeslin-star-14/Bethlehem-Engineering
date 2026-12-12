@@ -1,11 +1,14 @@
 import { ChevronRight, GraduationCap, Users } from 'lucide-react';
 import { PortalSplitLayout } from '../components/PortalSplitLayout';
+import { useAuth } from '../context/AuthContext';
 
 interface RoleSelectPageProps {
   onNavigate: (path: string) => void;
 }
 
 export function RoleSelectPage({ onNavigate }: RoleSelectPageProps) {
+  const { securityNotice, clearSecurityNotice } = useAuth();
+
   return (
     <PortalSplitLayout onNavigate={onNavigate}>
       <div className="role-select-box">
@@ -13,11 +16,20 @@ export function RoleSelectPage({ onNavigate }: RoleSelectPageProps) {
           Select the role to <span>Login</span>
         </h1>
 
+        {securityNotice && (
+          <div className="form-error" role="alert">
+            {securityNotice}
+          </div>
+        )}
+
         <div className="role-card-stack">
           <button
             type="button"
             className="role-card"
-            onClick={() => onNavigate('/student-login')}
+            onClick={() => {
+              clearSecurityNotice();
+              onNavigate('/student-login');
+            }}
           >
             <div className="role-card-left">
               <span className="role-icon-badge">
@@ -31,7 +43,10 @@ export function RoleSelectPage({ onNavigate }: RoleSelectPageProps) {
           <button
             type="button"
             className="role-card"
-            onClick={() => onNavigate('/staff-parent-login')}
+            onClick={() => {
+              clearSecurityNotice();
+              onNavigate('/staff-parent-login');
+            }}
           >
             <div className="role-card-left">
               <span className="role-icon-badge">

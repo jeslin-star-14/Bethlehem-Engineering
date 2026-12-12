@@ -922,6 +922,48 @@ def test_public_fee_payment_standalone_and_security_isolation(client: TestClient
     assert meera_fees["balance_due_inr"] == 11000
     assert any(tx["receipt_no"] == pp["receipt_no"] for tx in meera_fees["fee_transactions"])
 
+    # STRICT DB SESSION REVOCATION: revoking public fee token or portal token prevents any replay
+    pub_logout = client.post(
+        "/api/v1/public/fee-payment/logout",
+        headers=pay_headers,
+        json={"reason": "Backspace security signout check"},
+    )
+    assert pub_logout.status_code == 200
+    replay_pub = client.post(
+        "/api/v1/public/fee-payment/razorpay/create-order",
+        headers=pay_headers,
+        json={
+            "reg_no": "BET24EC014",
+            "date_of_birth": "2006-02-20",
+            "full_name": "Meera Nair",
+            "phone": "9847044556",
+            "email": "meera.nair@bethlehem.edu",
+            "items": [{"fee_id": exam_item["fee_id"], "amount_inr": 1000}],
+        },
+    )
+    assert replay_pub.status_code == 401
+
+    stu_logout = client.post(
+        "/api/v1/auth/logout",
+        headers={"Authorization": f"Bearer {stu_token}"},
+        json={"reason": "Browser back button onto login screen"},
+    )
+    assert stu_logout.status_code == 200
+    assert (
+        client.get(
+            "/api/v1/student/fees",
+            headers={"Authorization": f"Bearer {stu_token}"},
+        ).status_code
+        == 401
+    )
+    assert (
+        client.get(
+            "/api/v1/auth/me",
+            headers={"Authorization": f"Bearer {stu_token}"},
+        ).status_code
+        == 401
+    )
+
 
 
 

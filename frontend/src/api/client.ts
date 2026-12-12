@@ -30,6 +30,13 @@ import type {
 
 const API_BASE = '/api/v1';
 
+type SecuritySignoutListener = (detail: string) => void;
+let securitySignoutListener: SecuritySignoutListener | null = null;
+
+export function registerSecuritySignoutHandler(listener: SecuritySignoutListener | null): void {
+  securitySignoutListener = listener;
+}
+
 export class ApiError extends Error {
   status: number;
 
@@ -61,6 +68,7 @@ async function request<T>(
     try {
       response = await fetch(`${API_BASE}${path}`, {
         ...options,
+        cache: 'no-store',
         headers,
       });
       if (
@@ -96,6 +104,15 @@ async function request<T>(
       }
     } catch {
       // keep default error message
+    }
+    if (
+      token &&
+      !path.startsWith('/public/fee-payment') &&
+      path !== '/auth/logout' &&
+      path !== '/auth/me' &&
+      (response.status === 401 || response.status === 403)
+    ) {
+      securitySignoutListener?.(detail);
     }
     throw new ApiError(detail, response.status);
   }
@@ -154,8 +171,16 @@ export const authApi = {
     return request<ParentPortalPreview>('/auth/parent/portal-preview', { method: 'GET' }, token);
   },
 
-  logout(token: string): Promise<{ status: string }> {
-    return request<{ status: string }>('/auth/logout', { method: 'POST' }, token);
+  logout(token: string, reason?: string): Promise<{ status: string }> {
+    return request<{ status: string }>(
+      '/auth/logout',
+      {
+        method: 'POST',
+        keepalive: true,
+        body: reason ? JSON.stringify({ reason }) : undefined,
+      },
+      token
+    );
   },
 };
 
@@ -431,6 +456,18 @@ export const publicFeeApi = {
     return request<RazorpayVerifyPaymentResponse>(
       '/public/fee-payment/razorpay/verify-payment',
       { method: 'POST', body: JSON.stringify(payload) },
+      paymentToken
+    );
+  },
+
+  logout(paymentToken: string, reason?: string): Promise<{ status: string }> {
+    return request<{ status: string }>(
+      '/public/fee-payment/logout',
+      {
+        method: 'POST',
+        keepalive: true,
+        body: reason ? JSON.stringify({ reason }) : undefined,
+      },
       paymentToken
     );
   },
